@@ -456,7 +456,7 @@ const page = `<!doctype html>
     }
     #start-game {
       width: 264px;
-      height: 84px;
+      height: 171.5px;
       padding: 0;
       border: 0;
       color: transparent;
@@ -467,6 +467,10 @@ const page = `<!doctype html>
     #start-game:hover:not(:disabled) { filter: none; background-image: url('/assets/start-button-hover.png'); }
     #start-game:active:not(:disabled) { transform: none; box-shadow: none; background-image: url('/assets/start-button-pressed.png'); }
     #start-game:focus-visible { outline: 3px solid #b9ffc8; outline-offset: 5px; }
+    @media (max-height: 640px) {
+      .title-card { gap: 14px; }
+      .title-logo { width: min(456px, 82vw, 54vh); }
+    }
     .title-error { min-height: 20px; margin-top: 10px; color: #ff9a8f; font-size: 13px; }
     main { height: 100vh; max-width: 1180px; margin: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
     header, #server-bar, .side-panel, .center-panel {
