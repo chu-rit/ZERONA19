@@ -329,13 +329,17 @@ const page = `<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ZERONA-19 생존자 심사</title>
   <style>
+    @font-face { font-family: 'Galmuri11'; src: url('/assets/fonts/Galmuri11.woff2') format('woff2'); font-weight: 400; }
+    @font-face { font-family: 'Galmuri11'; src: url('/assets/fonts/Galmuri11-Bold.woff2') format('woff2'); font-weight: 700; }
+    @font-face { font-family: 'Galmuri14'; src: url('/assets/fonts/Galmuri14.woff2') format('woff2'); }
     * { box-sizing: border-box; }
     html, body { height: 100%; }
     [hidden] { display: none !important; }
     body {
       margin: 0;
       overflow: hidden;
-      font-family: "Courier New", monospace;
+      font-family: 'Galmuri11', 'Courier New', monospace;
+      font-size: 13px;
       color: #dce8d8;
       background: linear-gradient(rgba(4,8,10,.76), rgba(4,8,10,.88)), url('/assets/bunker-entrance.png') center / cover no-repeat fixed, #06090c;
     }
@@ -394,13 +398,18 @@ const page = `<!doctype html>
       opacity: 0;
       background: radial-gradient(circle at center, transparent 0 10%, rgba(0,0,0,.24) 38%, rgba(0,0,0,.78) 72%, #000 100%);
     }
-    #title-screen.leaving { animation: title-fade .32s ease-in forwards; }
-    @keyframes title-fade {
-      0% { opacity: 1; }
-      100% { opacity: 0; }
-    }
+    #title-screen.leaving { animation: card-glitch .38s steps(7, end) forwards; }
     #title-screen.card-leaving .title-card,
     #title-screen.leaving .title-card { animation: card-glitch .42s steps(7, end) forwards; }
+    #title-screen.card-leaving .title-bg { animation: screen-interference .42s steps(6, end); }
+    @keyframes screen-interference {
+      0%, 100% { transform: translate(0); filter: none; }
+      18% { transform: translate(-6px, 1px); filter: brightness(1.6) contrast(1.4); }
+      34% { transform: translate(5px, -1px); filter: brightness(.75) contrast(1.8); }
+      52% { transform: translate(-4px, 0) scaleY(.97); filter: brightness(1.9); }
+      70% { transform: translate(6px, 1px); filter: brightness(.6) contrast(2); }
+      86% { transform: translate(-3px, -1px); filter: brightness(1.4); }
+    }
     #title-screen.card-leaving .title-noise,
     #title-screen.leaving .title-noise { animation: noise-flash .42s steps(7, end) forwards; }
     #game-screen.screen-in { animation: game-reveal .34s ease-out both; transform-origin: center; }
@@ -436,7 +445,7 @@ const page = `<!doctype html>
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 24px;
+      gap: 120px;
       width: min(520px, 92vw);
       text-align: center;
     }
@@ -449,7 +458,7 @@ const page = `<!doctype html>
     .title-noise {
       position: absolute;
       inset: 0;
-      z-index: 2;
+      z-index: 3;
       pointer-events: none;
       opacity: 0;
       background:
@@ -475,7 +484,7 @@ const page = `<!doctype html>
       #start-game { width: 196px; height: 127.33px; }
     }
     @media (max-height: 640px) {
-      .title-card { gap: 14px; }
+      .title-card { gap: 64px; }
       .title-logo { width: min(460px, 88vw, 52vh); }
       #start-game { width: 140px; height: 90.94px; }
     }
@@ -487,7 +496,7 @@ const page = `<!doctype html>
       box-shadow: 0 0 0 2px #111a19, 0 8px 0 rgba(0,0,0,.28);
     }
     header { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; }
-    h1 { margin: 0; color: #b8f0c5; font-size: 21px; letter-spacing: 2px; text-shadow: 2px 2px #071008; }
+    h1 { margin: 0; color: #b8f0c5; font-family: 'Galmuri11'; font-weight: 700; font-size: 22px; letter-spacing: 2px; text-shadow: 2px 2px 0 #071008; }
     button {
       border: 2px solid #151b16;
       border-radius: 0;
@@ -497,10 +506,11 @@ const page = `<!doctype html>
       font-family: inherit;
       font-weight: 700;
       cursor: pointer;
-      box-shadow: inset -3px -3px rgba(0,0,0,.28), inset 3px 3px rgba(255,255,255,.08);
+      box-shadow: inset -3px -3px 0 rgba(0,0,0,.32), inset 3px 3px 0 rgba(255,255,255,.1);
+      text-shadow: 2px 2px 0 rgba(0,0,0,.4);
     }
     button:hover:not(:disabled) { filter: brightness(1.14); }
-    button:active:not(:disabled) { transform: translate(1px, 1px); box-shadow: inset 2px 2px rgba(0,0,0,.34); }
+    button:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: inset 3px 3px 0 rgba(0,0,0,.4); }
     button:disabled { opacity: .46; cursor: not-allowed; }
     #new-game { background: #4d5f85; }
     #reset { margin-left: 6px; background: #59653d; }
@@ -511,12 +521,13 @@ const page = `<!doctype html>
     .game-grid { min-height: 0; flex: 1; display: grid; grid-template-columns: 326px minmax(0, 1fr); gap: 10px; }
     .side-panel { min-height: 0; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
     .portrait-frame { position: relative; border: 2px solid #657466; background: #080c0e; box-shadow: inset 0 0 0 3px #101716; aspect-ratio: 1; overflow: hidden; }
-    .portrait-frame::after { content: "CAM 03 // GATE"; position: absolute; left: 0; right: 0; bottom: 0; padding: 5px 7px; color: #b7d5b7; background: rgba(0,0,0,.66); font-size: 11px; letter-spacing: 1px; }
+    .portrait-frame::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 1px, transparent 1px 3px), linear-gradient(rgba(120,220,150,.05), rgba(120,220,150,.05)); }
+    .portrait-frame::after { content: "CAM 03 // GATE"; z-index: 2; position: absolute; left: 0; right: 0; bottom: 0; padding: 5px 7px; color: #b7d5b7; background: rgba(0,0,0,.66); font-size: 11px; letter-spacing: 1px; }
     #portrait { width: 100%; height: 100%; display: block; object-fit: cover; image-rendering: pixelated; filter: contrast(1.06) saturate(.92); }
-    #visitor { display: grid; gap: 8px; padding: 10px; border: 1px solid #3d514b; background: rgba(13,22,23,.9); font-size: 13px; line-height: 1.35; }
+    #visitor { display: grid; gap: 8px; padding: 10px; border: 2px solid #3d514b; background: rgba(13,22,23,.9); font-size: 13px; line-height: 1.4; }
     #visitor strong { display: inline-block; min-width: 88px; margin-right: 5px; color: #94d7a8; }
     #decision-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; }
-    #decision-bar button { min-height: 48px; font-size: 17px; }
+    #decision-bar button { min-height: 52px; font-family: 'Galmuri11'; font-weight: 700; font-size: 22px; }
     #accept { background: #23724f; }
     #expel { background: #883d3d; }
     .center-panel { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
@@ -526,12 +537,12 @@ const page = `<!doctype html>
     .row { display: flex; }
     .row.user { justify-content: flex-end; }
     .row.system { justify-content: center; }
-    .bubble { max-width: 82%; padding: 10px 12px; border: 1px solid #3d4f49; line-height: 1.48; white-space: pre-wrap; box-shadow: 3px 3px rgba(0,0,0,.32); }
+    .bubble { max-width: 82%; padding: 10px 12px; border: 2px solid #3d4f49; font-family: 'Galmuri14'; font-size: 14px; line-height: 1.5; white-space: pre-wrap; box-shadow: 4px 4px 0 rgba(0,0,0,.4); }
     .ai .bubble { color: #dce8d8; background: rgba(23,35,33,.94); }
     .user .bubble { color: #eaf3ff; border-color: #31577c; background: rgba(31,64,93,.94); }
     .system .bubble { max-width: 94%; color: #a9b99f; border-color: #49553d; background: rgba(22,27,18,.94); font-size: 13px; text-align: center; }
     form { display: flex; gap: 8px; padding: 10px; border-top: 2px solid #48605a; background: rgba(5,10,11,.94); }
-    input { flex: 1; min-width: 0; border: 2px solid #40544e; border-radius: 0; padding: 11px; color: #dff0d8; background: #0a1112; font-family: inherit; font-size: 15px; outline: none; }
+    input { flex: 1; min-width: 0; border: 2px solid #40544e; border-radius: 0; padding: 11px; color: #dff0d8; background: #0a1112; font-family: 'Galmuri14'; font-size: 14px; outline: none; }
     input:focus { border-color: #7fbf91; box-shadow: 0 0 0 1px #27462f; }
     input::placeholder { color: #60746a; }
     #send { background: #406f87; }
@@ -552,8 +563,8 @@ const page = `<!doctype html>
       <img class="title-logo" src="/assets/title-logo.png" alt="ZERONA-19">
       <button id="start-game" type="button">게임 시작</button>
       <div id="title-error" class="title-error"></div>
-      <div class="title-noise"></div>
     </div>
+    <div class="title-noise"></div>
   </section>
   <main id="game-screen" hidden>
     <header>
@@ -620,9 +631,11 @@ const page = `<!doctype html>
       frame.src = '/assets/door-frame-' + n + '.webp';
     }
     let transitioning = false;
+    let doorPlaying = false;
     let titleFrameIndex = 0;
     let flashLevel = 0;
     let flashQueue = [];
+    let thunderDelayQueue = [];
 
     // 타이틀 화면 빗소리 + 번개에 맞춘 천둥 소리 (둘 다 CC0)
     const rainAudio = new Audio('/assets/rain-bgm.mp3');
@@ -634,15 +647,19 @@ const page = `<!doctype html>
     thunderAudio.volume = 0.65;
     let titleAudioUnlocked = false;
 
-    function playThunder() {
-      if (!titleAudioUnlocked || titleScreen.hidden) return;
-      try {
-        thunderAudio.currentTime = 0;
-      } catch (error) {
-        return;
-      }
-      const played = thunderAudio.play();
-      if (played && played.catch) played.catch(() => {});
+    function playThunder(delayMs = 0, volume = 0.65) {
+      setTimeout(() => {
+        if (titleScreen.hidden) return;
+        try {
+          thunderAudio.volume = volume;
+          thunderAudio.playbackRate = 0.9 + Math.random() * 0.25;
+          thunderAudio.currentTime = 0;
+        } catch (error) {
+          return;
+        }
+        const played = thunderAudio.play();
+        if (played && played.catch) played.catch(() => {});
+      }, delayMs);
     }
 
     function unlockTitleAudio() {
@@ -670,24 +687,43 @@ const page = `<!doctype html>
 
     if (!reducedMotion) {
       setInterval(() => {
-        if (titleScreen.hidden || transitioning) return;
+        if (titleScreen.hidden || doorPlaying) return;
         titleFrameIndex = (titleFrameIndex + 1) % 12;
         const wasDark = flashLevel === 0;
         if (flashQueue.length) flashLevel = flashQueue.shift();
-        if (wasDark && flashLevel) playThunder();
+        if (wasDark && flashLevel && thunderDelayQueue.length) playThunder(...thunderDelayQueue.shift());
         titleBg.src = '/assets/title-frame-' + (flashLevel ? 12 + flashLevel : titleFrameIndex + 1) + '.webp';
       }, 115);
 
-      const flashPatterns = [[true, false, true, false], [true, true, false], [true, false], [false, true, false, true, false]];
       const scheduleLightning = () => {
+        const roll = Math.random();
+        const delay = roll < 0.13
+          ? 16000 + Math.random() * 9000
+          : roll < 0.3
+            ? 2500 + Math.random() * 2000
+            : 6000 + Math.random() * 7000;
         setTimeout(() => {
           if (!titleScreen.hidden) {
-            const bolt = 2;
-            const pattern = flashPatterns[Math.floor(Math.random() * flashPatterns.length)];
-            flashQueue = pattern.map((strike) => (strike ? bolt : 1)).concat(0);
+            if (Math.random() < 0.15) {
+              // distant storm: thunder only, no visible flash
+              playThunder(400 + Math.random() * 2000, 0.3 + Math.random() * 0.15);
+            } else {
+              const seq = [];
+              const delays = [];
+              const strikes = 1 + Math.floor(Math.random() * 3);
+              for (let i = 0; i < strikes; i++) {
+                const strong = i === 0 ? Math.random() < 0.6 : Math.random() < 0.45;
+                for (let h = 0, hold = 1 + Math.floor(Math.random() * 2); h < hold; h++) seq.push(strong ? 2 : 1);
+                for (let g = 0, gap = 1 + Math.floor(Math.random() * 3); g < gap; g++) seq.push(0);
+                const distance = Math.random();
+                delays.push([distance * 1300 + 120, 0.85 - distance * 0.3]);
+              }
+              flashQueue = seq.concat(0);
+              thunderDelayQueue = delays;
+            }
           }
           scheduleLightning();
-        }, 4500 + Math.random() * 6500);
+        }, delay);
       };
       scheduleLightning();
     }
@@ -872,12 +908,13 @@ transitioning = true;
             titleScreen.classList.remove('leaving', 'card-leaving');
             gameScreen.classList.remove('screen-in');
             stopTitleAudio();
-          }, 340);
+          }, 400);
         };
         if (reducedMotion) {
           finish();
         } else {
           setTimeout(() => {
+            doorPlaying = true;
             let step = 0;
             const doorTimer = setInterval(() => {
               step += 1;
@@ -950,7 +987,7 @@ const server = http.createServer(async (request, response) => {
   try {
     if (request.method === 'GET' && request.url.startsWith('/assets/')) {
       const assetName = decodeURIComponent(request.url.split('?')[0].slice('/assets/'.length));
-      if (!/^[A-Za-z0-9._-]+$/.test(assetName)) {
+      if (!/^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)?$/.test(assetName)) {
         sendJson(response, 404, { error: 'not found' });
         return;
       }
@@ -961,7 +998,7 @@ const server = http.createServer(async (request, response) => {
         return;
       }
 
-      const types = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.mp3': 'audio/mpeg' };
+      const types = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2' };
       response.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
       fs.createReadStream(file).pipe(response);
       return;
