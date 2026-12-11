@@ -615,18 +615,26 @@ const page = `<!doctype html>
     let flashLevel = 0;
     let flashQueue = [];
 
-    // 타이틀 화면 빗소리 + 번개에 맞춘 천둥 소리 (둘 다 CC0)
+    // 타이틀 화면 빗소리 + 번개에 맞춘 천둥 소리 (모두 CC0)
     const rainAudio = new Audio('/assets/rain-bgm.mp3');
     rainAudio.loop = true;
     rainAudio.preload = 'auto';
     rainAudio.volume = 0.35;
-    const thunderAudio = new Audio('/assets/thunder-sfx.mp3');
-    thunderAudio.preload = 'auto';
-    thunderAudio.volume = 0.65;
+    const thunderTracks = ['/assets/thunder-sfx.mp3', '/assets/thunder-sfx-2.mp3'].map((src) => {
+      const audio = new Audio(src);
+      audio.preload = 'auto';
+      audio.volume = 0.65;
+      return audio;
+    });
+    let lastThunderIndex = -1;
     let titleAudioUnlocked = false;
 
     function playThunder() {
       if (!titleAudioUnlocked || titleScreen.hidden) return;
+      let index = Math.floor(Math.random() * thunderTracks.length);
+      if (index === lastThunderIndex) index = (index + 1) % thunderTracks.length;
+      lastThunderIndex = index;
+      const thunderAudio = thunderTracks[index];
       try {
         thunderAudio.currentTime = 0;
       } catch (error) {
@@ -648,7 +656,7 @@ const page = `<!doctype html>
 
     function stopTitleAudio() {
       rainAudio.pause();
-      thunderAudio.pause();
+      thunderTracks.forEach((audio) => { audio.pause(); });
       window.removeEventListener('pointerdown', unlockTitleAudio);
       window.removeEventListener('touchstart', unlockTitleAudio);
       window.removeEventListener('keydown', unlockTitleAudio);
