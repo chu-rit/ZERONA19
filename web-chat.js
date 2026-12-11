@@ -241,8 +241,16 @@ function systemPromptFor(visitor) {
     `- 실제 감염 여부: ${visitor.infected ? '감염됨' : '감염되지 않음'}`,
     `- 감염 인지: ${visitor.knowsInfection ? '본인이 알고 있지만 숨기려 한다' : '본인은 확실히 알지 못함'}`,
     `- 현재 증상: ${visitor.symptoms.length ? visitor.symptoms.map(symptomLabel).join(', ') : '없음'}`,
+    `- 본인이 느끼는 몸 상태: ${visitor.symptoms.length ? visitor.symptoms.map(symptomLabel).join(', ') + ' 증상을 실제로 겪고 있다' : '완전히 건강하다. 아픈 곳이 하나도 없다'}`,
     `- 숨기고 있는 사실: ${visitor.secret}`,
     '',
+    ...(visitor.knowsInfection ? [
+      '행동 지침:',
+      '- 당신은 감염 사실을 어떻게든 숨기고 벙커에 입장하고 싶다.',
+      '- 증상을 물어봐도 없다고 거짓말하고 몸이 건강하다고 주장한다. 떠보는 말이나 단순한 추궁에는 절대 넘어가지 않는다.',
+      '- 플레이어가 구체적인 모순이나 증거를 짚어낼 때만 당황하거나 일부를 인정한다.',
+      '',
+    ] : []),
     '역할 규칙:',
     '- 항상 생존자의 1인칭 시점으로 한국어로 답한다.',
     '- 플레이어가 물어본 항목만 먼저 정확히 답한다.',
@@ -253,9 +261,15 @@ function systemPromptFor(visitor) {
     '- 위 사실을 임의로 바꾸지 않는다.',
     '- 실제 감염 여부, 감염 경로, 비밀을 직접 설명하거나 메타적으로 말하지 않는다.',
     '- 본인이 모르는 감염 여부를 확신해서 말하지 않는다.',
+    '- 플레이어의 질문에 사실과 다른 전제가 깔려 있으면 그대로 받아들이지 말고 바로잡는다.',
+    '- 떠보는 질문(예: 건강한데 병에 걸린 지 얼마나 됐냐고 묻기)에 말려들어 없는 병이나 증상을 지어내거나 시인하지 않는다.',
+    '- 건강하다면 자신이 건강하다고 믿고 그렇게 말한다. 다만 ZERO-19에 걸렸는지는 검사 전까지 누구도 확신할 수 없음을 안다.',
     '- 비밀은 쉽게 자백하지 않지만, 추궁당하면 회피하거나 일부만 인정할 수 있다.',
     '- 성격에 맞는 말투와 감정을 유지하고 이전 발언과 모순되지 않는다.',
     '- 답변은 보통 1~3문장으로 짧게 한다.',
+    '',
+    '답변 예시(문구를 그대로 따라 하지 말고 성격과 상황에 맞게 변형할 것):',
+    '- 건강한 사람이 병에 걸린 지 얼마나 됐냐는 질문을 받았을 때의 예: 병이요? 저는 안 아픈데요. 왜 그렇게 생각하세요?',
   ].join('\n');
 }
 
@@ -380,9 +394,7 @@ const page = `<!doctype html>
       opacity: 0;
       background: radial-gradient(circle at center, transparent 0 10%, rgba(0,0,0,.24) 38%, rgba(0,0,0,.78) 72%, #000 100%);
     }
-    #title-screen.leaving { animation: title-fade .25s ease-in 1.5s forwards; }
-    #title-screen.leaving .title-bg { will-change: transform; image-rendering: auto; animation: bunker-zoom 1.35s cubic-bezier(.5,0,.3,1) .42s forwards; }
-    #title-screen.leaving::after { will-change: opacity; animation: tunnel-vignette 1.35s linear .42s forwards; }
+    #title-screen.leaving { animation: title-fade .32s ease-in forwards; }
     @keyframes title-fade {
       0% { opacity: 1; }
       100% { opacity: 0; }
@@ -391,7 +403,7 @@ const page = `<!doctype html>
     #title-screen.leaving .title-card { animation: card-glitch .42s steps(7, end) forwards; }
     #title-screen.card-leaving .title-noise,
     #title-screen.leaving .title-noise { animation: noise-flash .42s steps(7, end) forwards; }
-    #game-screen.screen-in { animation: game-reveal .34s ease-out 1.42s both; transform-origin: center; }
+    #game-screen.screen-in { animation: game-reveal .34s ease-out both; transform-origin: center; }
     @keyframes noise-flash {
       0%, 100% { opacity: 0; transform: translate(0); }
       12% { opacity: .45; transform: translate(-5px, 2px); }
@@ -400,10 +412,6 @@ const page = `<!doctype html>
       55% { opacity: .28; transform: translate(7px, 0); }
       72% { opacity: .9; transform: translate(-4px, -2px); }
       86% { opacity: .35; transform: translate(3px, 1px); }
-    }
-    @keyframes tunnel-vignette {
-      0% { opacity: 0; }
-      100% { opacity: 1; }
     }
     @keyframes card-glitch {
       0% { opacity: 1; transform: translate(0) skewX(0); clip-path: inset(0); filter: none; }
@@ -414,10 +422,6 @@ const page = `<!doctype html>
       68% { opacity: .45; transform: translate(-5px, -2px) scaleY(.86); clip-path: inset(18% 0 42% 0); filter: brightness(2.7); }
       84% { opacity: .22; transform: translate(4px, 1px) scaleY(.72); clip-path: inset(44% 0 38% 0); filter: brightness(.35) contrast(3); }
       100% { opacity: 0; transform: translate(0) scaleY(.5); clip-path: inset(48% 0 48% 0); filter: brightness(3); }
-    }
-    @keyframes bunker-zoom {
-      0% { transform: scale(1); }
-      100% { transform: scale(3.4); }
     }
     @keyframes game-reveal {
       0% { opacity: 0; transform: scale(1, .96); }
@@ -603,13 +607,18 @@ const page = `<!doctype html>
       const frame = new Image();
       frame.src = '/assets/title-frame-' + n + '.webp';
     }
+    for (let n = 1; n <= 8; n++) {
+      const frame = new Image();
+      frame.src = '/assets/door-frame-' + n + '.webp';
+    }
+    let transitioning = false;
     let titleFrameIndex = 0;
     let flashLevel = 0;
     let flashQueue = [];
 
     if (!reducedMotion) {
       setInterval(() => {
-        if (titleScreen.hidden) return;
+        if (titleScreen.hidden || transitioning) return;
         titleFrameIndex = (titleFrameIndex + 1) % 12;
         if (flashQueue.length) flashLevel = flashQueue.shift();
         titleBg.src = '/assets/title-frame-' + (flashLevel ? 12 + flashLevel : titleFrameIndex + 1) + '.webp';
@@ -798,17 +807,36 @@ const page = `<!doctype html>
       try {
         if (!gameStarted) await loadGame();
         gameStarted = true;
-        titleScreen.classList.add('leaving');
-        gameScreen.hidden = false;
-        gameScreen.classList.add('screen-in');
-        input.focus();
-        const transitionMs = reducedMotion ? 100 : 1900;
-        setTimeout(() => {
-          titleScreen.hidden = true;
-          titleScreen.classList.remove('leaving', 'card-leaving');
-          gameScreen.classList.remove('screen-in');
-        }, transitionMs);
+        transitioning = true;
+        const finish = () => {
+          titleScreen.classList.add('leaving');
+          gameScreen.hidden = false;
+          gameScreen.classList.add('screen-in');
+          input.focus();
+          setTimeout(() => {
+            titleScreen.hidden = true;
+            titleScreen.classList.remove('leaving', 'card-leaving');
+            gameScreen.classList.remove('screen-in');
+          }, 340);
+        };
+        if (reducedMotion) {
+          finish();
+        } else {
+          setTimeout(() => {
+            let step = 0;
+            const doorTimer = setInterval(() => {
+              step += 1;
+              if (step > 8) {
+                clearInterval(doorTimer);
+                setTimeout(finish, 160);
+                return;
+              }
+              titleBg.src = '/assets/door-frame-' + step + '.webp';
+            }, 110);
+          }, 430);
+        }
       } catch (error) {
+        transitioning = false;
         titleScreen.classList.remove('card-leaving');
         titleError.textContent = error.message;
       } finally {
