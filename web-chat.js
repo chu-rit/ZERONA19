@@ -615,11 +615,57 @@ const page = `<!doctype html>
     let flashLevel = 0;
     let flashQueue = [];
 
+    // 타이틀 화면 빗소리 + 번개에 맞춘 천둥 소리 (둘 다 CC0)
+    const rainAudio = new Audio('/assets/rain-bgm.mp3');
+    rainAudio.loop = true;
+    rainAudio.preload = 'auto';
+    rainAudio.volume = 0.35;
+    const thunderAudio = new Audio('/assets/thunder-sfx.mp3');
+    thunderAudio.preload = 'auto';
+    thunderAudio.volume = 0.65;
+    let titleAudioUnlocked = false;
+
+    function playThunder() {
+      if (!titleAudioUnlocked || titleScreen.hidden) return;
+      try {
+        thunderAudio.currentTime = 0;
+      } catch (error) {
+        return;
+      }
+      const played = thunderAudio.play();
+      if (played && played.catch) played.catch(() => {});
+    }
+
+    function unlockTitleAudio() {
+      if (titleAudioUnlocked || titleScreen.hidden) return;
+      const played = rainAudio.play();
+      if (!played || !played.then) {
+        titleAudioUnlocked = true;
+        return;
+      }
+      played.then(() => { titleAudioUnlocked = true; }).catch(() => {});
+    }
+
+    function stopTitleAudio() {
+      rainAudio.pause();
+      thunderAudio.pause();
+      window.removeEventListener('pointerdown', unlockTitleAudio);
+      window.removeEventListener('touchstart', unlockTitleAudio);
+      window.removeEventListener('keydown', unlockTitleAudio);
+    }
+
+    window.addEventListener('pointerdown', unlockTitleAudio, { passive: true });
+    window.addEventListener('touchstart', unlockTitleAudio, { passive: true });
+    window.addEventListener('keydown', unlockTitleAudio);
+    unlockTitleAudio();
+
     if (!reducedMotion) {
       setInterval(() => {
         if (titleScreen.hidden) return;
         titleFrameIndex = (titleFrameIndex + 1) % 12;
+        const wasDark = flashLevel === 0;
         if (flashQueue.length) flashLevel = flashQueue.shift();
+        if (wasDark && flashLevel) playThunder();
         titleBg.src = '/assets/title-frame-' + (flashLevel ? 12 + flashLevel : titleFrameIndex + 1) + '.webp';
       }, 115);
 
@@ -815,6 +861,7 @@ const page = `<!doctype html>
           titleScreen.hidden = true;
           titleScreen.classList.remove('leaving', 'card-leaving');
           gameScreen.classList.remove('screen-in');
+          stopTitleAudio();
         }, transitionMs);
       } catch (error) {
         titleScreen.classList.remove('card-leaving');
@@ -886,7 +933,7 @@ const server = http.createServer(async (request, response) => {
         return;
       }
 
-      const types = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
+      const types = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.mp3': 'audio/mpeg' };
       response.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
       fs.createReadStream(file).pipe(response);
       return;
