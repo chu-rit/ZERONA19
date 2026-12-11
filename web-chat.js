@@ -624,7 +624,6 @@ const page = `<!doctype html>
     let rainBuffer = null;
     let rainLoading = null;
     let rainSource = null;
-    let rainStarting = null;
     let rainFallbackAudio = null;
     const thunderTracks = ['/assets/thunder-sfx.mp3', '/assets/thunder-sfx-2.mp3'].map((src) => {
       const audio = new Audio(src);
@@ -710,6 +709,20 @@ const page = `<!doctype html>
       return played && played.then ? played.then(() => true).catch(() => false) : true;
     }
 
+    function resumeRainContext(context) {
+      if (context.state === 'running') return Promise.resolve(true);
+      return new Promise((resolve) => {
+        let settled = false;
+        const finish = (value) => {
+          if (settled) return;
+          settled = true;
+          resolve(value);
+        };
+        context.resume().then(() => finish(context.state === 'running'), () => finish(false));
+        setTimeout(() => finish(context.state === 'running'), 1000);
+      });
+    }
+
     async function startRainWebAudio(AudioCtor) {
       if (!rainContext) {
         rainContext = new AudioCtor();
@@ -717,8 +730,7 @@ const page = `<!doctype html>
         rainGain.gain.value = RAIN_VOLUME;
         rainGain.connect(rainContext.destination);
       }
-      if (rainContext.state === 'suspended') await rainContext.resume();
-      if (rainContext.state !== 'running' || titleScreen.hidden) return false;
+      if (!(await resumeRainContext(rainContext)) || titleScreen.hidden) return false;
       await loadRainBuffer(rainContext);
       if (!rainContext || titleScreen.hidden) return false;
       playRainBuffer();
@@ -727,15 +739,9 @@ const page = `<!doctype html>
 
     function startRainAudio() {
       if (rainSource) return Promise.resolve(true);
-      if (rainStarting) return rainStarting;
       const AudioCtor = window.AudioContext || window.webkitAudioContext;
-      rainStarting = (AudioCtor ? startRainWebAudio(AudioCtor) : Promise.resolve(startRainFallback()))
-        .catch(() => false)
-        .then((started) => {
-          if (!started) rainStarting = null;
-          return started;
-        });
-      return rainStarting;
+      if (!AudioCtor) return Promise.resolve(startRainFallback());
+      return startRainWebAudio(AudioCtor).catch(() => false);
     }
 
     function unlockTitleAudio() {
@@ -757,7 +763,6 @@ const page = `<!doctype html>
       const context = rainContext;
       rainContext = null;
       rainGain = null;
-      rainStarting = null;
       if (context) context.close().catch(() => {});
       thunderTracks.forEach((audio) => { audio.pause(); });
       window.removeEventListener('pointerdown', unlockTitleAudio);
