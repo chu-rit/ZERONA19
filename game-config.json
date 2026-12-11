@@ -1,0 +1,114 @@
+{
+  "visitor": {
+    "names": [
+      "김민준",
+      "이서연",
+      "박도현",
+      "최지우",
+      "정하늘",
+      "강태오",
+      "윤채원",
+      "한수진"
+    ],
+    "jobs": [
+      "의사",
+      "연구원",
+      "농부",
+      "기술자",
+      "일반 노동자"
+    ],
+    "personalities": [
+      "경계심이 많음",
+      "차분함",
+      "급하고 불안함",
+      "말수가 적음",
+      "친절하지만 거리를 둠"
+    ],
+    "secrets": [
+      "감염자와 접촉한 사실을 숨기고 있다",
+      "가족을 찾고 있어 어떻게든 입장하고 싶어한다",
+      "과거에 물자를 훔친 사실을 숨기고 있다",
+      "다른 벙커에서 쫓겨난 이유를 숨기고 있다",
+      "숨길 만한 큰 비밀은 없다"
+    ],
+    "age": {
+      "min": 18,
+      "max": 62
+    },
+    "chances": {
+      "infected": 0.35,
+      "symptomaticWhenNotInfected": 0.15,
+      "knowsInfection": 0.4,
+      "liesAboutJob": 0.15
+    },
+    "symptoms": {
+      "fever": {
+        "label": "발열",
+        "visible": false
+      },
+      "cough": {
+        "label": "기침",
+        "visible": true
+      },
+      "breathingDifficulty": {
+        "label": "호흡 곤란",
+        "visible": true
+      }
+    }
+  },
+  "disease": {
+    "variants": [
+      {
+        "id": "contact-a",
+        "name": "ZERO-19 접촉형",
+        "transmission": "사람 간 접촉",
+        "incubationDays": {
+          "min": 1,
+          "max": 3
+        },
+        "testFalseNegativeDays": 1,
+        "symptomaticWhenInfected": 0.6,
+        "symptomChances": {
+          "fever": 1,
+          "cough": 0.7,
+          "breathingDifficulty": 0.35
+        }
+      },
+      {
+        "id": "respiratory-b",
+        "name": "ZERO-19 호흡기형",
+        "transmission": "기침과 근접 대화를 통한 침방울",
+        "incubationDays": {
+          "min": 2,
+          "max": 5
+        },
+        "testFalseNegativeDays": 2,
+        "symptomaticWhenInfected": 0.75,
+        "symptomChances": {
+          "fever": 0.8,
+          "cough": 1,
+          "breathingDifficulty": 0.5
+        }
+      },
+      {
+        "id": "silent-c",
+        "name": "ZERO-19 잠복형",
+        "transmission": "접촉 및 오염된 표면",
+        "incubationDays": {
+          "min": 3,
+          "max": 6
+        },
+        "testFalseNegativeDays": 3,
+        "symptomaticWhenInfected": 0.4,
+        "symptomChances": {
+          "fever": 0.9,
+          "cough": 0.25,
+          "breathingDifficulty": 0.2
+        }
+      }
+    ]
+  },
+  "ai": {
+    "temperature": 0.7
+  }
+}
