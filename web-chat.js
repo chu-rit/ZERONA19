@@ -363,7 +363,7 @@ const page = `<!doctype html>
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 24px;
+      padding: 24px 24px calc(24px + 3vh);
       overflow: hidden;
       background: #020506;
     }
@@ -436,13 +436,13 @@ const page = `<!doctype html>
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 38px;
+      gap: 24px;
       width: min(520px, 92vw);
       text-align: center;
     }
     .title-logo {
       display: block;
-      width: min(456px, 82vw);
+      width: min(520px, 90vw);
       height: auto;
       image-rendering: pixelated;
     }
@@ -459,8 +459,8 @@ const page = `<!doctype html>
       mix-blend-mode: screen;
     }
     #start-game {
-      width: 264px;
-      height: 84px;
+      width: 176px;
+      height: 114.33px;
       padding: 0;
       border: 0;
       color: transparent;
@@ -471,6 +471,14 @@ const page = `<!doctype html>
     #start-game:hover:not(:disabled) { filter: none; background-image: url('/assets/start-button-hover.png'); }
     #start-game:active:not(:disabled) { transform: none; box-shadow: none; background-image: url('/assets/start-button-pressed.png'); }
     #start-game:focus-visible { outline: 3px solid #b9ffc8; outline-offset: 5px; }
+    @media (min-width: 700px) {
+      #start-game { width: 196px; height: 127.33px; }
+    }
+    @media (max-height: 640px) {
+      .title-card { gap: 14px; }
+      .title-logo { width: min(460px, 88vw, 52vh); }
+      #start-game { width: 140px; height: 90.94px; }
+    }
     .title-error { min-height: 20px; margin-top: 10px; color: #ff9a8f; font-size: 13px; }
     main { height: 100vh; max-width: 1180px; margin: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
     header, #server-bar, .side-panel, .center-panel {
@@ -616,11 +624,57 @@ const page = `<!doctype html>
     let flashLevel = 0;
     let flashQueue = [];
 
+    // 타이틀 화면 빗소리 + 번개에 맞춘 천둥 소리 (둘 다 CC0)
+    const rainAudio = new Audio('/assets/rain-bgm.mp3');
+    rainAudio.loop = true;
+    rainAudio.preload = 'auto';
+    rainAudio.volume = 0.35;
+    const thunderAudio = new Audio('/assets/thunder-sfx.mp3');
+    thunderAudio.preload = 'auto';
+    thunderAudio.volume = 0.65;
+    let titleAudioUnlocked = false;
+
+    function playThunder() {
+      if (!titleAudioUnlocked || titleScreen.hidden) return;
+      try {
+        thunderAudio.currentTime = 0;
+      } catch (error) {
+        return;
+      }
+      const played = thunderAudio.play();
+      if (played && played.catch) played.catch(() => {});
+    }
+
+    function unlockTitleAudio() {
+      if (titleAudioUnlocked || titleScreen.hidden) return;
+      const played = rainAudio.play();
+      if (!played || !played.then) {
+        titleAudioUnlocked = true;
+        return;
+      }
+      played.then(() => { titleAudioUnlocked = true; }).catch(() => {});
+    }
+
+    function stopTitleAudio() {
+      rainAudio.pause();
+      thunderAudio.pause();
+      window.removeEventListener('pointerdown', unlockTitleAudio);
+      window.removeEventListener('touchstart', unlockTitleAudio);
+      window.removeEventListener('keydown', unlockTitleAudio);
+    }
+
+    window.addEventListener('pointerdown', unlockTitleAudio, { passive: true });
+    window.addEventListener('touchstart', unlockTitleAudio, { passive: true });
+    window.addEventListener('keydown', unlockTitleAudio);
+    unlockTitleAudio();
+
     if (!reducedMotion) {
       setInterval(() => {
         if (titleScreen.hidden || transitioning) return;
         titleFrameIndex = (titleFrameIndex + 1) % 12;
+        const wasDark = flashLevel === 0;
         if (flashQueue.length) flashLevel = flashQueue.shift();
+        if (wasDark && flashLevel) playThunder();
         titleBg.src = '/assets/title-frame-' + (flashLevel ? 12 + flashLevel : titleFrameIndex + 1) + '.webp';
       }, 115);
 
@@ -807,7 +861,7 @@ const page = `<!doctype html>
       try {
         if (!gameStarted) await loadGame();
         gameStarted = true;
-        transitioning = true;
+transitioning = true;
         const finish = () => {
           titleScreen.classList.add('leaving');
           gameScreen.hidden = false;
@@ -817,6 +871,7 @@ const page = `<!doctype html>
             titleScreen.hidden = true;
             titleScreen.classList.remove('leaving', 'card-leaving');
             gameScreen.classList.remove('screen-in');
+            stopTitleAudio();
           }, 340);
         };
         if (reducedMotion) {
@@ -906,7 +961,7 @@ const server = http.createServer(async (request, response) => {
         return;
       }
 
-      const types = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
+      const types = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.mp3': 'audio/mpeg' };
       response.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
       fs.createReadStream(file).pipe(response);
       return;
