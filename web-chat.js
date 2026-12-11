@@ -616,10 +616,16 @@ const page = `<!doctype html>
     let flashQueue = [];
 
     // 타이틀 화면 빗소리 + 번개에 맞춘 천둥 소리 (모두 CC0)
-    const rainAudio = new Audio('/assets/rain-bgm.mp3');
-    rainAudio.loop = true;
-    rainAudio.preload = 'auto';
-    rainAudio.volume = 0.35;
+    // 빗소리는 Web Audio로 디코딩해 MP3 앞뒤 패딩을 잘라내고 샘플 단위로 끊김 없이 반복한다.
+    const RAIN_URL = '/assets/rain-bgm.mp3';
+    const RAIN_VOLUME = 0.35;
+    let rainContext = null;
+    let rainGain = null;
+    let rainBuffer = null;
+    let rainLoading = null;
+    let rainSource = null;
+    let rainStarting = null;
+    let rainFallbackAudio = null;
     const thunderTracks = ['/assets/thunder-sfx.mp3', '/assets/thunder-sfx-2.mp3'].map((src) => {
       const audio = new Audio(src);
       audio.preload = 'auto';
@@ -644,18 +650,115 @@ const page = `<!doctype html>
       if (played && played.catch) played.catch(() => {});
     }
 
+    function rainLoopPoints(buffer) {
+      const samples = buffer.getChannelData(0);
+      const threshold = 0.002;
+      let first = 0;
+      let last = buffer.length - 1;
+      while (first < last && Math.abs(samples[first]) < threshold) first++;
+      while (last > first && Math.abs(samples[last]) < threshold) last--;
+      const margin = Math.round(buffer.sampleRate * 0.005);
+      return {
+        loopStart: Math.max(0, first - margin) / buffer.sampleRate,
+        loopEnd: Math.min(buffer.length, last + margin + 1) / buffer.sampleRate,
+      };
+    }
+
+    function loadRainBuffer(context) {
+      if (rainBuffer) return Promise.resolve(rainBuffer);
+      if (!rainLoading) {
+        rainLoading = fetch(RAIN_URL)
+          .then((response) => {
+            if (!response.ok) throw new Error('rain ' + response.status);
+            return response.arrayBuffer();
+          })
+          .then((data) => context.decodeAudioData(data))
+          .then((buffer) => {
+            rainBuffer = buffer;
+            return buffer;
+          })
+          .catch((error) => {
+            rainLoading = null;
+            throw error;
+          });
+      }
+      return rainLoading;
+    }
+
+    function playRainBuffer() {
+      if (rainSource || !rainContext || !rainGain || !rainBuffer) return;
+      const points = rainLoopPoints(rainBuffer);
+      if (points.loopEnd - points.loopStart < 1) return;
+      const source = rainContext.createBufferSource();
+      source.buffer = rainBuffer;
+      source.loop = true;
+      source.loopStart = points.loopStart;
+      source.loopEnd = points.loopEnd;
+      source.connect(rainGain);
+      source.start(0, points.loopStart);
+      rainSource = source;
+    }
+
+    function startRainFallback() {
+      if (!rainFallbackAudio) {
+        rainFallbackAudio = new Audio(RAIN_URL);
+        rainFallbackAudio.loop = true;
+        rainFallbackAudio.preload = 'auto';
+        rainFallbackAudio.volume = RAIN_VOLUME;
+      }
+      const played = rainFallbackAudio.play();
+      return played && played.then ? played.then(() => true).catch(() => false) : true;
+    }
+
+    async function startRainWebAudio(AudioCtor) {
+      if (!rainContext) {
+        rainContext = new AudioCtor();
+        rainGain = rainContext.createGain();
+        rainGain.gain.value = RAIN_VOLUME;
+        rainGain.connect(rainContext.destination);
+      }
+      if (rainContext.state === 'suspended') await rainContext.resume();
+      if (rainContext.state !== 'running' || titleScreen.hidden) return false;
+      await loadRainBuffer(rainContext);
+      if (!rainContext || titleScreen.hidden) return false;
+      playRainBuffer();
+      return Boolean(rainSource);
+    }
+
+    function startRainAudio() {
+      if (rainSource) return Promise.resolve(true);
+      if (rainStarting) return rainStarting;
+      const AudioCtor = window.AudioContext || window.webkitAudioContext;
+      rainStarting = (AudioCtor ? startRainWebAudio(AudioCtor) : Promise.resolve(startRainFallback()))
+        .catch(() => false)
+        .then((started) => {
+          if (!started) rainStarting = null;
+          return started;
+        });
+      return rainStarting;
+    }
+
     function unlockTitleAudio() {
       if (titleAudioUnlocked || titleScreen.hidden) return;
-      const played = rainAudio.play();
-      if (!played || !played.then) {
-        titleAudioUnlocked = true;
-        return;
-      }
-      played.then(() => { titleAudioUnlocked = true; }).catch(() => {});
+      startRainAudio().then((started) => {
+        if (started) titleAudioUnlocked = true;
+      }).catch(() => {});
     }
 
     function stopTitleAudio() {
-      rainAudio.pause();
+      if (rainSource) {
+        try {
+          rainSource.stop();
+        } catch (error) {}
+        rainSource.disconnect();
+        rainSource = null;
+      }
+      if (rainFallbackAudio) rainFallbackAudio.pause();
+      const context = rainContext;
+      rainContext = null;
+      rainGain = null;
+      rainStarting = null;
+      if (context) context.close().catch(() => {});
       thunderTracks.forEach((audio) => { audio.pause(); });
       window.removeEventListener('pointerdown', unlockTitleAudio);
       window.removeEventListener('touchstart', unlockTitleAudio);
