@@ -361,18 +361,18 @@ func _open_settings() -> void:
 		settings_panel.visible = true
 		return
 	settings_panel = PanelContainer.new()
-	settings_panel.position = Vector2(460, 190)
-	settings_panel.size = Vector2(680, 505)
+	settings_panel.position = Vector2(360, 120)
+	settings_panel.size = Vector2(880, 654)
 	settings_panel.z_index = 40
 	var pst := StyleBoxTexture.new()
 	pst.texture = load("res://assets/ui/settings-panel.png")
-	pst.content_margin_left = 98
-	pst.content_margin_right = 98
-	pst.content_margin_top = 66
-	pst.content_margin_bottom = 82
+	pst.content_margin_left = 128
+	pst.content_margin_right = 128
+	pst.content_margin_top = 92
+	pst.content_margin_bottom = 126
 	settings_panel.add_theme_stylebox_override("panel", pst)
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 20)
+	vb.add_theme_constant_override("separation", 26)
 	settings_panel.add_child(vb)
 
 	var title_lbl := Label.new()
