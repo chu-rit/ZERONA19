@@ -4,9 +4,24 @@ const RAIN_FRAMES := 12
 const FRAME_TIME := 0.09
 const DOOR_FRAMES := 8
 
+const MENU_ITEMS: Array[String] = ["새 게임", "이어하기", "설정", "종료"]
+const MENU_TOP: float = 612.0
+const MENU_WIDTH: float = 276.0
+const MENU_ROW_HEIGHT: float = 62.0
+const FRAME_SIZE: Vector2 = Vector2(276.0, 109.0)
+const COLOR_SELECTED: Color = Color(0.95, 0.92, 0.80)
+const COLOR_UNSELECTED: Color = Color(0.76, 0.80, 0.76, 0.90)
+
 var bg: TextureRect
 var logo: TextureRect
-var start_button: TextureButton
+var menu_root: Control
+var selector_frame: TextureRect
+var menu_buttons: Array[Button] = []
+var menu_font: Font
+var selected_index := 0
+var selector_tween: Tween
+var status_label: Label
+var status_tween: Tween
 var flash_overlay: ColorRect
 var fade: ColorRect
 var glitch_rect: ColorRect
@@ -57,16 +72,65 @@ func _ready() -> void:
 	logo.size = Vector2(640, 355)
 	add_child(logo)
 
-	start_button = TextureButton.new()
-	start_button.texture_normal = load("res://assets/ui/start-button.png")
-	start_button.texture_hover = load("res://assets/ui/start-button-hover.png")
-	start_button.texture_pressed = load("res://assets/ui/start-button-pressed.png")
-	start_button.ignore_texture_size = true
-	start_button.stretch_mode = TextureButton.STRETCH_SCALE
-	start_button.position = Vector2(680, 710)
-	start_button.size = Vector2(240, 156)
-	start_button.pressed.connect(_on_start_pressed)
-	add_child(start_button)
+	menu_font = load("res://assets/fonts/Galmuri11-Bold.ttf") as Font
+
+	# 이동형 메뉴: 바깥 프레임은 선택 항목을 따라 슬라이드하고, 행 버튼은 투명하게 얹는다.
+	menu_root = Control.new()
+	menu_root.position = Vector2((1600.0 - MENU_WIDTH) / 2.0, MENU_TOP)
+	menu_root.size = Vector2(MENU_WIDTH, MENU_ROW_HEIGHT * float(MENU_ITEMS.size()))
+	menu_root.mouse_filter = Control.MOUSE_FILTER_PASS
+	menu_root.modulate.a = 0.0
+	add_child(menu_root)
+
+	selector_frame = TextureRect.new()
+	selector_frame.texture = load("res://assets/ui/menu-frame.png")
+	selector_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	selector_frame.stretch_mode = TextureRect.STRETCH_SCALE
+	selector_frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	selector_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	selector_frame.size = FRAME_SIZE
+	selector_frame.position = Vector2(0.0, _frame_y(selected_index))
+	menu_root.add_child(selector_frame)
+
+	var empty_box := StyleBoxEmpty.new()
+	for i in range(MENU_ITEMS.size()):
+		var row := Button.new()
+		row.text = MENU_ITEMS[i]
+		row.focus_mode = Control.FOCUS_NONE
+		row.position = Vector2(0.0, _row_y(i))
+		row.size = Vector2(MENU_WIDTH, MENU_ROW_HEIGHT)
+		row.add_theme_font_override("font", menu_font)
+		row.add_theme_font_size_override("font_size", 22)
+		row.add_theme_color_override("font_color", COLOR_UNSELECTED)
+		row.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.75))
+		row.add_theme_constant_override("shadow_offset_x", 0)
+		row.add_theme_constant_override("shadow_offset_y", 2)
+		row.add_theme_stylebox_override("normal", empty_box)
+		row.add_theme_stylebox_override("hover", empty_box)
+		row.add_theme_stylebox_override("pressed", empty_box)
+		row.add_theme_stylebox_override("focus", empty_box)
+		row.add_theme_stylebox_override("disabled", empty_box)
+		row.mouse_entered.connect(_on_row_hover.bind(i))
+		row.pressed.connect(_on_row_pressed.bind(i))
+		menu_root.add_child(row)
+		menu_buttons.append(row)
+	_refresh_menu()
+
+	status_label = Label.new()
+	status_label.add_theme_font_override("font", menu_font)
+	status_label.add_theme_font_size_override("font_size", 22)
+	status_label.add_theme_color_override("font_color", COLOR_SELECTED)
+	status_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.75))
+	status_label.add_theme_constant_override("shadow_offset_x", 0)
+	status_label.add_theme_constant_override("shadow_offset_y", 2)
+	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	status_label.position = Vector2(0.0, 546.0)
+	status_label.size = Vector2(1600.0, 32.0)
+	status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status_label.text = ""
+	status_label.modulate.a = 0.0
+	add_child(status_label)
 
 	flash_overlay = ColorRect.new()
 	flash_overlay.color = Color(1, 1, 1, 0)
@@ -143,16 +207,16 @@ void fragment() {
 
 	next_strike = rng.randf_range(4.0, 9.0)
 
-	# 인트로 연출: 검정 화면에서 배경만 밝아지고 로고/버튼이 차례로 등장
+	# 인트로 연출: 검정 화면에서 배경만 밝아지고 로고/메뉴가 차례로 등장
 	fade.color = Color(0, 0, 0, 1)
 	logo.visible = false
-	start_button.visible = false
+	menu_root.visible = false
 	var intro := create_tween()
 	intro.tween_property(fade, "color:a", 0.0, 2.5).from(1.0)
 	intro.tween_callback(func(): logo.visible = true; logo.modulate.a = 0.0)
 	intro.tween_property(logo, "modulate:a", 1.0, 1.2)
-	intro.tween_callback(func(): start_button.visible = true; start_button.modulate.a = 0.0)
-	intro.tween_property(start_button, "modulate:a", 1.0, 0.8)
+	intro.tween_callback(func(): menu_root.visible = true; menu_root.modulate.a = 0.0)
+	intro.tween_property(menu_root, "modulate:a", 1.0, 0.8)
 
 
 var _shot_elapsed := 0.0
@@ -200,7 +264,7 @@ func _process(delta: float) -> void:
 			(glitch_rect.material as ShaderMaterial).set_shader_parameter("progress", 0.0)
 			playing_door = true
 			logo.visible = false
-			start_button.visible = false
+			menu_root.visible = false
 		return
 
 	# 폭풍 스케줄
@@ -273,13 +337,112 @@ func _play_thunder(delay: float, distant: bool) -> void:
 			player.play()
 	)
 
+func _row_y(index: int) -> float:
+	return float(index) * MENU_ROW_HEIGHT
+
+func _frame_y(index: int) -> float:
+	return _row_y(index) + (MENU_ROW_HEIGHT - FRAME_SIZE.y) / 2.0
+
+func _menu_input_allowed() -> bool:
+	return menu_root != null and menu_root.visible and not playing_door and glitch_timer < 0.0
+
+func _refresh_menu() -> void:
+	for i in range(menu_buttons.size()):
+		var row: Button = menu_buttons[i]
+		var is_selected: bool = i == selected_index
+		row.add_theme_font_size_override("font_size", 24 if is_selected else 22)
+		var color: Color = COLOR_SELECTED if is_selected else COLOR_UNSELECTED
+		row.add_theme_color_override("font_color", color)
+		row.add_theme_color_override("font_hover_color", COLOR_SELECTED)
+		row.add_theme_color_override("font_pressed_color", COLOR_SELECTED)
+		row.add_theme_color_override("font_disabled_color", color)
+
+func _set_selected(index: int, animate: bool = true) -> void:
+	selected_index = index
+	_refresh_menu()
+	if selector_frame == null:
+		return
+	var target_y: float = _frame_y(index)
+	if selector_tween != null and selector_tween.is_valid():
+		selector_tween.kill()
+	if not animate:
+		selector_frame.position.y = target_y
+		return
+	selector_tween = create_tween()
+	selector_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	selector_tween.tween_property(selector_frame, "position:y", target_y, 0.14)
+
+func _show_status(text: String) -> void:
+	if status_label == null:
+		return
+	status_label.text = text
+	status_label.modulate.a = 1.0
+	if status_tween != null and status_tween.is_valid():
+		status_tween.kill()
+	status_tween = create_tween()
+	status_tween.tween_interval(1.5)
+	status_tween.tween_property(status_label, "modulate:a", 0.0, 0.4)
+
+func _on_row_hover(index: int) -> void:
+	if not _menu_input_allowed():
+		return
+	if selected_index != index:
+		_set_selected(index)
+
+func _on_row_pressed(index: int) -> void:
+	if playing_door or glitch_timer >= 0.0:
+		return
+	_set_selected(index)
+	_activate(index)
+
+func _activate(index: int) -> void:
+	match index:
+		0:
+			_on_start_pressed()
+		1:
+			_show_status("저장된 게임이 없습니다")
+		2:
+			_show_status("설정 기능 준비 중")
+		3:
+			if OS.has_feature("web"):
+				_show_status("웹 빌드에서는 종료할 수 없습니다")
+			else:
+				get_tree().quit()
+
+func _key_pressed(event: InputEvent, codes: Array) -> bool:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return false
+	return codes.has(key.keycode) or codes.has(key.physical_keycode)
+
+func _is_nav_up(event: InputEvent) -> bool:
+	return event.is_action_pressed("ui_up") or _key_pressed(event, [KEY_UP, KEY_W])
+
+func _is_nav_down(event: InputEvent) -> bool:
+	return event.is_action_pressed("ui_down") or _key_pressed(event, [KEY_DOWN, KEY_S])
+
+func _is_accept(event: InputEvent) -> bool:
+	return event.is_action_pressed("ui_accept") or _key_pressed(event, [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE])
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _menu_input_allowed():
+		return
+	if _is_nav_up(event):
+		_set_selected((selected_index - 1 + MENU_ITEMS.size()) % MENU_ITEMS.size())
+		get_viewport().set_input_as_handled()
+	elif _is_nav_down(event):
+		_set_selected((selected_index + 1) % MENU_ITEMS.size())
+		get_viewport().set_input_as_handled()
+	elif _is_accept(event):
+		_activate(selected_index)
+		get_viewport().set_input_as_handled()
+
 func _on_start_pressed() -> void:
 	if playing_door or glitch_timer >= 0.0:
 		return
 	glitch_timer = 0.0
 	glitch_rect.visible = true
 	(glitch_rect.material as ShaderMaterial).set_shader_parameter("seed", rng.randf() * 100.0)
-	start_button.disabled = true
 
 func _exit_tree() -> void:
 	if is_instance_valid(rain_player):
