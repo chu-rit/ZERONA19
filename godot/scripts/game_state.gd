@@ -528,6 +528,15 @@ func start_new_game() -> void:
 	disease = pick(candidates if candidates.size() > 0 else config.disease.variants)
 	day = 0
 	accepted = []
+	for j in visitor_config.jobs:
+		var member := create_visitor()
+		member.job = j
+		member.jobClaim = j
+		member.infected = false
+		member.infected_days = 0
+		member.incubation_total = 0
+		member.symptoms = []
+		accepted.append(member)
 	cure_progress = 0.0
 	food = 10
 	ingredients = 6
