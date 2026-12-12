@@ -355,6 +355,7 @@ func _ready() -> void:
 		tb.expand_icon = true
 		tb.add_theme_color_override("font_color", Color(0.6, 0.85, 0.95))
 		var tid: String = tool_defs[i][0]
+		tb.set_meta("tool", tid)
 		tb.pressed.connect(func(): _on_measure(tid))
 		tools_row.add_child(tb)
 		tool_buttons.append(tb)
@@ -619,7 +620,7 @@ func _refresh_day() -> void:
 	laborer_plus.visible = GameState.construction_active
 	accept_button.disabled = GameState.decision_made or GameState.accepted.size() >= GameState.capacity()
 	for tb in tool_buttons:
-		tb.disabled = GameState.decision_made or GameState.med_supplies <= 0
+		tb.disabled = GameState.decision_made or GameState.med_supplies <= 0 or tb.get_meta("tool") in GameState.tools_used
 
 func _announce_day() -> void:
 	_add_system_log("— %d일차 —" % GameState.day, Color(0.95, 0.85, 0.4))

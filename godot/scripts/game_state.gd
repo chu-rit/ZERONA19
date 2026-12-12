@@ -322,6 +322,7 @@ func start_new_visitor() -> void:
 	visitor = create_visitor()
 	messages = [{ "role": "system", "content": system_prompt_for(visitor) }]
 	decision_made = false
+	tools_used = []
 
 var day := 0
 var visitors_total := 0
@@ -331,6 +332,7 @@ var cure_progress := 0.0
 var food := 10
 var ingredients := 6
 var med_supplies := 3
+var tools_used: Array = []
 var starved_today := 0
 
 func doctor_count() -> int:
@@ -382,9 +384,10 @@ func effective_laborers() -> int:
 
 # 진단 도구: 사용할 때마다 의료물품 1 소비. 무증상 감염자는 정상 수치가 나온다
 func measure(tool: String) -> String:
-	if med_supplies <= 0 or visitor.is_empty():
+	if med_supplies <= 0 or visitor.is_empty() or tool in tools_used:
 		return ""
 	med_supplies -= 1
+	tools_used.append(tool)
 	var result := ""
 	if tool == "thermometer":
 		if "fever" in visitor.symptoms:
