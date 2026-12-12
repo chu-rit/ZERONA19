@@ -96,6 +96,17 @@ func _ready() -> void:
 
 	next_strike = rng.randf_range(4.0, 9.0)
 
+	# 인트로 연출: 검정 화면에서 배경만 밝아지고 로고/버튼이 차례로 등장
+	fade.color = Color(0, 0, 0, 1)
+	logo.visible = false
+	start_button.visible = false
+	var intro := create_tween()
+	intro.tween_property(fade, "color:a", 0.0, 2.5).from(1.0)
+	intro.tween_callback(func(): logo.visible = true; logo.modulate.a = 0.0)
+	intro.tween_property(logo, "modulate:a", 1.0, 1.2)
+	intro.tween_callback(func(): start_button.visible = true; start_button.modulate.a = 0.0)
+	intro.tween_property(start_button, "modulate:a", 1.0, 0.8)
+
 
 var _shot_elapsed := 0.0
 
@@ -103,7 +114,7 @@ func _screenshot_check(delta: float) -> void:
 	if "--shot" not in OS.get_cmdline_args():
 		return
 	_shot_elapsed += delta
-	if _shot_elapsed > 3.0:
+	if _shot_elapsed > 6.0:
 		var img := get_viewport().get_texture().get_image()
 		img.save_png("C:/Work/ZERONA19/shot-title.png")
 		get_tree().quit()
