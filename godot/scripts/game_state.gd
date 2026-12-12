@@ -6,7 +6,7 @@ const LLM_BASE_WEB := "http://127.0.0.1:3000/llm/v1"
 static func llm_base() -> String:
 	return LLM_BASE_WEB if OS.has_feature("web") else LLM_BASE_DESKTOP
 const LLM_EXE := "C:\\Work\\llm\\cuda-bin\\llama-server.exe"
-const LLM_MODEL_PATH := "C:\\Work\\llm\\gemma-3-4b-it-Q4_K_M.gguf"
+const LLM_MODEL_PATH := "C:\\Work\\llm\\Qwen3.5-4B-Q4_K_M.gguf"
 const LLM_PORT := "8085"
 
 var config: Dictionary
@@ -330,6 +330,7 @@ func ask_llm(user_text: String, callback: Callable) -> void:
 		"model": "local-model",
 		"messages": send_messages,
 		"temperature": config.ai.temperature,
+		"chat_template_kwargs": { "enable_thinking": false },
 	}
 	var err := _http.request(llm_base() + "/chat/completions", ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify(payload))
 	if err != OK:
