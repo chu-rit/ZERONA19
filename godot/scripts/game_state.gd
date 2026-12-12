@@ -259,7 +259,8 @@ func system_prompt_for(v: Dictionary) -> String:
 		"- 성격에 맞는 말투와 감정을 유지하고 이전 발언과 모순되지 않는다.",
 		"- 자신이 이전에 한 말을 부정하거나 없던 일로 하지 않는다. 모순을 지적받으면 부인하지 말고 인정하거나 해명한다.",
 		"- 없는 사실이나 극적인 설정을 새로 지어내지 않는다. 분위기 있는 수사보다 사실 전달을 우선한다.",
-		"- 답변은 보통 1~3문장으로 짧게 한다.",
+		"- 답변은 2~4문장으로 한다. 감정, 망설임, 구체적인 기억이나 상황 묘사를 섞어 살아있는 대사로 말한다.",
+		"- 매번 같은 구조로 말하지 않는다. 질문의 의도를 파악하고 핵심부터 답한 뒤 이유나 사정을 덧붙인다.",
 		"",
 		"답변 예시(문구를 그대로 따라 하지 말고 성격과 상황에 맞게 변형할 것):",
 		"- 건강한 사람이 병에 걸린 지 얼마나 됐냐는 질문을 받았을 때의 예: 병이요? 저는 안 아픈데요. 왜 그렇게 생각하세요?",
@@ -344,8 +345,8 @@ func ask_llm(user_text: String, callback: Callable) -> void:
 		"messages": messages,
 		"temperature": config.ai.temperature,
 		"chat_template_kwargs": { "enable_thinking": false },
-		"max_tokens": 150,
-		"frequency_penalty": 0.4,
+		"max_tokens": 350,
+		"frequency_penalty": 0.25,
 	}
 	var err := _http.request(llm_base() + "/chat/completions", ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify(payload))
 	if err != OK:
