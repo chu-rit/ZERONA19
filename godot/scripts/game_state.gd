@@ -351,6 +351,11 @@ func tech_count() -> int:
 	return accepted.filter(func(v): return v.job == "기술자").size()
 
 var bunker_level := 1
+var quarantine_level := 1
+var quarantined: Array = []
+
+func quarantine_capacity() -> int:
+	return 2 * quarantine_level
 
 func capacity() -> int:
 	return 10 + 5 * (bunker_level - 1)
@@ -462,6 +467,8 @@ func start_new_game() -> void:
 	med_supplies = 3
 	starved_today = 0
 	bunker_level = 1
+	quarantine_level = 1
+	quarantined = []
 	construction_active = false
 	construction_progress = 0
 	construction_laborers = 0

@@ -32,6 +32,8 @@ var bunker_button: Button
 var bunker_popup: PanelContainer
 var bunker_list: VBoxContainer
 var bunker_summary: Label
+var bunker_tab := "residents"
+var bunker_tab_buttons := {}
 var laborer_minus: Button
 var laborer_plus: Button
 var tool_buttons: Array[Button] = []
@@ -518,6 +520,20 @@ func _build_bunker_popup() -> void:
 	bunker_summary.add_theme_font_size_override("font_size", 15)
 	bunker_summary.add_theme_color_override("font_color", Color(0.55, 0.85, 0.95))
 	vb.add_child(bunker_summary)
+	var tab_row := HBoxContainer.new()
+	tab_row.add_theme_constant_override("separation", 6)
+	vb.add_child(tab_row)
+	for t in [["residents", "수용자"], ["quarantine", "격리"]]:
+		var btn := _make_button(t[1], font_bold, 14)
+		btn.custom_minimum_size = Vector2(0, 36)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var tid: String = t[0]
+		btn.pressed.connect(func():
+			bunker_tab = tid
+			_refresh_bunker_popup()
+		)
+		tab_row.add_child(btn)
+		bunker_tab_buttons[tid] = btn
 	var sep := ColorRect.new()
 	sep.color = Color(0.35, 0.42, 0.38, 0.6)
 	sep.custom_minimum_size = Vector2(0, 1)
@@ -533,29 +549,38 @@ func _build_bunker_popup() -> void:
 	add_child(bunker_popup)
 
 func _refresh_bunker_popup() -> void:
-	var job_names := ["의사", "간호사", "요리사", "농부", "기술자", "일반 노동자"]
-	var counts := {}
-	for v in GameState.accepted:
-		counts[v.job] = counts.get(v.job, 0) + 1
-	var parts: Array = []
-	for j in job_names:
-		if counts.get(j, 0) > 0:
-			parts.append("%s %d" % [j, counts[j]])
-	bunker_summary.text = "벙커 Lv.%d   수용자 %d/%d명\n%s" % [
+	bunker_summary.text = "벙커 Lv.%d   수용자 %d/%d명      격리시설 Lv.%d   격리 %d/%d명" % [
 		GameState.bunker_level, GameState.accepted.size(), GameState.capacity(),
-		", ".join(parts) if parts.size() > 0 else "수용자 없음",
+		GameState.quarantine_level, GameState.quarantined.size(), GameState.quarantine_capacity(),
 	]
+	for tid in bunker_tab_buttons:
+		bunker_tab_buttons[tid].disabled = tid == bunker_tab
 	for child in bunker_list.get_children():
 		child.queue_free()
-	if GameState.accepted.is_empty():
+	var source: Array = GameState.accepted if bunker_tab == "residents" else GameState.quarantined
+	var empty_text := "아직 수용한 생존자가 없습니다." if bunker_tab == "residents" else "격리된 생존자가 없습니다."
+	if bunker_tab == "residents" and not source.is_empty():
+		var counts := {}
+		for v in source:
+			counts[v.job] = counts.get(v.job, 0) + 1
+		var parts: Array = []
+		for j in counts:
+			parts.append("%s %d" % [j, counts[j]])
+		var jobs_label := Label.new()
+		jobs_label.text = ", ".join(parts)
+		jobs_label.add_theme_font_override("font", font_regular)
+		jobs_label.add_theme_font_size_override("font_size", 13)
+		jobs_label.add_theme_color_override("font_color", Color(0.55, 0.85, 0.95))
+		bunker_list.add_child(jobs_label)
+	if source.is_empty():
 		var empty := Label.new()
-		empty.text = "아직 수용한 생존자가 없습니다."
+		empty.text = empty_text
 		empty.add_theme_font_override("font", font_regular)
 		empty.add_theme_font_size_override("font_size", 15)
 		empty.add_theme_color_override("font_color", Color(0.5, 0.55, 0.5))
 		bunker_list.add_child(empty)
 		return
-	for v in GameState.accepted:
+	for v in source:
 		var row := Label.new()
 		row.text = "%s   %d세   %s" % [v.name, v.age, v.job]
 		row.add_theme_font_override("font", font_regular)
@@ -603,7 +628,7 @@ func _on_item_selected(idx: int) -> void:
 func _refresh_day() -> void:
 	day_label.text = "%d일차  ·  생존자 %d/%d" % [GameState.day, mini(GameState.visitors_done + 1, GameState.visitors_total), GameState.visitors_total]
 	var left := maxi(0, 100 - GameState.day)
-	deadline_label.text = "기한 %d일" % left
+	deadline_label.text = "D-%d" % left
 	deadline_label.add_theme_color_override("font_color", Color(0.95, 0.45, 0.4) if left <= 20 else Color(0.95, 0.75, 0.45))
 	cure_bar.value = GameState.cure_progress
 	res_labels["res-cure"].text = "%.1f%%" % GameState.cure_progress
