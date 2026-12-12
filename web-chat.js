@@ -1159,6 +1159,36 @@ const server = http.createServer(async (request, response) => {
       return;
     }
 
+    // Godot 웹 빌드용 LLM 프록시: github.io 같은 공개 페이지 -> loopback 접근은
+    // Private Network Access 때문에 Access-Control-Allow-Private-Network 헤더가 필요한데
+    // llama-server가 안 보내서 여기서 얹는다
+    if (request.url.startsWith('/llm/')) {
+      const cors = {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Private-Network': 'true',
+        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+        'Access-Control-Allow-Headers': '*',
+      };
+      if (request.method === 'OPTIONS') {
+        response.writeHead(200, cors);
+        response.end();
+        return;
+      }
+      const upstream = http.request({
+        hostname: '127.0.0.1',
+        port: llmPort,
+        path: request.url.slice('/llm'.length),
+        method: request.method,
+        headers: { 'Content-Type': 'application/json' },
+      }, (up) => {
+        response.writeHead(up.statusCode, { ...cors, 'Content-Type': up.headers['content-type'] || 'application/json' });
+        up.pipe(response);
+      });
+      upstream.on('error', () => sendJson(response, 502, { error: 'llm server unreachable' }));
+      request.pipe(upstream);
+      return;
+    }
+
     if (request.method === 'GET' && request.url === '/') {
       response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       response.end(page);

@@ -1,6 +1,10 @@
 extends Node
 
-const LLM_BASE := "http://127.0.0.1:8085/v1"
+const LLM_BASE_DESKTOP := "http://127.0.0.1:8085/v1"
+const LLM_BASE_WEB := "http://127.0.0.1:3000/llm/v1"
+
+static func llm_base() -> String:
+	return LLM_BASE_WEB if OS.has_feature("web") else LLM_BASE_DESKTOP
 const LLM_EXE := "C:\\Work\\llm\\cuda-bin\\llama-server.exe"
 const LLM_MODEL_PATH := "C:\\Work\\llm\\gemma-3-4b-it-Q4_K_M.gguf"
 const LLM_PORT := "8085"
@@ -221,7 +225,7 @@ func ensure_llm_running() -> void:
 			OS.create_process(LLM_EXE, ["-m", LLM_MODEL_PATH, "--port", LLM_PORT, "-ngl", "99", "--ctx-size", "4096"])
 		probe.queue_free()
 	)
-	probe.request(LLM_BASE + "/models")
+	probe.request(llm_base() + "/models")
 
 func ask_llm(user_text: String, callback: Callable) -> void:
 	messages.append({ "role": "user", "content": user_text })
@@ -232,7 +236,7 @@ func ask_llm(user_text: String, callback: Callable) -> void:
 		"messages": messages,
 		"temperature": config.ai.temperature,
 	}
-	var err := _http.request(LLM_BASE + "/chat/completions", ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify(payload))
+	var err := _http.request(llm_base() + "/chat/completions", ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify(payload))
 	if err != OK:
 		llm_busy = false
 		messages.pop_back()
