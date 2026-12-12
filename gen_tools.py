@@ -12,13 +12,13 @@ ITEMS = {
     "res-cure": "laboratory flask with glowing blue liquid, cure research vial",
 }
 
-NEG = "text, letters, multiple objects, busy background, bright background, white background, photo, 3d render, hands, people"
+NEG = "text, letters, multiple objects, busy background, bright background, gradient background, photo, 3d render, hands, people, black background, dark background"
 
 def build(item_prompt, seed, prefix):
     text = (
         "pixel art game item icon, 16-bit retro game inventory icon, "
         + item_prompt +
-        ", single object centered, solid pure black background, crisp pixels, "
+        ", single object centered, solid magenta background, uniform flat background color #FF00FF, crisp pixels, "
         "dramatic lighting from above, muted colors, no frame, no border"
     )
     return {
@@ -55,7 +55,7 @@ def wait_done(prompt_id, timeout=300):
 
 ids = []
 for i, (key, prompt) in enumerate(ITEMS.items()):
-    ids.append((key, queue(build(prompt, 91000 + i * 17, key))))
+    ids.append((key, queue(build(prompt, 44000 + i * 29, key))))
 for key, pid in ids:
     wait_done(pid)
     print("done", key, flush=True)

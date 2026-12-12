@@ -329,18 +329,34 @@ func _ready() -> void:
 	expel_button.pressed.connect(func(): _on_decision("expel"))
 	add_child(expel_button)
 
-	# 진단 도구 3종 (좌하단)
+	# 진단 도구 3종 (좌하단 콘솔 패널)
+	var tools_panel := _make_panel(0.92)
+	tools_panel.position = Vector2(14, 754)
+	tools_panel.custom_minimum_size = Vector2(452, 0)
+	add_child(tools_panel)
+	var tv := VBoxContainer.new()
+	tv.add_theme_constant_override("separation", 6)
+	tools_panel.add_child(tv)
+	var tools_title := Label.new()
+	tools_title.text = "- 진단 도구 -   사용 시 의료물품 1 소모"
+	tools_title.add_theme_font_override("font", font_bold)
+	tools_title.add_theme_font_size_override("font_size", 13)
+	tools_title.add_theme_color_override("font_color", Color(0.6, 0.85, 0.95))
+	tv.add_child(tools_title)
+	var tools_row := HBoxContainer.new()
+	tools_row.add_theme_constant_override("separation", 8)
+	tv.add_child(tools_row)
 	var tool_defs := [["thermometer", "체온계", "tool-thermometer"], ["bp", "혈압계", "tool-bp"], ["spo2", "산소포화도", "tool-spo2"]]
 	for i in range(3):
-		var tb := _make_button(tool_defs[i][1], font_bold, 15)
-		tb.position = Vector2(18 + i * 158, 820)
-		tb.custom_minimum_size = Vector2(150, 56)
+		var tb := _make_button(tool_defs[i][1], font_bold, 14)
+		tb.custom_minimum_size = Vector2(0, 64)
+		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tb.icon = load("res://assets/icons/%s.png" % tool_defs[i][2])
 		tb.expand_icon = true
 		tb.add_theme_color_override("font_color", Color(0.6, 0.85, 0.95))
 		var tid: String = tool_defs[i][0]
 		tb.pressed.connect(func(): _on_measure(tid))
-		add_child(tb)
+		tools_row.add_child(tb)
 		tool_buttons.append(tb)
 
 
