@@ -385,6 +385,10 @@ func _ready() -> void:
 	_load_visitor()
 	_announce_day()
 	_show_opening()
+	_ensure_fade_rect()
+	fade_rect.color = Color(0, 0, 0, 1)
+	var intro_t := create_tween()
+	intro_t.tween_property(fade_rect, "color:a", 0.0, 0.8)
 	llm_probe = HTTPRequest.new()
 	add_child(llm_probe)
 	llm_probe.request_completed.connect(_on_llm_probe_done)
@@ -1087,6 +1091,18 @@ func _show_game_over() -> void:
 	)
 	vb.add_child(retry)
 
+var fade_rect: ColorRect = null
+
+func _ensure_fade_rect() -> void:
+	if fade_rect != null:
+		return
+	fade_rect = ColorRect.new()
+	fade_rect.color = Color(0, 0, 0, 0)
+	fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fade_rect.z_index = 100
+	add_child(fade_rect)
+
 func _on_next_visitor(day_over: bool = false) -> void:
 	if day_over and GameState.accepted.any(func(v): return v.get("manifested", false)):
 		_add_system_log("증상이 발현한 주민을 방치한 채 하루를 끝낼 수 없습니다 — 격리하거나 퇴출시키세요.", Color(0.95, 0.55, 0.5))
@@ -1095,6 +1111,10 @@ func _on_next_visitor(day_over: bool = false) -> void:
 	if day_over and GameState.day >= 100:
 		_show_game_over()
 		return
+	_ensure_fade_rect()
+	var t := create_tween()
+	t.tween_property(fade_rect, "color:a", 1.0, 0.18)
+	await t.finished
 	if day_over:
 		GameState.start_next_day()
 	else:
@@ -1110,6 +1130,8 @@ func _on_next_visitor(day_over: bool = false) -> void:
 		if GameState.newly_manifested.size() > 0:
 			_show_outbreak_popup()
 	_show_opening()
+	var t2 := create_tween()
+	t2.tween_property(fade_rect, "color:a", 0.0, 0.35)
 
 func _check_llm_status() -> void:
 	llm_probe.request("http://127.0.0.1:8085/v1/models")
