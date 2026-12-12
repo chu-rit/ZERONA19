@@ -119,8 +119,8 @@ func _ready() -> void:
 	# 중앙 모니터 화면: img(409,119)-(922,492) -> game(486.9,134.5)-(1097.6,578.6)
 	# 화면 안쪽 여백 14px: 캠 피드 46%, OSD 나머지
 	portrait = TextureRect.new()
-	portrait.position = Vector2(500.9, 222.5)
-	portrait.size = Vector2(268, 268)
+	portrait.position = Vector2(500.9, 148.5)
+	portrait.size = Vector2(416, 416)
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	var scanline := ShaderMaterial.new()
@@ -129,12 +129,12 @@ func _ready() -> void:
 	add_child(portrait)
 
 	osd_right = Label.new()
-	osd_right.position = Vector2(782.9, 148.5)
-	osd_right.size = Vector2(300.7, 416)
+	osd_right.position = Vector2(928, 148.5)
+	osd_right.size = Vector2(155, 416)
 	osd_right.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	osd_right.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	osd_right.add_theme_font_override("font", font_regular)
-	osd_right.add_theme_font_size_override("font_size", 16)
+	osd_right.add_theme_font_size_override("font_size", 13)
 	osd_right.add_theme_constant_override("line_spacing", 8)
 	osd_right.add_theme_color_override("font_color", Color(0.55, 0.95, 0.6))
 	add_child(osd_right)
