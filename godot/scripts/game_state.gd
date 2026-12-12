@@ -277,6 +277,9 @@ func opening_for(v: Dictionary) -> String:
 func judge(choice: String) -> Dictionary:
 	if choice == "accept":
 		accepted.append(visitor)
+		for item in visitor.get("items", []):
+			if item in ["통조림", "빵 조각"]:
+				ingredients += 1
 	var correct: bool = (choice == "accept") != visitor.infected
 	var truth: String = "실제로 감염되어 있었습니다" if visitor.infected else "감염되어 있지 않았습니다"
 	return {
@@ -325,13 +328,35 @@ var visitors_total := 0
 var visitors_done := 0
 var accepted: Array = []
 var cure_progress := 0.0
+var food := 10
+var ingredients := 6
+var starved_today := 0
 
 func doctor_count() -> int:
 	return accepted.filter(func(v): return v.job == "의사").size()
 
+func cook_count() -> int:
+	return accepted.filter(func(v): return v.job == "요리사").size()
+
 func start_next_day() -> void:
 	day += 1
 	cure_progress = minf(100.0, cure_progress + 0.5 * doctor_count())
+	# 요리사: 식재료 1 -> 식량 3 (재료가 있는 만큼만)
+	for i in range(cook_count()):
+		if ingredients <= 0:
+			break
+		ingredients -= 1
+		food += 3
+	# 인구: 1인당 식량 1 소비, 못 먹은 사람은 아사
+	starved_today = 0
+	for v in accepted:
+		if food > 0:
+			food -= 1
+		else:
+			starved_today += 1
+	if starved_today > 0:
+		for i in range(starved_today):
+			accepted.pop_back()
 	visitors_done = 0
 	visitors_total = rng.randi_range(3, 5)
 	start_new_visitor()
@@ -346,6 +371,9 @@ func start_new_game() -> void:
 	day = 0
 	accepted = []
 	cure_progress = 0.0
+	food = 10
+	ingredients = 6
+	starved_today = 0
 	start_next_day()
 
 func ensure_llm_running() -> void:

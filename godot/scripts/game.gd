@@ -80,7 +80,7 @@ func _ready() -> void:
 	add_child(day_label)
 	cure_label = Label.new()
 	cure_label.position = Vector2(18, 56)
-	cure_label.size = Vector2(400, 24)
+	cure_label.size = Vector2(700, 24)
 	cure_label.add_theme_font_override("font", font_regular)
 	cure_label.add_theme_font_size_override("font_size", 15)
 	cure_label.add_theme_color_override("font_color", Color(0.55, 0.85, 0.95))
@@ -380,10 +380,12 @@ func _on_item_selected(idx: int) -> void:
 
 func _refresh_day() -> void:
 	day_label.text = "%d일차   생존자 %d/%d   (기한 %d일)" % [GameState.day, mini(GameState.visitors_done + 1, GameState.visitors_total), GameState.visitors_total, maxi(0, 100 - GameState.day)]
-	cure_label.text = "치료제 개발 %.1f%%   수용자 %d명 (의사 %d명)" % [GameState.cure_progress, GameState.accepted.size(), GameState.doctor_count()]
+	cure_label.text = "치료제 %.1f%%   식량 %d   식재료 %d   수용자 %d명 (의사 %d, 요리사 %d)" % [GameState.cure_progress, GameState.food, GameState.ingredients, GameState.accepted.size(), GameState.doctor_count(), GameState.cook_count()]
 
 func _announce_day() -> void:
 	_add_system_log("— %d일차 —" % GameState.day, Color(0.95, 0.85, 0.4))
+	if GameState.starved_today > 0:
+		_add_system_log("식량 부족으로 수용자 %d명이 아사했습니다." % GameState.starved_today, Color(0.95, 0.5, 0.45))
 	_add_system_log("오늘은 %d명의 생존자가 찾아왔습니다." % GameState.visitors_total, Color(0.8, 0.95, 0.8))
 
 func _load_visitor() -> void:
