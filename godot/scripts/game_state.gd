@@ -74,7 +74,7 @@ func pick_job() -> String:
 	if food < mouths * 2:
 		weights["요리사"] *= 2.5
 		weights["농부"] *= 2.5
-	if med_supplies < 5:
+	if med_supplies < 8:
 		weights["간호사"] *= 2.0
 	# 치료제: day에 비례한 선형 기대치보다 10%p 이상 뒤처지면 의료진 부스트
 	if cure_progress < day - 10:
