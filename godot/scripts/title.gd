@@ -9,6 +9,7 @@ var logo: TextureRect
 var start_button: TextureButton
 var flash_overlay: ColorRect
 var fade: ColorRect
+var glitch_rect: ColorRect
 
 var rain_frames: Array[Texture2D] = []
 var door_frames: Array[Texture2D] = []
@@ -79,6 +80,52 @@ func _ready() -> void:
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(fade)
 
+	glitch_rect = ColorRect.new()
+	glitch_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	glitch_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	glitch_rect.visible = false
+	var glitch_shader := Shader.new()
+	glitch_shader.code = """
+shader_type canvas_item;
+uniform sampler2D screen_tex : hint_screen_texture, repeat_disable, filter_nearest;
+uniform float progress = 0.0;
+uniform float seed = 0.0;
+float hash(float n) { return fract(sin(n) * 43758.5453123); }
+void fragment() {
+	float step_i = floor(progress * 7.0);
+	vec2 uv = SCREEN_UV;
+	float band = floor(uv.y * 24.0);
+	float r = hash(band * 17.0 + step_i * 31.0 + seed);
+	uv.x += (r - 0.5) * 2.0 * progress * 0.07;
+	float collapse = smoothstep(0.35, 1.0, progress) * 0.48;
+	float y = uv.y;
+	bool black = false;
+	if (y < collapse || y > 1.0 - collapse) {
+		black = true;
+	} else {
+		y = (y - collapse) / (1.0 - 2.0 * collapse);
+	}
+	float flick = mix(1.0, hash(step_i * 7.0 + seed) * 2.2 + 0.4, progress);
+	vec4 c;
+	if (black) {
+		c = vec4(0.0, 0.0, 0.0, 1.0);
+	} else {
+		c = texture(screen_tex, vec2(uv.x, y));
+		c.rgb *= flick;
+		float noise = hash(band * 91.0 + step_i * 13.0);
+		if (noise > 0.93) c.rgb += vec3(0.22);
+	}
+	float endfade = smoothstep(0.85, 1.0, progress);
+	c.rgb = mix(c.rgb, vec3(0.0), endfade);
+	COLOR = c;
+}
+"""
+	var glitch_mat := ShaderMaterial.new()
+	glitch_mat.shader = glitch_shader
+	glitch_rect.material = glitch_mat
+	glitch_rect.color = Color(1, 1, 1, 1)
+	add_child(glitch_rect)
+
 	rain_player = AudioStreamPlayer.new()
 	rain_player.stream = load("res://assets/audio/rain-bgm.mp3")
 	rain_player.volume_db = -9.0
@@ -114,7 +161,7 @@ func _screenshot_check(delta: float) -> void:
 	if "--shot" not in OS.get_cmdline_args():
 		return
 	_shot_elapsed += delta
-	if _shot_elapsed > 6.0:
+	if _shot_elapsed > 1.2:
 		var img := get_viewport().get_texture().get_image()
 		img.save_png("C:/Work/ZERONA19/shot-title.png")
 		get_tree().quit()
@@ -145,13 +192,12 @@ func _process(delta: float) -> void:
 
 	if glitch_timer >= 0.0:
 		glitch_timer += delta
-		var flicker := rng.randf()
-		flash_overlay.color = Color(1, 1, 1, 0.12 * flicker)
-		bg.modulate = Color(1 + flicker * 0.3, 1 + flicker * 0.3, 1 + flicker * 0.3)
+		var p: float = clamp(glitch_timer / 0.45, 0.0, 1.0)
+		(glitch_rect.material as ShaderMaterial).set_shader_parameter("progress", p)
 		if glitch_timer > 0.45:
 			glitch_timer = -1.0
-			flash_overlay.color = Color(1, 1, 1, 0)
-			bg.modulate = Color.WHITE
+			glitch_rect.visible = false
+			(glitch_rect.material as ShaderMaterial).set_shader_parameter("progress", 0.0)
 			playing_door = true
 			logo.visible = false
 			start_button.visible = false
@@ -231,6 +277,8 @@ func _on_start_pressed() -> void:
 	if playing_door or glitch_timer >= 0.0:
 		return
 	glitch_timer = 0.0
+	glitch_rect.visible = true
+	(glitch_rect.material as ShaderMaterial).set_shader_parameter("seed", rng.randf() * 100.0)
 	start_button.disabled = true
 
 func _exit_tree() -> void:
