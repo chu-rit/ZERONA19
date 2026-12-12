@@ -462,7 +462,7 @@ func measure(tool: String) -> String:
 func start_next_day() -> void:
 	day += 1
 	bunker_upgraded_today = false
-	cure_progress = minf(100.0, cure_progress + 0.5 * doctor_count() + 0.2 * nurse_count())
+	cure_progress = minf(100.0, cure_progress + 0.25 * doctor_count() + 0.1 * nurse_count())
 	# 간호사: 의료물품 2 생산
 	med_supplies += 2 * nurse_count()
 	# 농부: 식재료 2 생산
