@@ -361,18 +361,19 @@ func _open_settings() -> void:
 		settings_panel.visible = true
 		return
 	settings_panel = PanelContainer.new()
-	settings_panel.position = Vector2(490, 230)
-	settings_panel.size = Vector2(620, 440)
+	settings_panel.position = Vector2(460, 190)
+	settings_panel.size = Vector2(680, 520)
 	settings_panel.z_index = 40
-	var pst := StyleBoxFlat.new()
-	pst.bg_color = Color(0.05, 0.08, 0.07, 0.97)
-	pst.border_color = Color(0.35, 0.6, 0.4)
-	pst.set_border_width_all(3)
-	pst.set_corner_radius_all(0)
-	pst.content_margin_left = 36
-	pst.content_margin_right = 36
-	pst.content_margin_top = 24
-	pst.content_margin_bottom = 24
+	var pst := StyleBoxTexture.new()
+	pst.texture = load("res://assets/ui/settings-panel.png")
+	pst.texture_margin_left = 35
+	pst.texture_margin_right = 35
+	pst.texture_margin_top = 35
+	pst.texture_margin_bottom = 35
+	pst.content_margin_left = 62
+	pst.content_margin_right = 62
+	pst.content_margin_top = 58
+	pst.content_margin_bottom = 56
 	settings_panel.add_theme_stylebox_override("panel", pst)
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 30)
@@ -405,7 +406,32 @@ func _open_settings() -> void:
 	fs_btn.pressed.connect(_on_fs_pressed)
 	_style_osd_button(fs_btn)
 	fs_row.add_child(fs_btn)
+	var lang_row := HBoxContainer.new()
+	lang_row.add_theme_constant_override("separation", 16)
+	var lang_lbl := Label.new()
+	lang_lbl.text = "언어"
+	lang_lbl.custom_minimum_size = Vector2(130, 0)
+	lang_lbl.add_theme_font_override("font", menu_font)
+	lang_lbl.add_theme_font_size_override("font_size", 20)
+	lang_lbl.add_theme_color_override("font_color", Color(0.7, 0.9, 0.72))
+	lang_row.add_child(lang_lbl)
+	var lang_btn := Button.new()
+	lang_btn.text = "[ 한국어 ]"
+	lang_btn.custom_minimum_size = Vector2(140, 40)
+	lang_btn.add_theme_font_override("font", menu_font)
+	lang_btn.add_theme_font_size_override("font_size", 18)
+	lang_btn.disabled = true
+	lang_btn.add_theme_color_override("font_disabled_color", Color(0.6, 0.95, 0.65))
+	_style_osd_button(lang_btn)
+	lang_row.add_child(lang_btn)
+	var lang_note := Label.new()
+	lang_note.text = "(추가 예정)"
+	lang_note.add_theme_font_override("font", menu_font)
+	lang_note.add_theme_font_size_override("font_size", 14)
+	lang_note.add_theme_color_override("font_color", Color(0.45, 0.6, 0.48))
+	lang_row.add_child(lang_note)
 	vb.add_child(fs_row)
+	vb.add_child(lang_row)
 	_refresh_fs_btn()
 
 	var close_btn := Button.new()
@@ -432,6 +458,7 @@ func _style_osd_button(b: Button) -> void:
 	b.add_theme_stylebox_override("normal", _px_style(Color(0.08, 0.14, 0.1), Color(0.35, 0.6, 0.4)))
 	b.add_theme_stylebox_override("hover", _px_style(Color(0.12, 0.2, 0.14), Color(0.5, 0.85, 0.55)))
 	b.add_theme_stylebox_override("pressed", _px_style(Color(0.05, 0.09, 0.07), Color(0.5, 0.85, 0.55)))
+	b.add_theme_stylebox_override("disabled", _px_style(Color(0.07, 0.11, 0.09), Color(0.3, 0.45, 0.33)))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.add_theme_color_override("font_color", Color(0.6, 0.95, 0.65))
 	b.add_theme_color_override("font_hover_color", Color(0.75, 1.0, 0.78))

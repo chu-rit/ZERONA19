@@ -20,6 +20,7 @@ var rng := RandomNumberGenerator.new()
 var bgm_volume := 0.8
 var sfx_volume := 0.8
 var fullscreen := false
+var language := "ko"
 
 const SETTINGS_PATH := "user://settings.cfg"
 
@@ -28,6 +29,7 @@ func save_settings() -> void:
 	cfg.set_value("audio", "bgm", bgm_volume)
 	cfg.set_value("audio", "sfx", sfx_volume)
 	cfg.set_value("video", "fullscreen", fullscreen)
+	cfg.set_value("game", "language", language)
 	cfg.save(SETTINGS_PATH)
 
 func load_settings() -> void:
@@ -37,6 +39,7 @@ func load_settings() -> void:
 	bgm_volume = cfg.get_value("audio", "bgm", 0.8)
 	sfx_volume = cfg.get_value("audio", "sfx", 0.8)
 	fullscreen = cfg.get_value("video", "fullscreen", false)
+	language = cfg.get_value("game", "language", "ko")
 
 var _http: HTTPRequest
 var _pending_callback: Callable
