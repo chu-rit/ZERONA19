@@ -435,6 +435,7 @@ func _open_settings() -> void:
 	settings_panel.add_child(root)
 	_build_settings_ui(root)
 	_refresh_settings_ui()
+	add_child(settings_panel)
 
 func _build_settings_ui(root: Control) -> void:
 	# 헤더
