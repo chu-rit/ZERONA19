@@ -1,7 +1,7 @@
 extends Control
 
-const UI_BG := Color(0.051, 0.07, 0.078)      # #0d1214
-const UI_BORDER := Color(0.349, 0.42, 0.38)    # #596b61
+const UI_BG: Color = Color(0.051, 0.07, 0.078)      # #0d1214
+const UI_BORDER: Color = Color(0.349, 0.42, 0.38)    # #596b61
 
 var font_regular: FontFile
 var font_bold: FontFile
