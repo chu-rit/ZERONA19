@@ -23,6 +23,8 @@ var input: LineEdit
 var send_button: Button
 var accept_button: Button
 var expel_button: Button
+var quarantine_button: Button
+var room_popup: PanelContainer
 var thinking_label: Label
 var llm_button: Button
 var back_button: Button
@@ -319,13 +321,19 @@ func _ready() -> void:
 	send_button.pressed.connect(func(): _on_send(input.text))
 	input_row.add_child(send_button)
 	accept_button = _make_button("수용", font_bold, 17)
-	accept_button.position = Vector2(1296, 820)
+	accept_button.position = Vector2(1160, 820)
 	accept_button.custom_minimum_size = Vector2(130, 56)
 	accept_button.add_theme_color_override("font_color", Color(0.55, 0.95, 0.6))
 	accept_button.pressed.connect(func(): _on_decision("accept"))
 	add_child(accept_button)
+	quarantine_button = _make_button("격리", font_bold, 17)
+	quarantine_button.position = Vector2(1304, 820)
+	quarantine_button.custom_minimum_size = Vector2(130, 56)
+	quarantine_button.add_theme_color_override("font_color", Color(0.95, 0.8, 0.45))
+	quarantine_button.pressed.connect(_on_quarantine_pressed)
+	add_child(quarantine_button)
 	expel_button = _make_button("퇴출", font_bold, 17)
-	expel_button.position = Vector2(1440, 820)
+	expel_button.position = Vector2(1448, 820)
 	expel_button.custom_minimum_size = Vector2(130, 56)
 	expel_button.add_theme_color_override("font_color", Color(0.95, 0.55, 0.5))
 	expel_button.pressed.connect(func(): _on_decision("expel"))
@@ -572,13 +580,31 @@ func _refresh_bunker_popup() -> void:
 		jobs_label.add_theme_font_size_override("font_size", 13)
 		jobs_label.add_theme_color_override("font_color", Color(0.55, 0.85, 0.95))
 		bunker_list.add_child(jobs_label)
-	if source.is_empty():
+	if source.is_empty() and bunker_tab == "residents":
 		var empty := Label.new()
 		empty.text = empty_text
 		empty.add_theme_font_override("font", font_regular)
 		empty.add_theme_font_size_override("font_size", 15)
 		empty.add_theme_color_override("font_color", Color(0.5, 0.55, 0.5))
 		bunker_list.add_child(empty)
+		return
+	if bunker_tab == "quarantine":
+		var room_names := ["A", "B", "C", "D", "E", "F"]
+		for i in range(GameState.qroom_count()):
+			var occ: Array = GameState.qroom_occupants(i)
+			var head := Label.new()
+			head.text = "— %s실   %d/2 —" % [room_names[i], occ.size()]
+			head.add_theme_font_override("font", font_bold)
+			head.add_theme_font_size_override("font_size", 14)
+			head.add_theme_color_override("font_color", Color(0.95, 0.85, 0.55))
+			bunker_list.add_child(head)
+			for v in occ:
+				var row := Label.new()
+				row.text = "   %s   %d세   %s" % [v.name, v.age, v.job]
+				row.add_theme_font_override("font", font_regular)
+				row.add_theme_font_size_override("font_size", 15)
+				row.add_theme_color_override("font_color", Color(0.8, 0.9, 0.8))
+				bunker_list.add_child(row)
 		return
 	for v in source:
 		var row := Label.new()
@@ -644,6 +670,7 @@ func _refresh_day() -> void:
 	laborer_minus.visible = GameState.construction_active
 	laborer_plus.visible = GameState.construction_active
 	accept_button.disabled = GameState.decision_made or GameState.accepted.size() >= GameState.capacity()
+	quarantine_button.disabled = GameState.decision_made or GameState.quarantined.size() >= GameState.quarantine_capacity()
 	for tb in tool_buttons:
 		tb.disabled = GameState.decision_made or GameState.med_supplies <= 0 or tb.get_meta("tool") in GameState.tools_used
 
@@ -736,8 +763,61 @@ func _on_decision(choice: String) -> void:
 	var decision_text := "수용" if choice == "accept" else "퇴출"
 	_add_system_log("— " + decision_text + " 결정 —", Color(0.95, 0.85, 0.4))
 	_add_system_log(result.message, Color(0.8, 0.95, 0.8))
+	_show_next_button(day_over)
+
+func _on_quarantine_pressed() -> void:
+	if GameState.decision_made:
+		return
+	if room_popup != null and room_popup.visible:
+		room_popup.visible = false
+		return
+	_build_room_picker()
+
+func _build_room_picker() -> void:
+	if room_popup != null:
+		room_popup.queue_free()
+	room_popup = PanelContainer.new()
+	room_popup.position = Vector2(1200, 640)
+	room_popup.custom_minimum_size = Vector2(380, 0)
+	room_popup.z_index = 50
+	room_popup.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), Color(0.7, 0.65, 0.4)))
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	room_popup.add_child(vb)
+	var title := Label.new()
+	title.text = "어느 격리실로 보낼까?"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_override("font", font_bold)
+	title.add_theme_font_size_override("font_size", 15)
+	title.add_theme_color_override("font_color", Color(0.95, 0.85, 0.55))
+	vb.add_child(title)
+	var room_names := ["A", "B", "C", "D", "E", "F"]
+	for i in range(GameState.qroom_count()):
+		var occ: int = GameState.qroom_occupants(i).size()
+		var btn := _make_button("%s실   %d/2" % [room_names[i], occ], font_bold, 15)
+		btn.custom_minimum_size = Vector2(0, 44)
+		btn.disabled = occ >= 2
+		var idx := i
+		btn.pressed.connect(func(): _on_room_chosen(idx))
+		vb.add_child(btn)
+	add_child(room_popup)
+
+func _on_room_chosen(idx: int) -> void:
+	room_popup.visible = false
+	if GameState.decision_made:
+		return
+	GameState.decision_made = true
+	var day_over: bool = GameState.complete_visitor()
+	GameState.quarantine_visitor(idx)
+	var room_names := ["A", "B", "C", "D", "E", "F"]
+	_add_system_log("— 격리 결정 —", Color(0.95, 0.85, 0.4))
+	_add_system_log("%s은(는) 격리시설 %s실로 이동했습니다. 잠복기가 지날 때까지 지켜봐야 합니다." % [GameState.visitor.name, room_names[idx]], Color(0.95, 0.85, 0.6))
+	_show_next_button(day_over)
+
+func _show_next_button(day_over: bool) -> void:
 	accept_button.disabled = true
 	expel_button.disabled = true
+	quarantine_button.disabled = true
 	var btn_row := HBoxContainer.new()
 	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	btn_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -825,6 +905,7 @@ func _on_next_visitor(day_over: bool = false) -> void:
 		GameState.start_new_visitor()
 	accept_button.disabled = false
 	expel_button.disabled = false
+	quarantine_button.disabled = false
 	for child in chat_log.get_children():
 		child.queue_free()
 	_load_visitor()

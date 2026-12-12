@@ -354,8 +354,21 @@ var bunker_level := 1
 var quarantine_level := 1
 var quarantined: Array = []
 
+func qroom_count() -> int:
+	return quarantine_level + 1
+
+func qroom_occupants(idx: int) -> Array:
+	return quarantined.filter(func(v): return v.get("qroom", 0) == idx)
+
+func qroom_free(idx: int) -> bool:
+	return qroom_occupants(idx).size() < 2
+
 func quarantine_capacity() -> int:
-	return 2 * quarantine_level
+	return 2 * qroom_count()
+
+func quarantine_visitor(room_idx: int) -> void:
+	visitor["qroom"] = room_idx
+	quarantined.append(visitor)
 
 func capacity() -> int:
 	return 10 + 5 * (bunker_level - 1)
@@ -429,16 +442,18 @@ func start_next_day() -> void:
 			break
 		ingredients -= 1
 		food += 3
-	# 인구: 1인당 식량 1 소비, 못 먹은 사람은 아사
+	# 인구: 1인당 식량 1 소비, 못 먹은 사람은 아사 (격리자도 먹는다)
 	starved_today = 0
-	for v in accepted:
+	var starved_list: Array = []
+	for v in accepted + quarantined:
 		if food > 0:
 			food -= 1
 		else:
 			starved_today += 1
-	if starved_today > 0:
-		for i in range(starved_today):
-			accepted.pop_back()
+			starved_list.append(v)
+	for v in starved_list:
+		accepted.erase(v)
+		quarantined.erase(v)
 	# 확장 공사 진행
 	if construction_active:
 		construction_progress += effective_laborers()
