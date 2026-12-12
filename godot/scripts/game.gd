@@ -850,10 +850,25 @@ func _show_outbreak_popup() -> void:
 	_refresh_outbreak_popup()
 	outbreak_popup.visible = true
 
+func _portrait_with_symptoms(base_path: String, symptoms: Array) -> String:
+	var suffix := ""
+	if "fever" in symptoms:
+		suffix = "fever"
+	elif "sweating" in symptoms:
+		suffix = "sweat"
+	elif "tremor" in symptoms:
+		suffix = "tremor"
+	elif "fatigue" in symptoms or "dehydration" in symptoms:
+		suffix = "pale"
+	if suffix == "":
+		return base_path
+	var vp: String = base_path.replace(".png", "-%s.png" % suffix)
+	return vp if ResourceLoader.exists(vp) else base_path
+
 func _load_visitor() -> void:
 	_refresh_day()
 	var v: Dictionary = GameState.public_visitor()
-	portrait.texture = load(v.portrait)
+	portrait.texture = load(_portrait_with_symptoms(v.portrait, GameState.visitor.get("symptoms", [])))
 	measure_results = []
 	_refresh_osd()
 	var d: Dictionary = GameState.public_disease()
