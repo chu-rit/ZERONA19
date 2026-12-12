@@ -114,6 +114,7 @@ func _ready() -> void:
 		row.pressed.connect(_on_row_pressed.bind(i))
 		menu_root.add_child(row)
 		menu_buttons.append(row)
+	menu_root.move_child(selector_frame, menu_root.get_child_count() - 1)
 	_refresh_menu()
 
 	status_label = Label.new()
@@ -224,7 +225,7 @@ var _shot_elapsed := 0.0
 func _screenshot_check(delta: float) -> void:
 	if "--shot" not in OS.get_cmdline_args() or "--autostart" in OS.get_cmdline_args():
 		return
-	if _shot_elapsed > 1.2:
+	if _shot_elapsed > 6.5:
 		var img := get_viewport().get_texture().get_image()
 		img.save_png("C:/Work/ZERONA19/shot-title.png")
 		get_tree().quit()
