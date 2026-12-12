@@ -75,18 +75,42 @@ func create_visitor() -> Dictionary:
 	}
 
 const ITEM_INFO := {
-	"낡은 배낭": {"icon": "res://assets/items/item-backpack.png", "desc": "여기저기 기워낸 배낭. 오래 들고 다닌 흔적이 있다."},
-	"손전등": {"icon": "res://assets/items/item-flashlight.png", "desc": "작은 금속 손전등. 배터리가 아직 남은 듯하다."},
-	"통조림": {"icon": "res://assets/items/item-can.png", "desc": "찌그러진 통조림. 유통기한 표시는 지워졌다."},
-	"가족 사진": {"icon": "res://assets/items/item-photo.png", "desc": "접힌 가족 사진. 모서리가 닳을 대로 닳아 있다."},
-	"빈 물통": {"icon": "res://assets/items/item-bottle.png", "desc": "비어있는 물통. 바닥에 물기만 조금 남았다."},
-	"약품 상자": {"icon": "res://assets/items/item-medkit.png", "desc": "간단한 응급약품이 든 상자."},
-	"낡은 담요": {"icon": "res://assets/items/item-blanket.png", "desc": "여러 번 빨아 해진 담요."},
-	"손목시계": {"icon": "res://assets/items/item-watch.png", "desc": "가죽줄의 낡은 손목시계. 아직 작동한다."},
-	"지도 조각": {"icon": "res://assets/items/item-map.png", "desc": "찢어진 지도 조각. 어느 지역인지 알아보기 어렵다."},
-	"라이터": {"icon": "res://assets/items/item-lighter.png", "desc": "금속 라이터. 기름은 반쯤 남은 듯하다."},
-	"소형 라디오": {"icon": "res://assets/items/item-radio.png", "desc": "안테나 달린 소형 라디오. 전원은 켜지지 않는다."},
-	"빵 조각": {"icon": "res://assets/items/item-bread.png", "desc": "딱딱하게 굳은 빵 조각."},
+	"낡은 배낭": {"icon": "res://assets/items/item-backpack.png", "desc": "여기저기 기워낸 낡은 배낭. 어깨끈이 닳아 있고, 겉포켓 지퍼는 고장 나 열려 있다.
+
+안쪽에서 하얀 가루가 묻어 있다. 밀가루인지 약품인지 알 수 없다. 주인은 급하게 챙겨 온 듯하다."},
+	"손전등": {"icon": "res://assets/items/item-flashlight.png", "desc": "작은 금속 손전등. 배럴에 흠집이 많다.
+
+스위치를 눌러보면 희미하게 불이 들어온다. 배터리가 얼마 남지 않은 모양이다. 대피소까지 밤길을 걸어온 흔적이다."},
+	"통조림": {"icon": "res://assets/items/item-can.png", "desc": "찌그러진 통조림. 라벨이 반쯤 벗겨져 내용물을 알 수 없고 유통기한 표시는 지워져 있다.
+
+흔들어보면 묵직한 소리가 난다. 요즘같이 먹을 게 귀한 때에 이런 걸 가진 사람은 죽어도 안 놓는다."},
+	"가족 사진": {"icon": "res://assets/items/item-photo.png", "desc": "여러 번 접힌 가족 사진. 모서리가 닳을 대로 닳아 있다.
+
+사진 속 가족은 환하게 웃고 있다. 촬영 시기는 사태 이전으로 보인다. 주인이 이걸 버리지 않고 지니고 다닌 이유는 묻지 않아도 안다."},
+	"빈 물통": {"icon": "res://assets/items/item-bottle.png", "desc": "비어있는 플라스틱 물통. 바닥에 물기만 조금 남아 있다.
+
+안쪽 벽에 옅은 탁한 얼룩이 있다. 어디서 물을 떠 마셨는지 물어볼 필요가 있다. 오염된 수원은 감염 경로가 될 수 있다."},
+	"약품 상자": {"icon": "res://assets/items/item-medkit.png", "desc": "간단한 응급약품이 든 플라스틱 상자. 붕대와 소독약, 그리고 몇 알의 알약.
+
+알약 중에 해열제가 있다. 해열제를 상비하고 다닌다는 건... 열이 난 적이 있다는 뜻일 수도, 그냥 대비일 수도 있다."},
+	"낡은 담요": {"icon": "res://assets/items/item-blanket.png", "desc": "여러 번 빨아 해진 담요. 한 귀퉁이가 찢어져 있다.
+
+젖었다 마른 흔적이 있다. 밖에서 밤을 지새운 사람의 물건이다. 추위에 떨었다면 단순히 날씨 때문이었을까."},
+	"손목시계": {"icon": "res://assets/items/item-watch.png", "desc": "가죽줄의 낡은 손목시계. 아직 정확하게 작동한다.
+
+유리에 금이 가 있지만 소중히 관리된 흔적이 보인다. 누군가에게 물려받은 것일지도 모른다."},
+	"지도 조각": {"icon": "res://assets/items/item-map.png", "desc": "찢어진 지도 조각. 어느 지역인지 알아보기 어렵다.
+
+볼펜으로 X 표시가 여러 개 그어져 있다. 봉쇄 구역을 피해 이동한 흔적으로 보인다. 이 사람이 어디를 거쳐 왔는지 물어볼 가치가 있다."},
+	"라이터": {"icon": "res://assets/items/item-lighter.png", "desc": "금속 라이터. 기름은 반쯤 남은 듯하다.
+
+손때가 묻어 오래 쓴 물건이다. 흡연자의 것이거나, 불이 필요한 생활을 해온 사람의 것이다."},
+	"소형 라디오": {"icon": "res://assets/items/item-radio.png", "desc": "안테나 달린 소형 라디오. 전원은 켜지지 않는다.
+
+배터리 덮개가 없다. 방송이 끊긴 지 오래라 쓸모가 없어졌지만, 주인은 아직 버리지 못한 모양이다."},
+	"빵 조각": {"icon": "res://assets/items/item-bread.png", "desc": "딱딱하게 굳은 빵 조각. 절반 정도 남아 있다.
+
+아껴 먹은 흔적이 있다. 식량 사정이 좋지 않다는 건 이 사람뿐 아니라 바깥 모두의 이야기다."},
 }
 
 const FEMALE_NAMES := ["이서연", "최지우", "윤채원", "한수진"]

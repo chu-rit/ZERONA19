@@ -13,6 +13,10 @@ var disease_info: Label
 var item_slots: Array[TextureButton] = []
 var item_detail: Label
 var selected_item := -1
+var item_popup: PanelContainer
+var item_popup_icon: TextureRect
+var item_popup_title: Label
+var item_popup_desc: Label
 var chat_log: VBoxContainer
 var chat_scroll: ScrollContainer
 var input: LineEdit
@@ -295,6 +299,53 @@ func _make_button(text: String, font: Font, font_size: int) -> Button:
 	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	return button
 
+func _build_item_popup() -> void:
+	item_popup = PanelContainer.new()
+	item_popup.position = Vector2(480, 180)
+	item_popup.size = Vector2(640, 480)
+	item_popup.visible = false
+	item_popup.z_index = 50
+	item_popup.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), Color(0.5, 0.7, 0.55)))
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 14)
+	item_popup.add_child(vb)
+	var top := HBoxContainer.new()
+	vb.add_child(top)
+	item_popup_title = Label.new()
+	item_popup_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	item_popup_title.add_theme_font_override("font", font_bold)
+	item_popup_title.add_theme_font_size_override("font_size", 22)
+	item_popup_title.add_theme_color_override("font_color", Color(0.7, 1.0, 0.75))
+	top.add_child(item_popup_title)
+	var close_btn := _make_button("X 닫기", font_regular, 14)
+	close_btn.custom_minimum_size = Vector2(90, 34)
+	close_btn.pressed.connect(func(): item_popup.visible = false)
+	top.add_child(close_btn)
+	item_popup_icon = TextureRect.new()
+	item_popup_icon.custom_minimum_size = Vector2(256, 256)
+	item_popup_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	item_popup_icon.stretch_mode = TextureRect.STRETCH_SCALE
+	item_popup_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	item_popup_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vb.add_child(item_popup_icon)
+	item_popup_desc = Label.new()
+	item_popup_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	item_popup_desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	item_popup_desc.add_theme_font_override("font", font_regular)
+	item_popup_desc.add_theme_font_size_override("font_size", 16)
+	item_popup_desc.add_theme_color_override("font_color", Color(0.75, 0.95, 0.7))
+	vb.add_child(item_popup_desc)
+	add_child(item_popup)
+
+func _show_item_popup(iname: String, info: Dictionary) -> void:
+	if item_popup == null:
+		_build_item_popup()
+	item_popup_title.text = iname
+	if info.has("icon") and ResourceLoader.exists(info.icon):
+		item_popup_icon.texture = load(info.icon)
+	item_popup_desc.text = info.get("desc", "")
+	item_popup.visible = true
+
 func _refresh_items(items: Array) -> void:
 	selected_item = -1
 	item_detail.text = ""
@@ -320,7 +371,8 @@ func _on_item_selected(idx: int) -> void:
 		item_slots[i].modulate = Color(1, 1, 1) if i == idx else Color(0.6, 0.6, 0.6)
 	var iname: String = items[idx]
 	var info: Dictionary = GameState.ITEM_INFO.get(iname, {})
-	item_detail.text = "[" + iname + "] " + info.get("desc", "")
+	item_detail.text = "[" + iname + "] " + info.get("desc", "").split(".")[0] + "."
+	_show_item_popup(iname, info)
 
 func _load_visitor() -> void:
 	var v: Dictionary = GameState.public_visitor()
@@ -438,6 +490,10 @@ func _process(delta: float) -> void:
 	if "--autochat" in OS.get_cmdline_args() and not _autochat_sent and _shot_elapsed > 1.0:
 		_autochat_sent = true
 		_on_send("어디서 오셨나요?")
+	if "--testitem" in OS.get_cmdline_args():
+		await get_tree().create_timer(1.0).timeout
+		if GameState.visitor.get("items", []).size() > 0:
+			_on_item_selected(0)
 	if "--shot" in OS.get_cmdline_args():
 		_shot_elapsed += delta
 		var wait := 14.0 if "--autochat" in OS.get_cmdline_args() else 3.0
