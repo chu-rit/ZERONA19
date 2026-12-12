@@ -28,6 +28,14 @@ var flash_overlay: ColorRect
 var fade: ColorRect
 var glitch_rect: ColorRect
 var settings_panel: PanelContainer
+var settings_backdrop: ColorRect
+var settings_small_font: Font
+var bgm_segs: Array[Button] = []
+var sfx_segs: Array[Button] = []
+var bgm_pct: Label
+var sfx_pct: Label
+var fs_off_btn: Button
+var fs_on_btn: Button
 
 var rain_frames: Array[Texture2D] = []
 var door_frames: Array[Texture2D] = []
@@ -77,6 +85,7 @@ func _ready() -> void:
 	add_child(logo)
 
 	menu_font = load("res://assets/fonts/Galmuri11-Bold.ttf") as Font
+	settings_small_font = load("res://assets/fonts/Galmuri11.ttf") as Font
 
 	# 이동형 메뉴: 바깥 프레임은 선택 항목을 따라 슬라이드하고, 행 버튼은 투명하게 얹는다.
 	menu_root = Control.new()
@@ -364,7 +373,175 @@ func _bgm_db() -> float:
 func _door_db() -> float:
 	return linear_to_db(0.95 * GameState.sfx_volume) if GameState.sfx_volume > 0.0 else -80.0
 
-func _px_style(bg: Color, border: Color) -> StyleBoxFlat:
+const LEVEL_STEPS := 10
+
+# 설정창 팔레트 (벙커 철판 터미널)
+const COL_SET_CREAM := Color(0.949, 0.918, 0.800)
+const COL_SET_HEAD := Color(0.463, 0.608, 0.510)
+const COL_SET_SECTION := Color(0.471, 0.647, 0.529)
+const COL_SET_TEXT := Color(0.871, 0.894, 0.855)
+const COL_SET_PCT := Color(0.659, 0.839, 0.682)
+const COL_SET_NOTE := Color(0.412, 0.510, 0.439)
+const COL_SET_FOOT := Color(0.424, 0.525, 0.455)
+const COL_SET_MUTED := Color(0.431, 0.518, 0.463)
+const COL_SET_DIV := Color(0.165, 0.243, 0.196)
+const COL_SET_DIV_FOOT := Color(0.141, 0.212, 0.173)
+const COL_SET_LED_ON := Color(0.463, 0.804, 0.502)
+const COL_SET_LED_ON_EDGE := Color(0.294, 0.549, 0.333)
+const COL_SET_LED_OFF := Color(0.078, 0.118, 0.098)
+const COL_SET_LED_OFF_EDGE := Color(0.176, 0.255, 0.204)
+const COL_SET_BOX_FILL := Color(0.063, 0.094, 0.078)
+const COL_SET_BOX_EDGE := Color(0.255, 0.373, 0.298)
+const COL_SET_SEG_ON := Color(0.165, 0.290, 0.212)
+const COL_SET_SEG_ON_EDGE := Color(0.424, 0.725, 0.471)
+const COL_SET_BTN_FILL := Color(0.149, 0.220, 0.173)
+const COL_SET_BTN_EDGE := Color(0.463, 0.714, 0.502)
+
+const SETTINGS_SIZE := Vector2(760, 550)
+const SETTINGS_POS := Vector2(420, 175)
+
+func _open_settings() -> void:
+	if settings_panel != null:
+		settings_backdrop.visible = true
+		settings_panel.visible = true
+		_refresh_settings_ui()
+		return
+
+	# 뒤 배경 어둡게 (설정창과 함께 열고 닫는다)
+	settings_backdrop = ColorRect.new()
+	settings_backdrop.color = Color(0.024, 0.035, 0.031, 0.69)
+	settings_backdrop.position = Vector2.ZERO
+	settings_backdrop.size = Vector2(1600, 900)
+	settings_backdrop.z_index = 39
+	settings_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(settings_backdrop)
+
+	settings_panel = PanelContainer.new()
+	settings_panel.position = SETTINGS_POS
+	settings_panel.size = SETTINGS_SIZE
+	settings_panel.z_index = 40
+	settings_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var pst := StyleBoxTexture.new()
+	pst.texture = load("res://assets/ui/settings-panel.png")
+	pst.content_margin_left = 32
+	pst.content_margin_right = 32
+	pst.content_margin_top = 32
+	pst.content_margin_bottom = 32
+	settings_panel.add_theme_stylebox_override("panel", pst)
+
+	# 내용 영역: 베젤 안쪽 CRT 화면과 같은 696x486
+	var root := Control.new()
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	settings_panel.add_child(root)
+	_build_settings_ui(root)
+	_refresh_settings_ui()
+
+func _build_settings_ui(root: Control) -> void:
+	# 헤더
+	var header := Panel.new()
+	header.position = Vector2.ZERO
+	header.size = Vector2(696, 56)
+	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var hst := StyleBoxFlat.new()
+	hst.bg_color = Color(0.07, 0.11, 0.09)
+	hst.border_color = Color(0.24, 0.36, 0.29)
+	hst.border_width_bottom = 2
+	hst.set_corner_radius_all(0)
+	header.add_theme_stylebox_override("panel", hst)
+	root.add_child(header)
+	root.add_child(_settings_label("SYSTEM // CONFIG", 14, COL_SET_HEAD, Rect2(24, 9, 320, 30), settings_small_font))
+	root.add_child(_settings_label("설 정", 24, COL_SET_CREAM, Rect2(380, 7, 281, 35), menu_font, true))
+
+	# AUDIO
+	root.add_child(_settings_label("AUDIO", 13, COL_SET_SECTION, Rect2(26, 75, 120, 20), settings_small_font))
+	root.add_child(_settings_divider(86, 85, 584, COL_SET_DIV))
+	_build_level_row(root, "배경음", 108.0, true)
+	_build_level_row(root, "효과음", 166.0, false)
+
+	# DISPLAY & SYSTEM
+	root.add_child(_settings_label("DISPLAY & SYSTEM", 13, COL_SET_SECTION, Rect2(26, 237, 220, 20), settings_small_font))
+	root.add_child(_settings_divider(174, 247, 496, COL_SET_DIV))
+
+	root.add_child(_settings_label("전체화면", 20, COL_SET_TEXT, Rect2(32, 271, 110, 30), menu_font))
+	var fs_box := Panel.new()
+	fs_box.position = Vector2(155, 270)
+	fs_box.size = Vector2(190, 38)
+	fs_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fs_box.add_theme_stylebox_override("panel", _settings_box_style())
+	root.add_child(fs_box)
+	fs_off_btn = _build_seg_button("꺼짐", Vector2(4, 4))
+	fs_off_btn.pressed.connect(_on_fs_off_pressed)
+	fs_on_btn = _build_seg_button("켜짐", Vector2(96, 4))
+	fs_on_btn.pressed.connect(_on_fs_on_pressed)
+	fs_box.add_child(fs_off_btn)
+	fs_box.add_child(fs_on_btn)
+
+	root.add_child(_settings_label("언어", 20, COL_SET_TEXT, Rect2(32, 329, 110, 30), menu_font))
+	var lang_btn := Button.new()
+	lang_btn.text = "한국어"
+	lang_btn.position = Vector2(155, 328)
+	lang_btn.size = Vector2(160, 38)
+	lang_btn.focus_mode = Control.FOCUS_NONE
+	lang_btn.disabled = true
+	lang_btn.add_theme_font_override("font", menu_font)
+	lang_btn.add_theme_font_size_override("font_size", 18)
+	lang_btn.add_theme_color_override("font_disabled_color", Color(0.82, 0.86, 0.80))
+	lang_btn.add_theme_stylebox_override("disabled", _settings_box_style())
+	lang_btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	root.add_child(lang_btn)
+	root.add_child(_settings_label("(추후 지원 예정)", 14, COL_SET_NOTE, Rect2(328, 331, 240, 30), settings_small_font))
+
+	# 푸터
+	root.add_child(_settings_divider(22, 414, 652, COL_SET_DIV_FOOT))
+	root.add_child(_settings_label("ESC : 저장 후 닫기", 14, COL_SET_FOOT, Rect2(30, 430, 320, 30), settings_small_font))
+	var close_btn := Button.new()
+	close_btn.text = "닫 기"
+	close_btn.position = Vector2(514, 428)
+	close_btn.size = Vector2(154, 44)
+	close_btn.focus_mode = Control.FOCUS_NONE
+	close_btn.add_theme_font_override("font", menu_font)
+	close_btn.add_theme_font_size_override("font_size", 20)
+	close_btn.add_theme_stylebox_override("normal", _settings_button_style(COL_SET_BTN_FILL, COL_SET_BTN_EDGE))
+	close_btn.add_theme_stylebox_override("hover", _settings_button_style(Color(0.20, 0.29, 0.23), Color(0.56, 0.80, 0.59)))
+	close_btn.add_theme_stylebox_override("pressed", _settings_button_style(Color(0.11, 0.17, 0.13), Color(0.56, 0.80, 0.59)))
+	close_btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	close_btn.add_theme_color_override("font_color", COL_SET_CREAM)
+	close_btn.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 0.92))
+	close_btn.add_theme_color_override("font_pressed_color", COL_SET_CREAM)
+	close_btn.pressed.connect(_on_settings_closed)
+	root.add_child(close_btn)
+
+func _settings_label(text: String, px: int, col: Color, rect: Rect2, font_res: Font = null, right_align := false) -> Label:
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.position = rect.position
+	lbl.size = rect.size
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if right_align else HORIZONTAL_ALIGNMENT_LEFT
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var font_use: Font = font_res if font_res != null else menu_font
+	lbl.add_theme_font_override("font", font_use)
+	lbl.add_theme_font_size_override("font_size", px)
+	lbl.add_theme_color_override("font_color", col)
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return lbl
+
+func _settings_divider(x: float, y: float, w: float, col: Color) -> ColorRect:
+	var line := ColorRect.new()
+	line.color = col
+	line.position = Vector2(x, y)
+	line.size = Vector2(w, 2)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return line
+
+func _settings_box_style() -> StyleBoxFlat:
+	var st := StyleBoxFlat.new()
+	st.bg_color = COL_SET_BOX_FILL
+	st.border_color = COL_SET_BOX_EDGE
+	st.set_border_width_all(2)
+	st.set_corner_radius_all(0)
+	return st
+
+func _settings_button_style(bg: Color, border: Color) -> StyleBoxFlat:
 	var st := StyleBoxFlat.new()
 	st.bg_color = bg
 	st.border_color = border
@@ -372,146 +549,80 @@ func _px_style(bg: Color, border: Color) -> StyleBoxFlat:
 	st.set_corner_radius_all(0)
 	return st
 
-func _open_settings() -> void:
-	if settings_panel != null:
-		settings_panel.visible = true
-		return
-	settings_panel = PanelContainer.new()
-	settings_panel.position = Vector2(360, 120)
-	settings_panel.size = Vector2(880, 654)
-	settings_panel.z_index = 40
-	var pst := StyleBoxTexture.new()
-	pst.texture = load("res://assets/ui/settings-panel.png")
-	pst.content_margin_left = 128
-	pst.content_margin_right = 128
-	pst.content_margin_top = 92
-	pst.content_margin_bottom = 126
-	settings_panel.add_theme_stylebox_override("panel", pst)
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 26)
-	settings_panel.add_child(vb)
+func _build_seg_button(text: String, pos: Vector2) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.position = pos
+	b.size = Vector2(90, 30)
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_override("font", menu_font)
+	b.add_theme_font_size_override("font_size", 17)
+	return b
 
-	var title_lbl := Label.new()
-	title_lbl.text = "- 설 정 -"
-	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_lbl.add_theme_font_override("font", menu_font)
-	title_lbl.add_theme_font_size_override("font_size", 26)
-	title_lbl.add_theme_color_override("font_color", Color(0.55, 0.95, 0.6))
-	vb.add_child(title_lbl)
-
-	vb.add_child(_make_level_row("배경음", GameState.bgm_volume, _on_bgm_changed))
-	vb.add_child(_make_level_row("효과음", GameState.sfx_volume, _on_sfx_changed))
-
-	var fs_row := HBoxContainer.new()
-	fs_row.add_theme_constant_override("separation", 16)
-	var fs_lbl := Label.new()
-	fs_lbl.text = "전체화면"
-	fs_lbl.custom_minimum_size = Vector2(130, 0)
-	fs_lbl.add_theme_font_override("font", menu_font)
-	fs_lbl.add_theme_font_size_override("font_size", 20)
-	fs_lbl.add_theme_color_override("font_color", Color(0.7, 0.9, 0.72))
-	fs_row.add_child(fs_lbl)
-	fs_btn = Button.new()
-	fs_btn.custom_minimum_size = Vector2(140, 40)
-	fs_btn.add_theme_font_override("font", menu_font)
-	fs_btn.add_theme_font_size_override("font_size", 18)
-	fs_btn.pressed.connect(_on_fs_pressed)
-	_style_osd_button(fs_btn)
-	fs_row.add_child(fs_btn)
-	var lang_row := HBoxContainer.new()
-	lang_row.add_theme_constant_override("separation", 16)
-	var lang_lbl := Label.new()
-	lang_lbl.text = "언어"
-	lang_lbl.custom_minimum_size = Vector2(130, 0)
-	lang_lbl.add_theme_font_override("font", menu_font)
-	lang_lbl.add_theme_font_size_override("font_size", 20)
-	lang_lbl.add_theme_color_override("font_color", Color(0.7, 0.9, 0.72))
-	lang_row.add_child(lang_lbl)
-	var lang_btn := Button.new()
-	lang_btn.text = "[ 한국어 ]"
-	lang_btn.custom_minimum_size = Vector2(140, 40)
-	lang_btn.add_theme_font_override("font", menu_font)
-	lang_btn.add_theme_font_size_override("font_size", 18)
-	lang_btn.disabled = true
-	lang_btn.add_theme_color_override("font_disabled_color", Color(0.6, 0.95, 0.65))
-	_style_osd_button(lang_btn)
-	lang_row.add_child(lang_btn)
-	var lang_note := Label.new()
-	lang_note.text = "(추가 예정)"
-	lang_note.add_theme_font_override("font", menu_font)
-	lang_note.add_theme_font_size_override("font_size", 14)
-	lang_note.add_theme_color_override("font_color", Color(0.45, 0.6, 0.48))
-	lang_row.add_child(lang_note)
-	vb.add_child(fs_row)
-	vb.add_child(lang_row)
-	_refresh_fs_btn()
-
-	var close_btn := Button.new()
-	close_btn.text = "닫 기"
-	close_btn.custom_minimum_size = Vector2(0, 46)
-	close_btn.add_theme_font_override("font", menu_font)
-	close_btn.add_theme_font_size_override("font_size", 20)
-	close_btn.pressed.connect(_on_settings_closed)
-	_style_osd_button(close_btn)
-	vb.add_child(close_btn)
-
-	add_child(settings_panel)
-
-var fs_btn: Button
-
-func _style_osd_button(b: Button) -> void:
-	b.add_theme_stylebox_override("normal", _px_style(Color(0.08, 0.14, 0.1), Color(0.35, 0.6, 0.4)))
-	b.add_theme_stylebox_override("hover", _px_style(Color(0.12, 0.2, 0.14), Color(0.5, 0.85, 0.55)))
-	b.add_theme_stylebox_override("pressed", _px_style(Color(0.05, 0.09, 0.07), Color(0.5, 0.85, 0.55)))
-	b.add_theme_stylebox_override("disabled", _px_style(Color(0.07, 0.11, 0.09), Color(0.3, 0.45, 0.33)))
-	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	b.add_theme_color_override("font_color", Color(0.6, 0.95, 0.65))
-	b.add_theme_color_override("font_hover_color", Color(0.75, 1.0, 0.78))
-
-func _refresh_fs_btn() -> void:
-	fs_btn.text = "[ 켜짐 ]" if GameState.fullscreen else "[ 꺼짐 ]"
-
-func _on_fs_pressed() -> void:
-	GameState.fullscreen = not GameState.fullscreen
-	_apply_fullscreen()
-	_refresh_fs_btn()
-
-const LEVEL_STEPS := 10
-
-func _make_level_row(label_text: String, initial: float, on_change: Callable) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	var lbl := Label.new()
-	lbl.text = label_text
-	lbl.custom_minimum_size = Vector2(130, 0)
-	lbl.add_theme_font_override("font", menu_font)
-	lbl.add_theme_font_size_override("font_size", 20)
-	lbl.add_theme_color_override("font_color", Color(0.7, 0.9, 0.72))
-	row.add_child(lbl)
+func _build_level_row(parent: Control, label_text: String, y: float, is_bgm: bool) -> void:
+	parent.add_child(_settings_label(label_text, 20, COL_SET_TEXT, Rect2(32, y - 1.0, 110, 30), menu_font))
 	var segs: Array[Button] = []
 	for i in range(LEVEL_STEPS):
 		var seg := Button.new()
-		seg.custom_minimum_size = Vector2(34, 34)
+		seg.position = Vector2(155.0 + float(i) * 38.0, y)
+		seg.size = Vector2(30, 30)
 		seg.focus_mode = Control.FOCUS_NONE
 		var step := i + 1
-		seg.pressed.connect(func(): on_change.call(float(step) / float(LEVEL_STEPS)); _refresh_level_row(segs, float(step) / float(LEVEL_STEPS)))
-		row.add_child(seg)
+		seg.pressed.connect(func() -> void: _on_level_pressed(is_bgm, float(step) / float(LEVEL_STEPS)))
+		parent.add_child(seg)
 		segs.append(seg)
-	_refresh_level_row(segs, initial)
-	row.set_meta("segs", segs)
-	return row
+	var pct := _settings_label("0%", 18, COL_SET_PCT, Rect2(543, y - 2.0, 90, 30), menu_font)
+	parent.add_child(pct)
+	if is_bgm:
+		bgm_segs = segs
+		bgm_pct = pct
+	else:
+		sfx_segs = segs
+		sfx_pct = pct
 
-func _refresh_level_row(segs: Array, value: float) -> void:
-	var lit := int(round(value * LEVEL_STEPS))
+func _refresh_settings_ui() -> void:
+	if settings_panel == null:
+		return
+	_refresh_level_row(bgm_segs, GameState.bgm_volume)
+	_refresh_level_row(sfx_segs, GameState.sfx_volume)
+	if bgm_pct != null:
+		bgm_pct.text = "%d%%" % roundi(GameState.bgm_volume * 100.0)
+	if sfx_pct != null:
+		sfx_pct.text = "%d%%" % roundi(GameState.sfx_volume * 100.0)
+	_refresh_fs_btn()
+
+func _refresh_level_row(segs: Array[Button], value: float) -> void:
+	var lit := roundi(float(LEVEL_STEPS) * value)
 	for i in range(segs.size()):
 		var seg: Button = segs[i]
 		var on: bool = i < lit
-		seg.add_theme_stylebox_override("normal", _px_style(
-			Color(0.35, 0.9, 0.45) if on else Color(0.06, 0.1, 0.08),
-			Color(0.4, 0.65, 0.45) if on else Color(0.2, 0.32, 0.25)))
-		seg.add_theme_stylebox_override("hover", seg.get_theme_stylebox("normal"))
-		seg.add_theme_stylebox_override("pressed", seg.get_theme_stylebox("normal"))
+		seg.add_theme_stylebox_override("normal", _led_style(on))
+		seg.add_theme_stylebox_override("hover", _led_style(on, true))
+		seg.add_theme_stylebox_override("pressed", _led_style(on, true))
+		seg.add_theme_stylebox_override("disabled", _led_style(on))
 		seg.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+
+func _led_style(on: bool, hover := false) -> StyleBoxFlat:
+	var st := StyleBoxFlat.new()
+	st.bg_color = COL_SET_LED_ON if on else COL_SET_LED_OFF
+	st.border_color = COL_SET_LED_ON_EDGE if on else COL_SET_LED_OFF_EDGE
+	st.set_border_width_all(2)
+	st.set_corner_radius_all(0)
+	if hover:
+		st.bg_color = st.bg_color.lightened(0.10)
+	return st
+
+func _on_level_pressed(is_bgm: bool, v: float) -> void:
+	if is_bgm:
+		_on_bgm_changed(v)
+		_refresh_level_row(bgm_segs, v)
+		if bgm_pct != null:
+			bgm_pct.text = "%d%%" % roundi(v * 100.0)
+	else:
+		_on_sfx_changed(v)
+		_refresh_level_row(sfx_segs, v)
+		if sfx_pct != null:
+			sfx_pct.text = "%d%%" % roundi(v * 100.0)
 
 func _on_bgm_changed(v: float) -> void:
 	GameState.bgm_volume = v
@@ -520,9 +631,46 @@ func _on_bgm_changed(v: float) -> void:
 func _on_sfx_changed(v: float) -> void:
 	GameState.sfx_volume = v
 
+func _refresh_fs_btn() -> void:
+	if fs_off_btn == null or fs_on_btn == null:
+		return
+	_style_seg_button(fs_off_btn, not GameState.fullscreen)
+	_style_seg_button(fs_on_btn, GameState.fullscreen)
+
+func _style_seg_button(b: Button, active: bool) -> void:
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0, 0, 0, 0)
+	st.border_color = Color(0, 0, 0, 0)
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(0)
+	if active:
+		st.bg_color = COL_SET_SEG_ON
+		st.border_color = COL_SET_SEG_ON_EDGE
+	b.add_theme_stylebox_override("normal", st)
+	b.add_theme_stylebox_override("hover", st)
+	b.add_theme_stylebox_override("pressed", st)
+	b.add_theme_stylebox_override("disabled", st)
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	b.add_theme_color_override("font_color", COL_SET_CREAM if active else COL_SET_MUTED)
+	b.add_theme_color_override("font_hover_color", COL_SET_CREAM)
+	b.add_theme_color_override("font_pressed_color", COL_SET_CREAM)
+
+func _on_fs_off_pressed() -> void:
+	GameState.fullscreen = false
+	_apply_fullscreen()
+	_refresh_fs_btn()
+
+func _on_fs_on_pressed() -> void:
+	GameState.fullscreen = true
+	_apply_fullscreen()
+	_refresh_fs_btn()
+
 func _on_settings_closed() -> void:
 	GameState.save_settings()
-	settings_panel.visible = false
+	if settings_panel != null:
+		settings_panel.visible = false
+	if settings_backdrop != null:
+		settings_backdrop.visible = false
 
 func _apply_fullscreen() -> void:
 	if GameState.fullscreen:
