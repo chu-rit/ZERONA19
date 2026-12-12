@@ -68,13 +68,25 @@ var _next_uid := 1
 const JOB_WEIGHTS := {"의사": 12, "간호사": 14, "기술자": 14, "요리사": 17, "농부": 20, "일반 노동자": 23}
 
 func pick_job() -> String:
-	var total := 0
-	for j in JOB_WEIGHTS:
-		total += JOB_WEIGHTS[j]
-	var roll := rng.randi_range(1, total)
-	for j in JOB_WEIGHTS:
-		roll -= JOB_WEIGHTS[j]
-		if roll <= 0:
+	# 상황 따라 필요 직업의 출현 가중치를 올림 — 감염자면 못 뽑으니 '일단 나타나는' 기회를 보장
+	var weights := JOB_WEIGHTS.duplicate()
+	var mouths: int = accepted.size() + quarantined.size()
+	if food < mouths * 2:
+		weights["요리사"] *= 2.5
+		weights["농부"] *= 2.5
+	if med_supplies < 5:
+		weights["간호사"] *= 2.0
+	# 치료제: day에 비례한 선형 기대치보다 10%p 이상 뒤처지면 의료진 부스트
+	if cure_progress < day - 10:
+		weights["의사"] *= 3.0
+		weights["간호사"] *= 1.5
+	var total := 0.0
+	for j in weights:
+		total += weights[j]
+	var roll: float = rng.randf() * total
+	for j in weights:
+		roll -= weights[j]
+		if roll <= 0.0:
 			return j
 	return "일반 노동자"
 
