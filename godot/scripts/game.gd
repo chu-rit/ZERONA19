@@ -32,6 +32,7 @@ var upgrade_button: Button
 var laborer_minus: Button
 var laborer_plus: Button
 var tool_buttons: Array[Button] = []
+var res_labels := {}
 var llm_running := false
 var llm_probe: HTTPRequest
 
@@ -82,15 +83,37 @@ func _ready() -> void:
 	day_label.add_theme_font_size_override("font_size", 26)
 	day_label.add_theme_color_override("font_color", Color(0.85, 0.95, 0.8))
 	add_child(day_label)
+	# 자원 아이콘 행: 치료제/식량/식재료/의료물품
+	var res_row := HBoxContainer.new()
+	res_row.position = Vector2(18, 56)
+	res_row.add_theme_constant_override("separation", 18)
+	add_child(res_row)
+	for key in ["res-cure", "res-food", "res-ingredient", "res-medsupply"]:
+		var pair := HBoxContainer.new()
+		pair.add_theme_constant_override("separation", 5)
+		res_row.add_child(pair)
+		var icon := TextureRect.new()
+		icon.texture = load("res://assets/icons/%s.png" % key)
+		icon.custom_minimum_size = Vector2(22, 22)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pair.add_child(icon)
+		var val := Label.new()
+		val.add_theme_font_override("font", font_regular)
+		val.add_theme_font_size_override("font_size", 15)
+		val.add_theme_color_override("font_color", Color(0.55, 0.85, 0.95))
+		pair.add_child(val)
+		res_labels[key] = val
+
 	cure_label = Label.new()
-	cure_label.position = Vector2(18, 56)
-	cure_label.size = Vector2(700, 24)
+	cure_label.position = Vector2(18, 84)
+	cure_label.size = Vector2(700, 22)
 	cure_label.add_theme_font_override("font", font_regular)
-	cure_label.add_theme_font_size_override("font_size", 15)
+	cure_label.add_theme_font_size_override("font_size", 14)
 	cure_label.add_theme_color_override("font_color", Color(0.55, 0.85, 0.95))
 	add_child(cure_label)
 	upgrade_button = _make_button("", font_regular, 13)
-	upgrade_button.position = Vector2(18, 86)
+	upgrade_button.position = Vector2(18, 112)
 	upgrade_button.custom_minimum_size = Vector2(300, 34)
 	upgrade_button.pressed.connect(func():
 		GameState.start_construction()
@@ -98,7 +121,7 @@ func _ready() -> void:
 	)
 	add_child(upgrade_button)
 	laborer_minus = _make_button("-", font_bold, 15)
-	laborer_minus.position = Vector2(324, 86)
+	laborer_minus.position = Vector2(324, 112)
 	laborer_minus.custom_minimum_size = Vector2(34, 34)
 	laborer_minus.visible = false
 	laborer_minus.pressed.connect(func():
@@ -107,7 +130,7 @@ func _ready() -> void:
 	)
 	add_child(laborer_minus)
 	laborer_plus = _make_button("+", font_bold, 15)
-	laborer_plus.position = Vector2(362, 86)
+	laborer_plus.position = Vector2(362, 112)
 	laborer_plus.custom_minimum_size = Vector2(34, 34)
 	laborer_plus.visible = false
 	laborer_plus.pressed.connect(func():
@@ -249,11 +272,13 @@ func _ready() -> void:
 	add_child(expel_button)
 
 	# 진단 도구 3종 (좌하단)
-	var tool_defs := [["thermometer", "체온계"], ["bp", "혈압계"], ["spo2", "산소포화도"]]
+	var tool_defs := [["thermometer", "체온계", "tool-thermometer"], ["bp", "혈압계", "tool-bp"], ["spo2", "산소포화도", "tool-spo2"]]
 	for i in range(3):
 		var tb := _make_button(tool_defs[i][1], font_bold, 15)
 		tb.position = Vector2(18 + i * 158, 820)
 		tb.custom_minimum_size = Vector2(150, 56)
+		tb.icon = load("res://assets/icons/%s.png" % tool_defs[i][2])
+		tb.expand_icon = true
 		tb.add_theme_color_override("font_color", Color(0.6, 0.85, 0.95))
 		var tid: String = tool_defs[i][0]
 		tb.pressed.connect(func(): _on_measure(tid))
@@ -422,7 +447,11 @@ func _on_item_selected(idx: int) -> void:
 
 func _refresh_day() -> void:
 	day_label.text = "%d일차   생존자 %d/%d   (기한 %d일)" % [GameState.day, mini(GameState.visitors_done + 1, GameState.visitors_total), GameState.visitors_total, maxi(0, 100 - GameState.day)]
-	cure_label.text = "치료제 %.1f%%   식량 %d   식재료 %d   의료물품 %d   수용자 %d/%d명 (의사 %d, 요리사 %d, 농부 %d, 기술자 %d, 노동 %d, 간호 %d)" % [GameState.cure_progress, GameState.food, GameState.ingredients, GameState.med_supplies, GameState.accepted.size(), GameState.capacity(), GameState.doctor_count(), GameState.cook_count(), GameState.farmer_count(), GameState.tech_count(), GameState.laborer_count(), GameState.nurse_count()]
+	res_labels["res-cure"].text = "%.1f%%" % GameState.cure_progress
+	res_labels["res-food"].text = str(GameState.food)
+	res_labels["res-ingredient"].text = str(GameState.ingredients)
+	res_labels["res-medsupply"].text = str(GameState.med_supplies)
+	cure_label.text = "수용자 %d/%d명 (의사 %d, 요리사 %d, 농부 %d, 기술자 %d, 노동 %d, 간호 %d)" % [GameState.accepted.size(), GameState.capacity(), GameState.doctor_count(), GameState.cook_count(), GameState.farmer_count(), GameState.tech_count(), GameState.laborer_count(), GameState.nurse_count()]
 	if GameState.construction_active:
 		upgrade_button.text = "확장 공사 %d/%d · 노동자 %d명" % [GameState.construction_progress, GameState.construction_cost(), GameState.effective_laborers()]
 		upgrade_button.disabled = true
