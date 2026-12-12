@@ -362,21 +362,17 @@ func _open_settings() -> void:
 		return
 	settings_panel = PanelContainer.new()
 	settings_panel.position = Vector2(460, 190)
-	settings_panel.size = Vector2(680, 520)
+	settings_panel.size = Vector2(680, 505)
 	settings_panel.z_index = 40
 	var pst := StyleBoxTexture.new()
 	pst.texture = load("res://assets/ui/settings-panel.png")
-	pst.texture_margin_left = 35
-	pst.texture_margin_right = 35
-	pst.texture_margin_top = 35
-	pst.texture_margin_bottom = 35
-	pst.content_margin_left = 62
-	pst.content_margin_right = 62
-	pst.content_margin_top = 58
-	pst.content_margin_bottom = 56
+	pst.content_margin_left = 98
+	pst.content_margin_right = 98
+	pst.content_margin_top = 66
+	pst.content_margin_bottom = 82
 	settings_panel.add_theme_stylebox_override("panel", pst)
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 30)
+	vb.add_theme_constant_override("separation", 20)
 	settings_panel.add_child(vb)
 
 	var title_lbl := Label.new()
@@ -443,13 +439,6 @@ func _open_settings() -> void:
 	_style_osd_button(close_btn)
 	vb.add_child(close_btn)
 
-	var hint := Label.new()
-	hint.text = "ESC 또는 닫기로 종료 / 단계 클릭으로 조절"
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_override("font", menu_font)
-	hint.add_theme_font_size_override("font_size", 13)
-	hint.add_theme_color_override("font_color", Color(0.45, 0.6, 0.48))
-	vb.add_child(hint)
 	add_child(settings_panel)
 
 var fs_btn: Button
