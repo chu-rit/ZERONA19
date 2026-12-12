@@ -17,12 +17,34 @@ var messages: Array = []
 var decision_made := false
 var rng := RandomNumberGenerator.new()
 
+var bgm_volume := 0.8
+var sfx_volume := 0.8
+var fullscreen := false
+
+const SETTINGS_PATH := "user://settings.cfg"
+
+func save_settings() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("audio", "bgm", bgm_volume)
+	cfg.set_value("audio", "sfx", sfx_volume)
+	cfg.set_value("video", "fullscreen", fullscreen)
+	cfg.save(SETTINGS_PATH)
+
+func load_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SETTINGS_PATH) != OK:
+		return
+	bgm_volume = cfg.get_value("audio", "bgm", 0.8)
+	sfx_volume = cfg.get_value("audio", "sfx", 0.8)
+	fullscreen = cfg.get_value("video", "fullscreen", false)
+
 var _http: HTTPRequest
 var _pending_callback: Callable
 var llm_busy := false
 
 func _ready() -> void:
 	rng.randomize()
+	load_settings()
 	var file := FileAccess.open("res://game-config.json", FileAccess.READ)
 	config = JSON.parse_string(file.get_as_text())
 	visitor_config = config.visitor

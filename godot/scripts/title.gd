@@ -25,6 +25,7 @@ var status_tween: Tween
 var flash_overlay: ColorRect
 var fade: ColorRect
 var glitch_rect: ColorRect
+var settings_panel: PanelContainer
 
 var rain_frames: Array[Texture2D] = []
 var door_frames: Array[Texture2D] = []
@@ -193,11 +194,13 @@ void fragment() {
 
 	rain_player = AudioStreamPlayer.new()
 	rain_player.stream = load("res://assets/audio/rain-bgm.mp3")
-	rain_player.volume_db = -9.0
+	rain_player.volume_db = _bgm_db()
 	add_child(rain_player)
 	if rain_player.stream is AudioStreamMP3:
 		rain_player.stream.loop = true
 	rain_player.play()
+	if not OS.has_feature("web"):
+		_apply_fullscreen()
 
 	for file in ["thunder-sfx.mp3", "thunder-crash.mp3", "thunder-electric.mp3", "thunder-cinematic.mp3"]:
 		thunder_streams.append(load("res://assets/audio/" + file))
@@ -221,10 +224,14 @@ void fragment() {
 
 
 var _shot_elapsed := 0.0
+var _settings_tested := false
 
 func _screenshot_check(delta: float) -> void:
 	if "--shot" not in OS.get_cmdline_args() or "--autostart" in OS.get_cmdline_args():
 		return
+	if "--testsettings" in OS.get_cmdline_args() and _shot_elapsed > 5.5 and not _settings_tested:
+		_settings_tested = true
+		_open_settings()
 	if _shot_elapsed > 6.5:
 		var img := get_viewport().get_texture().get_image()
 		img.save_png("C:/Work/ZERONA19/shot-title.png")
@@ -329,14 +336,115 @@ func _play_thunder(delay: float, distant: bool) -> void:
 		return
 	player.stream = thunder_streams[index]
 	if distant:
-		player.volume_db = linear_to_db(rng.randf_range(0.3, 0.5))
+		player.volume_db = linear_to_db(rng.randf_range(0.3, 0.5) * GameState.sfx_volume) if GameState.sfx_volume > 0.0 else -80.0
 	else:
-		player.volume_db = linear_to_db(rng.randf_range(0.8, 1.0))
+		player.volume_db = linear_to_db(rng.randf_range(0.8, 1.0) * GameState.sfx_volume) if GameState.sfx_volume > 0.0 else -80.0
 	player.pitch_scale = rng.randf_range(0.9, 1.15)
 	get_tree().create_timer(delay).timeout.connect(func():
 		if is_instance_valid(player):
 			player.play()
 	)
+
+func _bgm_db() -> float:
+	return linear_to_db(GameState.bgm_volume * 0.35) if GameState.bgm_volume > 0.0 else -80.0
+
+func _open_settings() -> void:
+	if settings_panel != null:
+		settings_panel.visible = true
+		return
+	settings_panel = PanelContainer.new()
+	settings_panel.position = Vector2(550, 250)
+	settings_panel.size = Vector2(500, 400)
+	settings_panel.z_index = 40
+	settings_panel.add_theme_stylebox_override("panel", _panel_style())
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 22)
+	settings_panel.add_child(vb)
+	var title_lbl := Label.new()
+	title_lbl.text = "설정"
+	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_lbl.add_theme_font_override("font", menu_font)
+	title_lbl.add_theme_font_size_override("font_size", 28)
+	title_lbl.add_theme_color_override("font_color", Color(0.95, 0.92, 0.8))
+	vb.add_child(title_lbl)
+	vb.add_child(_make_volume_row("빗소리", GameState.bgm_volume, _on_bgm_changed))
+	vb.add_child(_make_volume_row("효과음", GameState.sfx_volume, _on_sfx_changed))
+	var fs_row := HBoxContainer.new()
+	fs_row.add_theme_constant_override("separation", 14)
+	var fs_lbl := Label.new()
+	fs_lbl.text = "전체화면"
+	fs_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fs_lbl.add_theme_font_override("font", menu_font)
+	fs_lbl.add_theme_font_size_override("font_size", 20)
+	fs_lbl.add_theme_color_override("font_color", Color(0.85, 0.88, 0.82))
+	fs_row.add_child(fs_lbl)
+	var fs_btn := CheckButton.new()
+	fs_btn.button_pressed = GameState.fullscreen
+	fs_btn.toggled.connect(_on_fs_toggled)
+	fs_row.add_child(fs_btn)
+	vb.add_child(fs_row)
+	var close_btn := Button.new()
+	close_btn.text = "닫기"
+	close_btn.custom_minimum_size = Vector2(0, 44)
+	close_btn.add_theme_font_override("font", menu_font)
+	close_btn.add_theme_font_size_override("font_size", 20)
+	close_btn.pressed.connect(_on_settings_closed)
+	vb.add_child(close_btn)
+	add_child(settings_panel)
+
+func _on_bgm_changed(v: float) -> void:
+	GameState.bgm_volume = v
+	rain_player.volume_db = _bgm_db()
+
+func _on_sfx_changed(v: float) -> void:
+	GameState.sfx_volume = v
+
+func _on_fs_toggled(on: bool) -> void:
+	GameState.fullscreen = on
+	_apply_fullscreen()
+
+func _on_settings_closed() -> void:
+	GameState.save_settings()
+	settings_panel.visible = false
+
+func _apply_fullscreen() -> void:
+	if GameState.fullscreen:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	else:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+
+func _panel_style() -> StyleBoxFlat:
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.07, 0.09, 0.09, 0.97)
+	st.border_color = Color(0.5, 0.55, 0.5)
+	st.set_border_width_all(3)
+	st.set_corner_radius_all(2)
+	st.content_margin_left = 28
+	st.content_margin_right = 28
+	st.content_margin_top = 22
+	st.content_margin_bottom = 22
+	return st
+
+func _make_volume_row(label_text: String, initial: float, on_change: Callable) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	var lbl := Label.new()
+	lbl.text = label_text
+	lbl.custom_minimum_size = Vector2(90, 0)
+	lbl.add_theme_font_override("font", menu_font)
+	lbl.add_theme_font_size_override("font_size", 20)
+	lbl.add_theme_color_override("font_color", Color(0.85, 0.88, 0.82))
+	row.add_child(lbl)
+	var slider := HSlider.new()
+	slider.min_value = 0.0
+	slider.max_value = 1.0
+	slider.step = 0.05
+	slider.value = initial
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.custom_minimum_size = Vector2(0, 28)
+	slider.value_changed.connect(on_change)
+	row.add_child(slider)
+	return row
 
 func _row_y(index: int) -> float:
 	return float(index) * MENU_ROW_HEIGHT
@@ -345,7 +453,7 @@ func _frame_y(index: int) -> float:
 	return _row_y(index) + (MENU_ROW_HEIGHT - FRAME_SIZE.y) / 2.0
 
 func _menu_input_allowed() -> bool:
-	return menu_root != null and menu_root.visible and not playing_door and glitch_timer < 0.0
+	return menu_root != null and menu_root.visible and not playing_door and glitch_timer < 0.0 and (settings_panel == null or not settings_panel.visible)
 
 func _refresh_menu() -> void:
 	for i in range(menu_buttons.size()):
@@ -403,7 +511,7 @@ func _activate(index: int) -> void:
 		1:
 			_show_status("저장된 게임이 없습니다")
 		2:
-			_show_status("설정 기능 준비 중")
+			_open_settings()
 		3:
 			if OS.has_feature("web"):
 				_show_status("웹 빌드에서는 종료할 수 없습니다")
