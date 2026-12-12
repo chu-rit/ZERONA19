@@ -28,6 +28,7 @@ var llm_button: Button
 var back_button: Button
 var day_label: Label
 var cure_label: Label
+var upgrade_button: Button
 var llm_running := false
 var llm_probe: HTTPRequest
 
@@ -85,6 +86,14 @@ func _ready() -> void:
 	cure_label.add_theme_font_size_override("font_size", 15)
 	cure_label.add_theme_color_override("font_color", Color(0.55, 0.85, 0.95))
 	add_child(cure_label)
+	upgrade_button = _make_button("", font_regular, 13)
+	upgrade_button.position = Vector2(18, 86)
+	upgrade_button.custom_minimum_size = Vector2(300, 34)
+	upgrade_button.pressed.connect(func():
+		GameState.upgrade_bunker()
+		_refresh_day()
+	)
+	add_child(upgrade_button)
 
 	# 왼쪽 모니터 화면: img(114,250)-(282,378) -> game(135.7,290.5)-(335.7,442.9)
 	var dis_title := Label.new()
@@ -380,7 +389,10 @@ func _on_item_selected(idx: int) -> void:
 
 func _refresh_day() -> void:
 	day_label.text = "%d일차   생존자 %d/%d   (기한 %d일)" % [GameState.day, mini(GameState.visitors_done + 1, GameState.visitors_total), GameState.visitors_total, maxi(0, 100 - GameState.day)]
-	cure_label.text = "치료제 %.1f%%   식량 %d   식재료 %d   수용자 %d명 (의사 %d, 요리사 %d, 농부 %d)" % [GameState.cure_progress, GameState.food, GameState.ingredients, GameState.accepted.size(), GameState.doctor_count(), GameState.cook_count(), GameState.farmer_count()]
+	cure_label.text = "치료제 %.1f%%   식량 %d   식재료 %d   수용자 %d/%d명 (의사 %d, 요리사 %d, 농부 %d, 기술자 %d)" % [GameState.cure_progress, GameState.food, GameState.ingredients, GameState.accepted.size(), GameState.capacity(), GameState.doctor_count(), GameState.cook_count(), GameState.farmer_count(), GameState.tech_count()]
+	upgrade_button.text = "벙커 확장 Lv.%d→%d (기술자 %d/%d)" % [GameState.bunker_level, GameState.bunker_level + 1, GameState.tech_count(), GameState.upgrade_requirement()]
+	upgrade_button.disabled = not GameState.can_upgrade()
+	accept_button.disabled = GameState.decision_made or GameState.accepted.size() >= GameState.capacity()
 
 func _announce_day() -> void:
 	_add_system_log("— %d일차 —" % GameState.day, Color(0.95, 0.85, 0.4))

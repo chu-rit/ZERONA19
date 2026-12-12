@@ -341,6 +341,24 @@ func cook_count() -> int:
 func farmer_count() -> int:
 	return accepted.filter(func(v): return v.job == "농부").size()
 
+func tech_count() -> int:
+	return accepted.filter(func(v): return v.job == "기술자").size()
+
+var bunker_level := 1
+
+func capacity() -> int:
+	return 10 + 5 * (bunker_level - 1)
+
+func upgrade_requirement() -> int:
+	return 4 * bunker_level
+
+func can_upgrade() -> bool:
+	return tech_count() >= upgrade_requirement()
+
+func upgrade_bunker() -> void:
+	if can_upgrade():
+		bunker_level += 1
+
 func start_next_day() -> void:
 	day += 1
 	cure_progress = minf(100.0, cure_progress + 0.5 * doctor_count())
@@ -379,6 +397,7 @@ func start_new_game() -> void:
 	food = 10
 	ingredients = 6
 	starved_today = 0
+	bunker_level = 1
 	start_next_day()
 
 func ensure_llm_running() -> void:
