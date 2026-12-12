@@ -29,6 +29,8 @@ var back_button: Button
 var day_label: Label
 var cure_label: Label
 var upgrade_button: Button
+var laborer_minus: Button
+var laborer_plus: Button
 var llm_running := false
 var llm_probe: HTTPRequest
 
@@ -90,10 +92,28 @@ func _ready() -> void:
 	upgrade_button.position = Vector2(18, 86)
 	upgrade_button.custom_minimum_size = Vector2(300, 34)
 	upgrade_button.pressed.connect(func():
-		GameState.upgrade_bunker()
+		GameState.start_construction()
 		_refresh_day()
 	)
 	add_child(upgrade_button)
+	laborer_minus = _make_button("-", font_bold, 15)
+	laborer_minus.position = Vector2(324, 86)
+	laborer_minus.custom_minimum_size = Vector2(34, 34)
+	laborer_minus.visible = false
+	laborer_minus.pressed.connect(func():
+		GameState.construction_laborers = maxi(0, GameState.construction_laborers - 1)
+		_refresh_day()
+	)
+	add_child(laborer_minus)
+	laborer_plus = _make_button("+", font_bold, 15)
+	laborer_plus.position = Vector2(362, 86)
+	laborer_plus.custom_minimum_size = Vector2(34, 34)
+	laborer_plus.visible = false
+	laborer_plus.pressed.connect(func():
+		GameState.construction_laborers = mini(GameState.laborer_count(), GameState.construction_laborers + 1)
+		_refresh_day()
+	)
+	add_child(laborer_plus)
 
 	# 왼쪽 모니터 화면: img(114,250)-(282,378) -> game(135.7,290.5)-(335.7,442.9)
 	var dis_title := Label.new()
@@ -389,15 +409,23 @@ func _on_item_selected(idx: int) -> void:
 
 func _refresh_day() -> void:
 	day_label.text = "%d일차   생존자 %d/%d   (기한 %d일)" % [GameState.day, mini(GameState.visitors_done + 1, GameState.visitors_total), GameState.visitors_total, maxi(0, 100 - GameState.day)]
-	cure_label.text = "치료제 %.1f%%   식량 %d   식재료 %d   수용자 %d/%d명 (의사 %d, 요리사 %d, 농부 %d, 기술자 %d)" % [GameState.cure_progress, GameState.food, GameState.ingredients, GameState.accepted.size(), GameState.capacity(), GameState.doctor_count(), GameState.cook_count(), GameState.farmer_count(), GameState.tech_count()]
-	upgrade_button.text = "벙커 확장 Lv.%d→%d (기술자 %d/%d)" % [GameState.bunker_level, GameState.bunker_level + 1, GameState.tech_count(), GameState.upgrade_requirement()]
-	upgrade_button.disabled = not GameState.can_upgrade()
+	cure_label.text = "치료제 %.1f%%   식량 %d   식재료 %d   수용자 %d/%d명 (의사 %d, 요리사 %d, 농부 %d, 기술자 %d, 노동 %d)" % [GameState.cure_progress, GameState.food, GameState.ingredients, GameState.accepted.size(), GameState.capacity(), GameState.doctor_count(), GameState.cook_count(), GameState.farmer_count(), GameState.tech_count(), GameState.laborer_count()]
+	if GameState.construction_active:
+		upgrade_button.text = "확장 공사 %d/%d · 노동자 %d명" % [GameState.construction_progress, GameState.construction_cost(), GameState.effective_laborers()]
+		upgrade_button.disabled = true
+	else:
+		upgrade_button.text = "확장 공사 시작 Lv.%d→%d (기술자 %d/%d)" % [GameState.bunker_level, GameState.bunker_level + 1, GameState.tech_count(), GameState.upgrade_requirement()]
+		upgrade_button.disabled = not GameState.can_upgrade()
+	laborer_minus.visible = GameState.construction_active
+	laborer_plus.visible = GameState.construction_active
 	accept_button.disabled = GameState.decision_made or GameState.accepted.size() >= GameState.capacity()
 
 func _announce_day() -> void:
 	_add_system_log("— %d일차 —" % GameState.day, Color(0.95, 0.85, 0.4))
 	if GameState.starved_today > 0:
 		_add_system_log("식량 부족으로 수용자 %d명이 아사했습니다." % GameState.starved_today, Color(0.95, 0.5, 0.45))
+	if GameState.bunker_upgraded_today:
+		_add_system_log("벙커 확장 공사 완료 — 수용 용량이 %d명으로 늘었습니다." % GameState.capacity(), Color(0.5, 0.9, 0.95))
 	_add_system_log("오늘은 %d명의 생존자가 찾아왔습니다." % GameState.visitors_total, Color(0.8, 0.95, 0.8))
 
 func _load_visitor() -> void:

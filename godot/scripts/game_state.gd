@@ -355,12 +355,30 @@ func upgrade_requirement() -> int:
 func can_upgrade() -> bool:
 	return tech_count() >= upgrade_requirement()
 
-func upgrade_bunker() -> void:
-	if can_upgrade():
-		bunker_level += 1
+func laborer_count() -> int:
+	return accepted.filter(func(v): return v.job == "일반 노동자").size()
+
+# 확장 공사: 노동자 1명이 하루에 공사 1 진행, 비용을 채우면 레벨업
+var construction_active := false
+var construction_progress := 0
+var construction_laborers := 0
+var bunker_upgraded_today := false
+
+func construction_cost() -> int:
+	return 8 * bunker_level
+
+func start_construction() -> void:
+	if not construction_active and can_upgrade():
+		construction_active = true
+		construction_progress = 0
+		construction_laborers = 0
+
+func effective_laborers() -> int:
+	return mini(construction_laborers, laborer_count())
 
 func start_next_day() -> void:
 	day += 1
+	bunker_upgraded_today = false
 	cure_progress = minf(100.0, cure_progress + 0.5 * doctor_count())
 	# 농부: 식재료 2 생산
 	ingredients += 2 * farmer_count()
@@ -380,6 +398,15 @@ func start_next_day() -> void:
 	if starved_today > 0:
 		for i in range(starved_today):
 			accepted.pop_back()
+	# 확장 공사 진행
+	if construction_active:
+		construction_progress += effective_laborers()
+		if construction_progress >= construction_cost():
+			bunker_level += 1
+			construction_active = false
+			construction_progress = 0
+			construction_laborers = 0
+			bunker_upgraded_today = true
 	visitors_done = 0
 	visitors_total = rng.randi_range(3, 5)
 	start_new_visitor()
@@ -398,6 +425,10 @@ func start_new_game() -> void:
 	ingredients = 6
 	starved_today = 0
 	bunker_level = 1
+	construction_active = false
+	construction_progress = 0
+	construction_laborers = 0
+	bunker_upgraded_today = false
 	start_next_day()
 
 func ensure_llm_running() -> void:
