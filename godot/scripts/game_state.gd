@@ -174,6 +174,8 @@ func pick_portrait_for(vname: String, age: int, personality: String) -> Dictiona
 		elif abs(score - best_score) < 0.01:
 			best.append(index)
 	var chosen: int = best[rng.randi_range(0, best.size() - 1)]
+	if "--testf4" in OS.get_cmdline_args():
+		return {"path": "res://assets/portraits/portrait-female-4.png"}
 	return {"path": "res://assets/portraits/portrait-%s-%d.png" % [gender, chosen]}
 
 func system_prompt_for(v: Dictionary) -> String:
