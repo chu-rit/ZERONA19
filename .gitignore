@@ -1,0 +1,7 @@
+# Godot 캐시/빌드 산출물
+godot/.godot/
+godot/web/
+
+# 로그/검증 스크린샷
+*.log
+shot-*.png

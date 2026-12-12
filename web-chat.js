@@ -186,13 +186,13 @@ function symptomLabel(id) {
 
 function portraitPoolForName(name) {
   const femaleNames = new Set(['이서연', '최지우', '윤채원', '한수진']);
-  const femalePortraits = ['portrait-female-1.png', 'portrait-female-2.png'];
-  const malePortraits = ['portrait-male-1.png', 'portrait-male-2.png'];
+  const femalePortraits = Array.from({ length: 12 }, (_, i) => `portrait-female-${i + 1}.png`);
+  const malePortraits = Array.from({ length: 12 }, (_, i) => `portrait-male-${i + 1}.png`);
   return femaleNames.has(name) ? femalePortraits : malePortraits;
 }
 
 function randomPortraitForName(name) {
-  return `/assets/${pick(portraitPoolForName(name))}`;
+  return `/assets/portraits/${pick(portraitPoolForName(name))}`;
 }
 
 function publicVisitor(visitor) {
@@ -206,7 +206,7 @@ function publicVisitor(visitor) {
     jobClaim: visitor.jobClaim,
     impression: visitor.personality,
     visibleSigns: visibleSigns.length ? visibleSigns.join(', ') : '눈에 띄는 증상 없음',
-    portrait: visitor.portrait || `/assets/${portraitPoolForName(visitor.name)[0]}`,
+    portrait: visitor.portrait || `/assets/portraits/${portraitPoolForName(visitor.name)[0]}`,
   };
 }
 
@@ -341,7 +341,7 @@ const page = `<!doctype html>
       font-family: 'Galmuri11', 'Courier New', monospace;
       font-size: 13px;
       color: #dce8d8;
-      background: linear-gradient(rgba(4,8,10,.76), rgba(4,8,10,.88)), url('/assets/bunker-entrance.png') center / cover no-repeat fixed, #06090c;
+      background: linear-gradient(rgba(4,8,10,.76), rgba(4,8,10,.88)), url('/assets/title/bunker-entrance.png') center / cover no-repeat fixed, #06090c;
     }
     body::before {
       content: "";
@@ -473,12 +473,12 @@ const page = `<!doctype html>
       padding: 0;
       border: 0;
       color: transparent;
-      background: transparent url('/assets/start-button.png') center / 100% 100% no-repeat;
+      background: transparent url('/assets/ui/start-button.png') center / 100% 100% no-repeat;
       box-shadow: none;
       image-rendering: pixelated;
     }
-    #start-game:hover:not(:disabled) { filter: none; background-image: url('/assets/start-button-hover.png'); }
-    #start-game:active:not(:disabled) { transform: none; box-shadow: none; background-image: url('/assets/start-button-pressed.png'); }
+    #start-game:hover:not(:disabled) { filter: none; background-image: url('/assets/ui/start-button-hover.png'); }
+    #start-game:active:not(:disabled) { transform: none; box-shadow: none; background-image: url('/assets/ui/start-button-pressed.png'); }
     #start-game:focus-visible { outline: 3px solid #b9ffc8; outline-offset: 5px; }
     @media (min-width: 700px) {
       #start-game { width: 196px; height: 127.33px; }
@@ -558,9 +558,9 @@ const page = `<!doctype html>
 </head>
 <body>
   <section id="title-screen">
-    <img class="title-bg" src="/assets/title-frame-1.webp" alt="">
+    <img class="title-bg" src="/assets/title/title-frame-1.webp" alt="">
     <div class="title-card">
-      <img class="title-logo" src="/assets/title-logo.png" alt="ZERONA-19">
+      <img class="title-logo" src="/assets/title/title-logo.png" alt="ZERONA-19">
       <button id="start-game" type="button">게임 시작</button>
       <div id="title-error" class="title-error"></div>
     </div>
@@ -624,11 +624,11 @@ const page = `<!doctype html>
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
     for (let n = 1; n <= 14; n++) {
       const frame = new Image();
-      frame.src = '/assets/title-frame-' + n + '.webp';
+      frame.src = '/assets/title/title-frame-' + n + '.webp';
     }
     for (let n = 1; n <= 8; n++) {
       const frame = new Image();
-      frame.src = '/assets/door-frame-' + n + '.webp';
+      frame.src = '/assets/title/door-frame-' + n + '.webp';
     }
     let transitioning = false;
     let doorPlaying = false;
@@ -639,7 +639,7 @@ const page = `<!doctype html>
 
     // 타이틀 화면 빗소리 + 번개에 맞춘 천둥 소리 (모두 CC0)
     // 빗소리는 Web Audio로 디코딩해 MP3 앞뒤 패딩을 잘라내고 샘플 단위로 끊김 없이 반복한다.
-    const RAIN_URL = '/assets/rain-bgm.mp3';
+    const RAIN_URL = '/assets/audio/rain-bgm.mp3';
     const RAIN_VOLUME = 0.35;
     let rainContext = null;
     let rainGain = null;
@@ -647,7 +647,7 @@ const page = `<!doctype html>
     let rainLoading = null;
     let rainSource = null;
     let rainFallbackAudio = null;
-    const thunderTracks = ['/assets/thunder-sfx.mp3', '/assets/thunder-sfx-2.mp3'].map((src) => {
+    const thunderTracks = ['/assets/audio/thunder-sfx.mp3', '/assets/audio/thunder-crash.mp3', '/assets/audio/thunder-electric.mp3', '/assets/audio/thunder-cinematic.mp3'].map((src) => {
       const audio = new Audio(src);
       audio.preload = 'auto';
       audio.volume = 0.65;
@@ -658,7 +658,7 @@ const page = `<!doctype html>
 
 function playThunder(delayMs = 0, volume = 0.65) {
       setTimeout(() => {
-        if (!titleAudioUnlocked || titleScreen.hidden) return;
+        if (titleScreen.hidden) return;
         let index = Math.floor(Math.random() * thunderTracks.length);
         if (index === lastThunderIndex) index = (index + 1) % thunderTracks.length;
         lastThunderIndex = index;
@@ -771,7 +771,23 @@ function playThunder(delayMs = 0, volume = 0.65) {
     }
 
     function unlockTitleAudio() {
-      if (titleAudioUnlocked || titleScreen.hidden) return;
+      if (titleScreen.hidden) return;
+      thunderTracks.forEach((audio) => {
+        if (audio.dataset.primed) return;
+        audio.volume = 0;
+        const priming = audio.play();
+        if (priming && priming.then) {
+          priming.then(() => {
+            audio.pause();
+            audio.currentTime = 0;
+            audio.volume = 0.65;
+            audio.dataset.primed = '1';
+          }).catch(() => { audio.volume = 0.65; });
+        } else {
+          audio.volume = 0.65;
+        }
+      });
+      if (titleAudioUnlocked) return;
       startRainAudio().then((started) => {
         if (started) titleAudioUnlocked = true;
       }).catch(() => {});
@@ -808,21 +824,21 @@ function playThunder(delayMs = 0, volume = 0.65) {
         const wasDark = flashLevel === 0;
         if (flashQueue.length) flashLevel = flashQueue.shift();
         if (wasDark && flashLevel && thunderDelayQueue.length) playThunder(...thunderDelayQueue.shift());
-        titleBg.src = '/assets/title-frame-' + (flashLevel ? 12 + flashLevel : titleFrameIndex + 1) + '.webp';
+        titleBg.src = '/assets/title/title-frame-' + (flashLevel ? 12 + flashLevel : titleFrameIndex + 1) + '.webp';
       }, 115);
 
       const scheduleLightning = () => {
         const roll = Math.random();
-        const delay = roll < 0.13
-          ? 16000 + Math.random() * 9000
-          : roll < 0.3
-            ? 2500 + Math.random() * 2000
-            : 6000 + Math.random() * 7000;
+        const delay = roll < 0.15
+          ? 22000 + Math.random() * 13000
+          : roll < 0.28
+            ? 5000 + Math.random() * 3000
+            : 11000 + Math.random() * 8000;
         setTimeout(() => {
           if (!titleScreen.hidden) {
             if (Math.random() < 0.15) {
               // distant storm: thunder only, no visible flash
-              playThunder(400 + Math.random() * 2000, 0.3 + Math.random() * 0.15);
+              playThunder(400 + Math.random() * 2000, 0.75 + Math.random() * 0.15);
             } else {
               const seq = [];
               const delays = [];
@@ -832,7 +848,7 @@ function playThunder(delayMs = 0, volume = 0.65) {
                 for (let h = 0, hold = 1 + Math.floor(Math.random() * 2); h < hold; h++) seq.push(strong ? 2 : 1);
                 for (let g = 0, gap = 1 + Math.floor(Math.random() * 3); g < gap; g++) seq.push(0);
                 const distance = Math.random();
-                delays.push([distance * 1300 + 120, 0.85 - distance * 0.3]);
+                delays.push([distance * 900 + 100, 1.0 - distance * 0.1]);
               }
               flashQueue = seq.concat(0);
               thunderDelayQueue = delays;
@@ -1039,7 +1055,7 @@ transitioning = true;
                 setTimeout(finish, 160);
                 return;
               }
-              titleBg.src = '/assets/door-frame-' + step + '.webp';
+              titleBg.src = '/assets/title/door-frame-' + step + '.webp';
             }, 110);
           }, 430);
         }
@@ -1101,6 +1117,29 @@ function sendJson(response, status, data) {
 
 const server = http.createServer(async (request, response) => {
   try {
+    if (request.method === 'GET' && (request.url === '/game' || request.url.startsWith('/game/'))) {
+      // Godot 웹 익스포트 정적 서빙. 스레드 빌드라 cross-origin isolation 필요
+      const sub = decodeURIComponent(request.url.split('?')[0].slice('/game'.length)).replace(/^\/+/, '') || 'index.html';
+      if (!/^[A-Za-z0-9._-]+$/.test(sub)) {
+        sendJson(response, 404, { error: 'not found' });
+        return;
+      }
+      const file = path.join(__dirname, 'godot', 'web', sub);
+      if (!fs.existsSync(file)) {
+        sendJson(response, 404, { error: 'not found' });
+        return;
+      }
+      const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.wasm': 'application/wasm', '.pck': 'application/octet-stream', '.png': 'image/png', '.ico': 'image/x-icon' };
+      response.writeHead(200, {
+        'Content-Type': types[path.extname(file)] || 'application/octet-stream',
+        'Cache-Control': 'no-cache',
+        'Cross-Origin-Opener-Policy': 'same-origin',
+        'Cross-Origin-Embedder-Policy': 'require-corp',
+      });
+      fs.createReadStream(file).pipe(response);
+      return;
+    }
+
     if (request.method === 'GET' && request.url.startsWith('/assets/')) {
       const assetName = decodeURIComponent(request.url.split('?')[0].slice('/assets/'.length));
       if (!/^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)?$/.test(assetName)) {

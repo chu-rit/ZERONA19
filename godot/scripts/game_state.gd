@@ -1,0 +1,256 @@
+extends Node
+
+const LLM_BASE := "http://127.0.0.1:8085/v1"
+const LLM_EXE := "C:\\Work\\llm\\cuda-bin\\llama-server.exe"
+const LLM_MODEL_PATH := "C:\\Work\\llm\\gemma-3-4b-it-Q4_K_M.gguf"
+const LLM_PORT := "8085"
+
+var config: Dictionary
+var visitor_config: Dictionary
+var disease: Dictionary
+var visitor: Dictionary
+var messages: Array = []
+var decision_made := false
+var rng := RandomNumberGenerator.new()
+
+var _http: HTTPRequest
+var _pending_callback: Callable
+var llm_busy := false
+
+func _ready() -> void:
+	rng.randomize()
+	var file := FileAccess.open("res://game-config.json", FileAccess.READ)
+	config = JSON.parse_string(file.get_as_text())
+	visitor_config = config.visitor
+	_http = HTTPRequest.new()
+	add_child(_http)
+	_http.request_completed.connect(_on_request_completed)
+	start_new_game()
+	ensure_llm_running()
+
+func pick(list: Array) -> Variant:
+	return list[rng.randi_range(0, list.size() - 1)]
+
+func symptom_label(id: String) -> String:
+	return visitor_config.symptoms.get(id, {}).get("label", id)
+
+func create_visitor() -> Dictionary:
+	var chances: Dictionary = visitor_config.chances
+	var infected: bool = rng.randf() < chances.infected
+	var symptoms: Array = []
+	var symptomatic_chance: float = disease.symptomaticWhenInfected if infected else chances.symptomaticWhenNotInfected
+	if rng.randf() < symptomatic_chance:
+		for id in disease.symptomChances:
+			if rng.randf() < disease.symptomChances[id]:
+				symptoms.append(id)
+	var job: String = pick(visitor_config.jobs)
+	var other_jobs: Array = visitor_config.jobs.filter(func(item): return item != job)
+	var lies: bool = rng.randf() < chances.liesAboutJob
+	var vname: String = pick(visitor_config.names)
+	var picked: Dictionary = pick_portrait(vname)
+	var band: Array = picked.age_range
+	var item_pool := ["낡은 배낭", "손전등", "통조림", "가족 사진", "빈 물통", "약품 상자", "낡은 담요", "손목시계", "지도 조각", "라이터", "소형 라디오", "빵 조각"]
+	var items: Array = []
+	var item_count := rng.randi_range(1, 3)
+	for n in range(item_count):
+		var item: String = pick(item_pool)
+		if item not in items:
+			items.append(item)
+	return {
+		"name": vname,
+		"portrait": picked.path,
+		"age": rng.randi_range(band[0], band[1]),
+		"job": job,
+		"jobClaim": pick(other_jobs) if lies else job,
+		"personality": pick(visitor_config.personalities),
+		"infected": infected,
+		"knowsInfection": infected and rng.randf() < chances.knowsInfection,
+		"symptoms": symptoms,
+		"secret": pick(visitor_config.secrets),
+		"items": items,
+	}
+
+const FEMALE_NAMES := ["이서연", "최지우", "윤채원", "한수진"]
+
+# 초상화별 나이대 (생성 시 설정한 나이 기준)
+const PORTRAIT_AGES := {
+	"male": {1: [18, 28], 2: [45, 58], 3: [58, 68], 4: [28, 38], 5: [38, 48], 6: [18, 28], 7: [28, 38], 8: [45, 58], 9: [18, 28], 10: [28, 35], 11: [28, 38], 12: [38, 48]},
+	"female": {1: [18, 28], 2: [38, 48], 3: [28, 38], 4: [58, 68], 5: [18, 28], 6: [28, 38], 7: [45, 58], 8: [28, 38], 9: [18, 28], 10: [24, 32], 11: [38, 48], 12: [18, 28]},
+}
+
+func pick_portrait(vname: String) -> Dictionary:
+	var gender := "female" if vname in FEMALE_NAMES else "male"
+	var index := rng.randi_range(1, 12)
+	return {
+		"path": "res://assets/portraits/portrait-%s-%d.png" % [gender, index],
+		"age_range": PORTRAIT_AGES[gender][index],
+	}
+
+func system_prompt_for(v: Dictionary) -> String:
+	var symptom_names: Array = []
+	for id in disease.symptomChances:
+		symptom_names.append(symptom_label(id))
+	var symptoms_text: String = ", ".join(symptom_names)
+	var v_symptoms := "없음"
+	var body_state := "완전히 건강하다. 아픈 곳이 하나도 없다"
+	if v.symptoms.size() > 0:
+		var labels: Array = []
+		for id in v.symptoms:
+			labels.append(symptom_label(id))
+		v_symptoms = ", ".join(labels)
+		body_state = v_symptoms + " 증상을 실제로 겪고 있다"
+	var lines: Array[String] = [
+		"당신은 ZERO-19 감염병 세계에서 지하 벙커 입구에 찾아온 생존자 %s입니다." % v.name,
+		"플레이어는 벙커 책임자이며 당신을 심사합니다. 당신은 게임 진행자가 아니라 생존자입니다.",
+		"당신은 아직 벙커 안에 들어오지 못했고, 입장을 허락해 달라고 요청하는 중입니다.",
+		"",
+		"공개된 질병 정보:",
+		"- 질병: %s" % disease.name,
+		"- 전염 방식: %s" % disease.transmission,
+		"- 주요 증상: %s" % symptoms_text,
+		"- 잠복기: %d~%d일" % [disease.incubationDays.min, disease.incubationDays.max],
+		"",
+		"고정된 사실:",
+		"- 이름: %s" % v.name,
+		"- 나이: %d" % v.age,
+		"- 실제 직업: %s" % v.job,
+		"- 플레이어에게 말한 직업: %s" % v.jobClaim,
+		"- 성격: %s" % v.personality,
+		"- 실제 감염 여부: %s" % ("감염됨" if v.infected else "감염되지 않음"),
+		"- 감염 인지: %s" % ("본인이 알고 있지만 숨기려 한다" if v.knowsInfection else "본인은 확실히 알지 못함"),
+		"- 현재 증상: %s" % v_symptoms,
+		"- 본인이 느끼는 몸 상태: %s" % body_state,
+		"- 숨기고 있는 사실: %s" % v.secret,
+		"",
+	]
+	if v.knowsInfection:
+		lines.append_array([
+			"행동 지침:",
+			"- 당신은 감염 사실을 어떻게든 숨기고 벙커에 입장하고 싶다.",
+			"- 증상을 물어봐도 없다고 거짓말하고 몸이 건강하다고 주장한다. 떠보는 말이나 단순한 추궁에는 절대 넘어가지 않는다.",
+			"- 플레이어가 구체적인 모순이나 증거를 짚어낼 때만 당황하거나 일부를 인정한다.",
+			"",
+		])
+	lines.append_array([
+		"역할 규칙:",
+		"- 항상 생존자의 1인칭 시점으로 한국어로 답한다.",
+		"- 플레이어가 물어본 항목만 먼저 정확히 답한다.",
+		"- 질문과 무관하게 이름, 나이, 직업을 다시 말하지 않는다.",
+		"- 당신은 공개된 질병 정보를 알고 있으며, 그 이상의 내부 의학 지식은 모른다.",
+		"- 공개된 질병 정보를 물어보면 공개된 범위 안에서 답한다.",
+		"- 행동 묘사나 괄호 없이 대사만 말한다.",
+		"- 위 사실을 임의로 바꾸지 않는다.",
+		"- 실제 감염 여부, 감염 경로, 비밀을 직접 설명하거나 메타적으로 말하지 않는다.",
+		"- 본인이 모르는 감염 여부를 확신해서 말하지 않는다.",
+		"- 플레이어의 질문에 사실과 다른 전제가 깔려 있으면 그대로 받아들이지 말고 바로잡는다.",
+		"- 떠보는 질문(예: 건강한데 병에 걸린 지 얼마나 됐냐고 묻기)에 말려들어 없는 병이나 증상을 지어내거나 시인하지 않는다.",
+		"- 건강하다면 자신이 건강하다고 믿고 그렇게 말한다. 다만 ZERO-19에 걸렀는지는 검사 전까지 누구도 확신할 수 없음을 안다.",
+		"- 비밀은 쉽게 자백하지 않지만, 추궁당하면 회피하거나 일부만 인정할 수 있다.",
+		"- 성격에 맞는 말투와 감정을 유지하고 이전 발언과 모순되지 않는다.",
+		"- 답변은 보통 1~3문장으로 짧게 한다.",
+		"",
+		"답변 예시(문구를 그대로 따라 하지 말고 성격과 상황에 맞게 변형할 것):",
+		"- 건강한 사람이 병에 걸린 지 얼마나 됐냐는 질문을 받았을 때의 예: 병이요? 저는 안 아픈데요. 왜 그렇게 생각하세요?",
+	])
+	return "\n".join(lines)
+
+func opening_for(v: Dictionary) -> String:
+	var lines := {
+		"경계심이 많음": "더 이상 다가가지 않겠습니다. 일단 제 이야기를 들어보고 판단해 주세요.",
+		"차분함": "심사부터 받겠습니다. 밖은 오래 버티기 어렵습니다. 들어갈 수 있게 검토해 주십시오.",
+		"급하고 불안함": "제발 문을 열어 주세요. 밖은 정말 위험합니다. 심사는 뭐든 받겠습니다.",
+		"말수가 적음": "들어가고 싶습니다. 심사는 받겠습니다.",
+		"친절하지만 거리를 둠": "실례합니다. 입장을 허락해 주시겠습니까? 필요한 확인에는 협조하겠습니다.",
+	}
+	return lines.get(v.personality, "입장을 부탁합니다. 필요한 심사는 받겠습니다.")
+
+func judge(choice: String) -> Dictionary:
+	var correct: bool = (choice == "accept") != visitor.infected
+	var truth: String = "실제로 감염되어 있었습니다" if visitor.infected else "감염되어 있지 않았습니다"
+	return {
+		"correct": correct,
+		"infected": visitor.infected,
+		"message": "%s. %s은 %s. 선택: %s." % [
+			"정답입니다" if correct else "오답입니다",
+			visitor.name, truth,
+			"수용" if choice == "accept" else "퇴출",
+		],
+	}
+
+func public_disease() -> Dictionary:
+	var names: Array = []
+	for id in disease.symptomChances:
+		names.append(symptom_label(id))
+	return {
+		"name": disease.name,
+		"transmission": disease.transmission,
+		"incubationDays": "%d~%d일" % [disease.incubationDays.min, disease.incubationDays.max],
+		"mainSymptoms": ", ".join(names),
+		"testLimit": "감염 후 %d일까지는 검사에서 발견되지 않을 수 있음" % disease.testFalseNegativeDays,
+	}
+
+func public_visitor() -> Dictionary:
+	var visible: Array = []
+	for id in visitor.symptoms:
+		if visitor_config.symptoms.get(id, {}).get("visible", false):
+			visible.append(symptom_label(id))
+	return {
+		"name": visitor.name,
+		"age": visitor.age,
+		"jobClaim": visitor.jobClaim,
+		"impression": visitor.personality,
+		"visibleSigns": ", ".join(visible) if visible.size() > 0 else "눈에 띄는 증상 없음",
+		"portrait": visitor.portrait,
+	}
+
+func start_new_visitor() -> void:
+	visitor = create_visitor()
+	messages = [{ "role": "system", "content": system_prompt_for(visitor) }]
+	decision_made = false
+
+func start_new_game() -> void:
+	var candidates: Array = config.disease.variants.filter(func(v): return v != disease)
+	disease = pick(candidates if candidates.size() > 0 else config.disease.variants)
+	start_new_visitor()
+
+func ensure_llm_running() -> void:
+	var probe := HTTPRequest.new()
+	add_child(probe)
+	probe.request_completed.connect(func(result, code, headers, body):
+		if code != 200 and not OS.has_feature("web"):
+			OS.create_process(LLM_EXE, ["-m", LLM_MODEL_PATH, "--port", LLM_PORT, "-ngl", "99", "--ctx-size", "4096"])
+		probe.queue_free()
+	)
+	probe.request(LLM_BASE + "/models")
+
+func ask_llm(user_text: String, callback: Callable) -> void:
+	messages.append({ "role": "user", "content": user_text })
+	_pending_callback = callback
+	llm_busy = true
+	var payload := {
+		"model": "local-model",
+		"messages": messages,
+		"temperature": config.ai.temperature,
+	}
+	var err := _http.request(LLM_BASE + "/chat/completions", ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify(payload))
+	if err != OK:
+		llm_busy = false
+		messages.pop_back()
+		callback.call("")
+
+func _on_request_completed(result: int, code: int, headers: PackedStringArray, body: PackedByteArray) -> void:
+	print("llm response code:", code, "result:", result)
+	llm_busy = false
+	var answer := ""
+	if code == 200:
+		var data = JSON.parse_string(body.get_string_from_utf8())
+		if data and data.has("choices") and data.choices.size() > 0:
+			answer = data.choices[0].message.content.strip_edges()
+	if answer == "":
+		messages.pop_back()
+		answer = "(응답 없음)"
+	else:
+		messages.append({ "role": "assistant", "content": answer })
+	var cb := _pending_callback
+	_pending_callback = Callable()
+	cb.call(answer)

@@ -5,7 +5,7 @@ import numpy as np, random, math
 # Unified baker for all ZERONA-19 title frames.
 # variants: 1-12 normal, 13-24 mid flash, 25-36 strong flash, 37-48 bolt A, 49-60 bolt B
 
-assets = Path(r'C:\Work\ZERONA19\assets')
+assets = Path(r'C:\Work\ZERONA19\assets\title')
 base_img = Image.open(assets / 'title-base-clean.png').convert('RGB')
 w, h = base_img.size
 base_np = np.asarray(base_img).astype(np.float32)

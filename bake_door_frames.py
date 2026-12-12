@@ -4,7 +4,7 @@ from pathlib import Path
 # Door-open transition frames, assembled from the painting's own door panels.
 # Opening rect measured on title-base-clean.png: x 633-779, y 336-425, seam x 706.
 # Each door step sits on the matching rain frame so rain/lamp keep animating.
-assets = Path(r'C:\Work\ZERONA19\assets')
+assets = Path(r'C:\Work\ZERONA19\assets\title')
 
 ox, oy, ox2, oy2 = 633, 336, 779, 425
 seam = 706
