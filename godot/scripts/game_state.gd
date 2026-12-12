@@ -662,7 +662,7 @@ func start_new_game() -> void:
 	disease = pick(candidates if candidates.size() > 0 else config.disease.variants)
 	day = 0
 	accepted = []
-	for j in visitor_config.jobs:
+	for j in visitor_config.jobs.filter(func(x): return x != "일반 노동자"):
 		var member := create_visitor()
 		member.job = j
 		member.jobClaim = j
