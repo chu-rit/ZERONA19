@@ -348,9 +348,9 @@ var visitors_total := 0
 var visitors_done := 0
 var accepted: Array = []
 var cure_progress := 0.0
-var food := 7
-var ingredients := 5
-var med_supplies := 7
+var food := 20
+var ingredients := 15
+var med_supplies := 12
 var tools_used: Array = []
 var starved_today := 0
 
@@ -647,9 +647,9 @@ func start_new_game() -> void:
 		member.symptoms = []
 		accepted.append(member)
 	cure_progress = 0.0
-	food = 7
-	ingredients = 5
-	med_supplies = 7
+	food = 20
+	ingredients = 15
+	med_supplies = 12
 	starved_today = 0
 	bunker_level = 1
 	quarantine_level = 1
