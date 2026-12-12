@@ -344,6 +344,8 @@ func ask_llm(user_text: String, callback: Callable) -> void:
 		"messages": messages,
 		"temperature": config.ai.temperature,
 		"chat_template_kwargs": { "enable_thinking": false },
+		"max_tokens": 150,
+		"frequency_penalty": 0.4,
 	}
 	var err := _http.request(llm_base() + "/chat/completions", ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify(payload))
 	if err != OK:
