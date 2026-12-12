@@ -9,6 +9,7 @@ var font_large: FontFile
 
 var portrait: TextureRect
 var osd_right: Label
+var measure_results: Array = []
 var disease_info: Label
 var item_slots: Array[TextureButton] = []
 var item_detail: Label
@@ -853,7 +854,8 @@ func _load_visitor() -> void:
 	_refresh_day()
 	var v: Dictionary = GameState.public_visitor()
 	portrait.texture = load(v.portrait)
-	osd_right.text = "이름  %s\n나이  %d세\n직업  %s\n\n인상\n%s\n\n외견\n%s" % [v.name, v.age, v.jobClaim, v.impression, v.visibleSigns]
+	measure_results = []
+	_refresh_osd()
 	var d: Dictionary = GameState.public_disease()
 	disease_info.text = "%s\n전염: %s\n잠복기: %s\n증상: %s\n%s" % [d.name, d.transmission, d.incubationDays, d.mainSymptoms, d.testLimit]
 	var items: Array = GameState.visitor.get("items", [])
@@ -895,12 +897,20 @@ func _add_bubble(text: String, is_player: bool) -> void:
 	await get_tree().process_frame
 	chat_scroll.scroll_vertical = chat_scroll.get_v_scroll_bar().max_value
 
+func _refresh_osd() -> void:
+	var v: Dictionary = GameState.public_visitor()
+	var text := "이름  %s\n나이  %d세\n직업  %s\n\n인상\n%s" % [v.name, v.age, v.jobClaim, v.impression]
+	if measure_results.size() > 0:
+		text += "\n\n- 측정 -\n" + "\n".join(measure_results)
+	osd_right.text = text
+
 func _on_measure(tool: String) -> void:
 	if GameState.decision_made or GameState.med_supplies <= 0:
 		return
 	var result: String = GameState.measure(tool)
 	if result != "":
-		_add_system_log(result, Color(0.6, 0.85, 0.95))
+		measure_results.append(result)
+		_refresh_osd()
 		_refresh_day()
 
 func _on_send(text: String) -> void:
