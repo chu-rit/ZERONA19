@@ -380,7 +380,7 @@ func _on_item_selected(idx: int) -> void:
 
 func _refresh_day() -> void:
 	day_label.text = "%d일차   생존자 %d/%d   (기한 %d일)" % [GameState.day, mini(GameState.visitors_done + 1, GameState.visitors_total), GameState.visitors_total, maxi(0, 100 - GameState.day)]
-	cure_label.text = "치료제 %.1f%%   식량 %d   식재료 %d   수용자 %d명 (의사 %d, 요리사 %d)" % [GameState.cure_progress, GameState.food, GameState.ingredients, GameState.accepted.size(), GameState.doctor_count(), GameState.cook_count()]
+	cure_label.text = "치료제 %.1f%%   식량 %d   식재료 %d   수용자 %d명 (의사 %d, 요리사 %d, 농부 %d)" % [GameState.cure_progress, GameState.food, GameState.ingredients, GameState.accepted.size(), GameState.doctor_count(), GameState.cook_count(), GameState.farmer_count()]
 
 func _announce_day() -> void:
 	_add_system_log("— %d일차 —" % GameState.day, Color(0.95, 0.85, 0.4))

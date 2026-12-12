@@ -338,9 +338,14 @@ func doctor_count() -> int:
 func cook_count() -> int:
 	return accepted.filter(func(v): return v.job == "요리사").size()
 
+func farmer_count() -> int:
+	return accepted.filter(func(v): return v.job == "농부").size()
+
 func start_next_day() -> void:
 	day += 1
 	cure_progress = minf(100.0, cure_progress + 0.5 * doctor_count())
+	# 농부: 식재료 2 생산
+	ingredients += 2 * farmer_count()
 	# 요리사: 식재료 1 -> 식량 3 (재료가 있는 만큼만)
 	for i in range(cook_count()):
 		if ingredients <= 0:
