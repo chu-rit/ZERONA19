@@ -3,6 +3,8 @@ extends Control
 const RAIN_FRAMES := 12
 const FRAME_TIME := 0.09
 const DOOR_FRAMES := 8
+const DOOR_STEP_TIME := 0.18
+const DOOR_TO_GAME_DELAY := 2.0
 
 const MENU_ITEMS: Array[String] = ["새 게임", "이어하기", "설정", "종료"]
 const MENU_TOP: float = 612.0
@@ -37,6 +39,7 @@ var door_timer := 0.0
 var glitch_timer := -1.0
 
 var rain_player: AudioStreamPlayer
+var door_player: AudioStreamPlayer
 var thunder_players: Array[AudioStreamPlayer] = []
 var thunder_streams: Array[AudioStream] = []
 var last_thunder := -1
@@ -199,6 +202,11 @@ void fragment() {
 	if rain_player.stream is AudioStreamMP3:
 		rain_player.stream.loop = true
 	rain_player.play()
+
+	door_player = AudioStreamPlayer.new()
+	door_player.stream = load("res://assets/audio/door-open.mp3")
+	door_player.volume_db = _door_db()
+	add_child(door_player)
 	if not OS.has_feature("web"):
 		_apply_fullscreen()
 
@@ -247,11 +255,11 @@ func _process(delta: float) -> void:
 		_on_start_pressed()
 	if playing_door:
 		door_timer += delta
-		var step := int(door_timer / 0.1) + 1
+		var step := int(door_timer / DOOR_STEP_TIME) + 1
 		if step != door_index and step <= DOOR_FRAMES:
 			door_index = step
 			bg.texture = door_frames[step - 1]
-		if door_timer > 0.1 * DOOR_FRAMES + 0.25:
+		if door_timer > DOOR_TO_GAME_DELAY:
 			get_tree().change_scene_to_file("res://scenes/game.tscn")
 		return
 
@@ -271,8 +279,13 @@ func _process(delta: float) -> void:
 			glitch_rect.visible = false
 			(glitch_rect.material as ShaderMaterial).set_shader_parameter("progress", 0.0)
 			playing_door = true
+			door_timer = 0.0
+			door_index = 0
 			logo.visible = false
 			menu_root.visible = false
+			if is_instance_valid(door_player):
+				door_player.volume_db = _door_db()
+				door_player.play()
 		return
 
 	# 폭풍 스케줄
@@ -347,6 +360,9 @@ func _play_thunder(delay: float, distant: bool) -> void:
 
 func _bgm_db() -> float:
 	return linear_to_db(GameState.bgm_volume * 0.35) if GameState.bgm_volume > 0.0 else -80.0
+
+func _door_db() -> float:
+	return linear_to_db(0.95 * GameState.sfx_volume) if GameState.sfx_volume > 0.0 else -80.0
 
 func _px_style(bg: Color, border: Color) -> StyleBoxFlat:
 	var st := StyleBoxFlat.new()
@@ -629,3 +645,5 @@ func _on_start_pressed() -> void:
 func _exit_tree() -> void:
 	if is_instance_valid(rain_player):
 		rain_player.stop()
+	if is_instance_valid(door_player):
+		door_player.stop()
