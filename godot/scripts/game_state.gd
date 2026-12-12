@@ -462,7 +462,7 @@ func expel_resident(v: Dictionary) -> void:
 	accepted.erase(v)
 
 func capacity() -> int:
-	return 10 + 5 * (bunker_level - 1)
+	return 12 + 5 * (bunker_level - 1)
 
 func upgrade_requirement(target: String = "bunker") -> int:
 	return 4 * (bunker_level if target == "bunker" else quarantine_level)
