@@ -1053,6 +1053,10 @@ func _show_game_over() -> void:
 	vb.add_child(retry)
 
 func _on_next_visitor(day_over: bool = false) -> void:
+	if day_over and GameState.accepted.any(func(v): return v.get("manifested", false)):
+		_add_system_log("증상이 발현한 주민을 방치한 채 하루를 끝낼 수 없습니다 — 격리하거나 퇴출시키세요.", Color(0.95, 0.55, 0.5))
+		_show_outbreak_popup()
+		return
 	if day_over and GameState.day >= 100:
 		_show_game_over()
 		return
