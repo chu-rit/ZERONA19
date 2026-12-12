@@ -492,9 +492,30 @@ func measure(tool: String) -> String:
 			result = "혈압 측정: %d/%d — 약간 높음 (긴장성일 수 있음)" % [rng.randi_range(135, 150), rng.randi_range(85, 95)]
 		else:
 			result = "혈압 측정: %d/%d — 정상" % [rng.randi_range(105, 125), rng.randi_range(65, 80)]
+	elif tool == "magnifier":
+		var found: Array = []
+		for id in visitor.symptoms:
+			if visitor_config.symptoms.get(id, {}).get("visible", false):
+				found.append(INSPECT_PHRASES.get(id, symptom_label(id)))
+		if found.is_empty():
+			result = "자세히 관찰: 눈에 띄는 이상 없음"
+		else:
+			result = "자세히 관찰: " + ", ".join(found)
 	if result != "":
 		messages.append({ "role": "user", "content": "(심사관이 측정을 했다. %s)" % result })
 	return result
+
+const INSPECT_PHRASES := {
+	"cough": "마른기침을 참는 듯하다",
+	"breathingDifficulty": "숨을 가쁘게 쉰다",
+	"rash": "피부에 발진이 돋아 있다",
+	"eyeRedness": "눈이 충혈되어 있다",
+	"sweating": "식은땀을 흘리고 있다",
+	"tremor": "손이 떨리고 있다",
+	"nosebleed": "코피를 흘린 흔적이 있다",
+	"vomiting": "구토한 흔적이 있다",
+	"confusion": "눈빛이 흐리고 멍하다",
+}
 
 func start_next_day() -> void:
 	day += 1

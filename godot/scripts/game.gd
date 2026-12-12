@@ -367,8 +367,8 @@ func _ready() -> void:
 	var tools_row := HBoxContainer.new()
 	tools_row.add_theme_constant_override("separation", 8)
 	tv.add_child(tools_row)
-	var tool_defs := [["thermometer", "체온계", "tool-thermometer"], ["bp", "혈압계", "tool-bp"], ["spo2", "산소포화도", "tool-spo2"]]
-	for i in range(3):
+	var tool_defs := [["thermometer", "체온계", "tool-thermometer"], ["bp", "혈압계", "tool-bp"], ["spo2", "산소포화도", "tool-spo2"], ["magnifier", "돋보기", "tool-magnifier"]]
+	for i in range(tool_defs.size()):
 		var tb := _make_button(tool_defs[i][1], font_bold, 14)
 		tb.custom_minimum_size = Vector2(0, 64)
 		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
