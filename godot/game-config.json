@@ -53,6 +53,46 @@
       "breathingDifficulty": {
         "label": "호흡 곤란",
         "visible": true
+      },
+      "rash": {
+        "label": "피부 발진",
+        "visible": true
+      },
+      "eyeRedness": {
+        "label": "눈 충혈",
+        "visible": true
+      },
+      "sweating": {
+        "label": "식은땀",
+        "visible": true
+      },
+      "tremor": {
+        "label": "손떨림",
+        "visible": true
+      },
+      "nosebleed": {
+        "label": "코피",
+        "visible": true
+      },
+      "vomiting": {
+        "label": "구토",
+        "visible": true
+      },
+      "fatigue": {
+        "label": "극심한 피로",
+        "visible": false
+      },
+      "jointPain": {
+        "label": "관절통",
+        "visible": false
+      },
+      "confusion": {
+        "label": "의식 혼미",
+        "visible": true
+      },
+      "dehydration": {
+        "label": "탈수",
+        "visible": false
       }
     }
   },
@@ -69,9 +109,10 @@
         "testFalseNegativeDays": 1,
         "symptomaticWhenInfected": 0.6,
         "symptomChances": {
-          "fever": 1,
+          "fever": 1.0,
           "cough": 0.7,
-          "breathingDifficulty": 0.35
+          "breathingDifficulty": 0.35,
+          "fatigue": 0.5
         }
       },
       {
@@ -86,8 +127,9 @@
         "symptomaticWhenInfected": 0.75,
         "symptomChances": {
           "fever": 0.8,
-          "cough": 1,
-          "breathingDifficulty": 0.5
+          "cough": 1.0,
+          "breathingDifficulty": 0.5,
+          "eyeRedness": 0.3
         }
       },
       {
@@ -103,7 +145,79 @@
         "symptomChances": {
           "fever": 0.9,
           "cough": 0.25,
-          "breathingDifficulty": 0.2
+          "breathingDifficulty": 0.2,
+          "fatigue": 0.6
+        }
+      },
+      {
+        "id": "blood-d",
+        "name": "ZERO-19 혈액형",
+        "transmission": "혈액과 상처 접촉",
+        "incubationDays": {
+          "min": 2,
+          "max": 4
+        },
+        "testFalseNegativeDays": 1,
+        "symptomaticWhenInfected": 0.7,
+        "symptomChances": {
+          "nosebleed": 0.6,
+          "rash": 0.5,
+          "fever": 0.9,
+          "fatigue": 0.4,
+          "jointPain": 0.35
+        }
+      },
+      {
+        "id": "water-e",
+        "name": "ZERO-19 수인성",
+        "transmission": "오염된 물과 음식",
+        "incubationDays": {
+          "min": 1,
+          "max": 2
+        },
+        "testFalseNegativeDays": 1,
+        "symptomaticWhenInfected": 0.85,
+        "symptomChances": {
+          "vomiting": 0.7,
+          "dehydration": 0.6,
+          "fever": 0.75,
+          "fatigue": 0.7,
+          "sweating": 0.4
+        }
+      },
+      {
+        "id": "neuro-f",
+        "name": "ZERO-19 신경형",
+        "transmission": "접촉 및 오염된 표면",
+        "incubationDays": {
+          "min": 4,
+          "max": 7
+        },
+        "testFalseNegativeDays": 3,
+        "symptomaticWhenInfected": 0.65,
+        "symptomChances": {
+          "tremor": 0.6,
+          "confusion": 0.45,
+          "sweating": 0.7,
+          "fever": 0.5,
+          "eyeRedness": 0.35
+        }
+      },
+      {
+        "id": "dermal-g",
+        "name": "ZERO-19 피부형",
+        "transmission": "피부 접촉과 오염된 표면",
+        "incubationDays": {
+          "min": 2,
+          "max": 4
+        },
+        "testFalseNegativeDays": 1,
+        "symptomaticWhenInfected": 0.9,
+        "symptomChances": {
+          "rash": 1.0,
+          "eyeRedness": 0.6,
+          "fever": 0.7,
+          "jointPain": 0.3
         }
       }
     ]
