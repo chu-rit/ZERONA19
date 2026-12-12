@@ -1,5 +1,8 @@
 extends Control
 
+const UI_BG := Color(0.051, 0.07, 0.078)      # #0d1214
+const UI_BORDER := Color(0.349, 0.42, 0.38)    # #596b61
+
 var font_regular: FontFile
 var font_bold: FontFile
 var font_large: FontFile
@@ -41,11 +44,16 @@ func _ready() -> void:
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
 
-	# 상단 우측 유틸 버튼 (절대 위치)
+	# 상단 우측 유틸 버튼 (우상단 고정)
 	var util_row := HBoxContainer.new()
 	util_row.add_theme_constant_override("separation", 6)
-	util_row.position = Vector2(1330, 12)
+	util_row.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	util_row.offset_left = -272
+	util_row.offset_right = -14
+	util_row.offset_top = 14
+	util_row.offset_bottom = 50
 	util_row.custom_minimum_size = Vector2(258, 36)
+	util_row.alignment = BoxContainer.ALIGNMENT_END
 	add_child(util_row)
 	llm_button = _make_button("서버", font_bold, 13)
 	llm_button.custom_minimum_size = Vector2(120, 36)
@@ -57,47 +65,47 @@ func _ready() -> void:
 	back_button.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/title.tscn"))
 	util_row.add_child(back_button)
 
-	# 왼쪽 모니터: 질병 정보 (배경 모니터 화면 안)
+	# 왼쪽 모니터 화면: img(114,250)-(282,378) -> game(135.7,290.5)-(335.7,442.9)
 	var dis_title := Label.new()
 	dis_title.text = "- 공개 질병 정보 -"
-	dis_title.position = Vector2(172, 338)
-	dis_title.size = Vector2(226, 20)
+	dis_title.position = Vector2(145.7, 300.5)
+	dis_title.size = Vector2(180, 16)
 	dis_title.add_theme_font_override("font", font_bold)
-	dis_title.add_theme_font_size_override("font_size", 14)
+	dis_title.add_theme_font_size_override("font_size", 13)
 	dis_title.add_theme_color_override("font_color", Color(0.95, 0.8, 0.45))
 	add_child(dis_title)
 	disease_info = Label.new()
-	disease_info.position = Vector2(172, 362)
-	disease_info.size = Vector2(226, 115)
+	disease_info.position = Vector2(145.7, 318.5)
+	disease_info.size = Vector2(180, 114)
 	disease_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	disease_info.add_theme_font_override("font", font_regular)
-	disease_info.add_theme_font_size_override("font_size", 13)
+	disease_info.add_theme_font_size_override("font_size", 12)
 	disease_info.add_theme_color_override("font_color", Color(0.55, 0.95, 0.6))
 	add_child(disease_info)
 
-	# 오른쪽 모니터: 소지품 (배경 모니터 화면 안)
+	# 오른쪽 모니터 화면: img(1077,250)-(1245,378) -> game(1282.1,290.5)-(1482.1,442.9)
 	var items_title := Label.new()
 	items_title.text = "- 소지품 -"
-	items_title.position = Vector2(1234, 345)
-	items_title.size = Vector2(197, 20)
+	items_title.position = Vector2(1292.1, 300.5)
+	items_title.size = Vector2(180, 16)
 	items_title.add_theme_font_override("font", font_bold)
-	items_title.add_theme_font_size_override("font_size", 14)
+	items_title.add_theme_font_size_override("font_size", 13)
 	items_title.add_theme_color_override("font_color", Color(0.6, 0.85, 0.95))
 	add_child(items_title)
 	items_list = Label.new()
-	items_list.position = Vector2(1234, 370)
-	items_list.size = Vector2(197, 108)
+	items_list.position = Vector2(1292.1, 318.5)
+	items_list.size = Vector2(180, 114)
 	items_list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	items_list.add_theme_font_override("font", font_regular)
-	items_list.add_theme_font_size_override("font_size", 13)
+	items_list.add_theme_font_size_override("font_size", 12)
 	items_list.add_theme_color_override("font_color", Color(0.55, 0.95, 0.6))
 	add_child(items_list)
 
-	# 중앙 모니터: 캠 피드 + OSD (bg 모니터 화면 안에 배치)
-	# img(484,239)-(857,494) -> game(576,277)-(1020,581)
+	# 중앙 모니터 화면: img(409,119)-(922,492) -> game(486.9,134.5)-(1097.6,578.6)
+	# 화면 안쪽 여백 14px: 캠 피드 46%, OSD 나머지
 	portrait = TextureRect.new()
-	portrait.position = Vector2(586, 285)
-	portrait.size = Vector2(240, 276)
+	portrait.position = Vector2(500.9, 148.5)
+	portrait.size = Vector2(268, 416)
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	var scanline := ShaderMaterial.new()
@@ -106,19 +114,21 @@ func _ready() -> void:
 	add_child(portrait)
 
 	osd_right = Label.new()
-	osd_right.position = Vector2(836, 295)
-	osd_right.size = Vector2(182, 260)
+	osd_right.position = Vector2(782.9, 148.5)
+	osd_right.size = Vector2(300.7, 416)
 	osd_right.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	osd_right.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	osd_right.add_theme_font_override("font", font_regular)
-	osd_right.add_theme_font_size_override("font_size", 14)
+	osd_right.add_theme_font_size_override("font_size", 16)
+	osd_right.add_theme_constant_override("line_spacing", 8)
 	osd_right.add_theme_color_override("font_color", Color(0.55, 0.95, 0.6))
 	add_child(osd_right)
 
 
-	# 중앙 하단: 대화 + 입력 + 판정
+	# 중앙 모니터 아래: 대화 + 입력 (모니터 베젤 아래, 화면 폭에 맞춤)
 	var bottom := _make_panel()
-	bottom.position = Vector2(380, 600)
-	bottom.size = Vector2(840, 288)
+	bottom.position = Vector2(486.9, 620)
+	bottom.size = Vector2(610.7, 266)
 	add_child(bottom)
 	var bottom_box := VBoxContainer.new()
 	bottom_box.add_theme_constant_override("separation", 6)
@@ -127,7 +137,8 @@ func _ready() -> void:
 	chat_scroll = ScrollContainer.new()
 	chat_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	chat_scroll.follow_focus = true
-	chat_scroll.custom_minimum_size = Vector2(800, 0)
+	chat_scroll.custom_minimum_size = Vector2(0, 0)
+	chat_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	bottom_box.add_child(chat_scroll)
 	chat_log = VBoxContainer.new()
 	chat_log.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -146,9 +157,16 @@ func _ready() -> void:
 	bottom_box.add_child(input_row)
 	input = LineEdit.new()
 	input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	input.custom_minimum_size = Vector2(0, 48)
 	input.placeholder_text = "생존자에게 질문..."
 	input.add_theme_font_override("font", font_large)
 	input.add_theme_font_size_override("font_size", 20)
+	input.add_theme_stylebox_override("normal", _input_style(UI_BG, UI_BORDER))
+	input.add_theme_stylebox_override("focus", _input_style(Color(0.07, 0.1, 0.09, 0.95), Color(0.55, 0.7, 0.58)))
+	input.add_theme_stylebox_override("read_only", _input_style(Color(0.04, 0.05, 0.06, 0.9), Color(0.24, 0.28, 0.25)))
+	input.add_theme_color_override("font_color", Color(0.88, 0.95, 0.88))
+	input.add_theme_color_override("font_placeholder_color", Color(0.45, 0.52, 0.46))
+	input.add_theme_color_override("caret_color", Color(0.55, 0.95, 0.6))
 	input.text_submitted.connect(_on_send)
 	input_row.add_child(input)
 	send_button = _make_button("전송", font_bold, 17)
@@ -166,12 +184,13 @@ func _ready() -> void:
 	input_row.add_child(expel_button)
 
 
-	# 판정 오버레이
-	verdict_panel = PanelContainer.new()
-	verdict_panel.position = Vector2(550, 380)
-	verdict_panel.custom_minimum_size = Vector2(500, 140)
+	# 판정 오버레이 (중앙 모니터 화면 가운데)
+	verdict_panel = _make_panel(0.94)
+	verdict_panel.position = Vector2(512.3, 282)
+	verdict_panel.custom_minimum_size = Vector2(560, 150)
 	verdict_panel.visible = false
 	var verdict_box := VBoxContainer.new()
+	verdict_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	verdict_box.add_theme_constant_override("separation", 10)
 	verdict_panel.add_child(verdict_box)
 	verdict_label = Label.new()
@@ -197,19 +216,31 @@ func _ready() -> void:
 	timer.timeout.connect(_check_llm_status)
 	add_child(timer)
 
-func _make_panel() -> PanelContainer:
+func _make_panel(alpha: float = 0.85) -> PanelContainer:
 	var panel := PanelContainer.new()
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.07, 0.08, 0.85)
-	style.border_color = Color(0.35, 0.42, 0.38)
+	style.bg_color = Color(UI_BG.r, UI_BG.g, UI_BG.b, alpha)
+	style.border_color = UI_BORDER
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(0)
-	style.content_margin_left = 12
-	style.content_margin_right = 12
-	style.content_margin_top = 10
-	style.content_margin_bottom = 10
+	style.content_margin_left = 14
+	style.content_margin_right = 14
+	style.content_margin_top = 12
+	style.content_margin_bottom = 12
 	panel.add_theme_stylebox_override("panel", style)
 	return panel
+
+func _input_style(bg: Color, border: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = bg
+	style.border_color = border
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(0)
+	style.content_margin_left = 8
+	style.content_margin_right = 8
+	style.content_margin_top = 4
+	style.content_margin_bottom = 4
+	return style
 
 func _make_scanline_shader() -> Shader:
 	var shader := Shader.new()
@@ -233,6 +264,8 @@ func _pixel_style(bg: Color, border: Color) -> StyleBoxFlat:
 	style.set_corner_radius_all(0)
 	style.content_margin_top = 6
 	style.content_margin_bottom = 6
+	style.content_margin_left = 8
+	style.content_margin_right = 8
 	return style
 
 func _make_button(text: String, font: Font, font_size: int) -> Button:
@@ -273,7 +306,7 @@ func _add_bubble(text: String, is_player: bool) -> void:
 	panel.custom_minimum_size = Vector2(0, 0)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.1, 0.16, 0.13) if is_player else Color(0.13, 0.14, 0.12)
-	style.border_color = Color(0.35, 0.45, 0.38)
+	style.border_color = UI_BORDER
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(0)
 	style.content_margin_left = 10
