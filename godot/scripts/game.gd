@@ -27,8 +27,11 @@ var thinking_label: Label
 var llm_button: Button
 var back_button: Button
 var day_label: Label
-var cure_label: Label
 var upgrade_button: Button
+var bunker_button: Button
+var bunker_popup: PanelContainer
+var bunker_list: VBoxContainer
+var bunker_summary: Label
 var laborer_minus: Button
 var laborer_plus: Button
 var tool_buttons: Array[Button] = []
@@ -60,13 +63,17 @@ func _ready() -> void:
 	var util_row := HBoxContainer.new()
 	util_row.add_theme_constant_override("separation", 6)
 	util_row.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	util_row.offset_left = -272
+	util_row.offset_left = -392
 	util_row.offset_right = -14
 	util_row.offset_top = 14
 	util_row.offset_bottom = 50
-	util_row.custom_minimum_size = Vector2(258, 36)
+	util_row.custom_minimum_size = Vector2(378, 36)
 	util_row.alignment = BoxContainer.ALIGNMENT_END
 	add_child(util_row)
+	bunker_button = _make_button("벙커 정보", font_bold, 13)
+	bunker_button.custom_minimum_size = Vector2(110, 36)
+	bunker_button.pressed.connect(_on_bunker_info)
+	util_row.add_child(bunker_button)
 	llm_button = _make_button("서버", font_bold, 13)
 	llm_button.custom_minimum_size = Vector2(120, 36)
 	llm_button.pressed.connect(_on_llm_toggle)
@@ -161,14 +168,7 @@ func _ready() -> void:
 	res_labels["res-cure"].add_theme_color_override("font_color", Color(0.55, 0.85, 0.95))
 	cure_row.add_child(res_labels["res-cure"])
 
-	# 4행: 수용 인구
-	cure_label = Label.new()
-	cure_label.add_theme_font_override("font", font_regular)
-	cure_label.add_theme_font_size_override("font_size", 13)
-	cure_label.add_theme_color_override("font_color", Color(0.5, 0.75, 0.7))
-	sv.add_child(cure_label)
-
-	# 5행: 확장 공사
+	# 4행: 확장 공사
 	var cons_row := HBoxContainer.new()
 	cons_row.add_theme_constant_override("separation", 6)
 	sv.add_child(cons_row)
@@ -482,6 +482,86 @@ func _build_item_popup() -> void:
 	vb.add_child(item_popup_desc)
 	add_child(item_popup)
 
+func _on_bunker_info() -> void:
+	if bunker_popup == null:
+		_build_bunker_popup()
+	_refresh_bunker_popup()
+	bunker_popup.visible = not bunker_popup.visible
+
+func _build_bunker_popup() -> void:
+	bunker_popup = PanelContainer.new()
+	bunker_popup.position = Vector2(480, 150)
+	bunker_popup.size = Vector2(640, 560)
+	bunker_popup.visible = false
+	bunker_popup.z_index = 50
+	bunker_popup.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), Color(0.5, 0.7, 0.55)))
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	bunker_popup.add_child(vb)
+	var top := HBoxContainer.new()
+	vb.add_child(top)
+	var title := Label.new()
+	title.text = "벙커 정보"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_override("font", font_bold)
+	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_color_override("font_color", Color(0.7, 1.0, 0.75))
+	top.add_child(title)
+	var close_btn := _make_button("X 닫기", font_regular, 14)
+	close_btn.custom_minimum_size = Vector2(90, 34)
+	close_btn.pressed.connect(func(): bunker_popup.visible = false)
+	top.add_child(close_btn)
+	bunker_summary = Label.new()
+	bunker_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bunker_summary.add_theme_font_override("font", font_regular)
+	bunker_summary.add_theme_font_size_override("font_size", 15)
+	bunker_summary.add_theme_color_override("font_color", Color(0.55, 0.85, 0.95))
+	vb.add_child(bunker_summary)
+	var sep := ColorRect.new()
+	sep.color = Color(0.35, 0.42, 0.38, 0.6)
+	sep.custom_minimum_size = Vector2(0, 1)
+	vb.add_child(sep)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vb.add_child(scroll)
+	bunker_list = VBoxContainer.new()
+	bunker_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bunker_list.add_theme_constant_override("separation", 4)
+	scroll.add_child(bunker_list)
+	add_child(bunker_popup)
+
+func _refresh_bunker_popup() -> void:
+	var job_names := ["의사", "간호사", "요리사", "농부", "기술자", "일반 노동자"]
+	var counts := {}
+	for v in GameState.accepted:
+		counts[v.job] = counts.get(v.job, 0) + 1
+	var parts: Array = []
+	for j in job_names:
+		if counts.get(j, 0) > 0:
+			parts.append("%s %d" % [j, counts[j]])
+	bunker_summary.text = "벙커 Lv.%d   수용자 %d/%d명\n%s" % [
+		GameState.bunker_level, GameState.accepted.size(), GameState.capacity(),
+		", ".join(parts) if parts.size() > 0 else "수용자 없음",
+	]
+	for child in bunker_list.get_children():
+		child.queue_free()
+	if GameState.accepted.is_empty():
+		var empty := Label.new()
+		empty.text = "아직 수용한 생존자가 없습니다."
+		empty.add_theme_font_override("font", font_regular)
+		empty.add_theme_font_size_override("font_size", 15)
+		empty.add_theme_color_override("font_color", Color(0.5, 0.55, 0.5))
+		bunker_list.add_child(empty)
+		return
+	for v in GameState.accepted:
+		var row := Label.new()
+		row.text = "%s   %d세   %s" % [v.name, v.age, v.job]
+		row.add_theme_font_override("font", font_regular)
+		row.add_theme_font_size_override("font_size", 15)
+		row.add_theme_color_override("font_color", Color(0.8, 0.9, 0.8))
+		bunker_list.add_child(row)
+
 func _show_item_popup(iname: String, info: Dictionary) -> void:
 	if item_popup == null:
 		_build_item_popup()
@@ -529,7 +609,6 @@ func _refresh_day() -> void:
 	res_labels["res-food"].text = str(GameState.food)
 	res_labels["res-ingredient"].text = str(GameState.ingredients)
 	res_labels["res-medsupply"].text = str(GameState.med_supplies)
-	cure_label.text = "수용자 %d/%d명 (의사 %d, 요리사 %d, 농부 %d, 기술자 %d, 노동 %d, 간호 %d)" % [GameState.accepted.size(), GameState.capacity(), GameState.doctor_count(), GameState.cook_count(), GameState.farmer_count(), GameState.tech_count(), GameState.laborer_count(), GameState.nurse_count()]
 	if GameState.construction_active:
 		upgrade_button.text = "확장 공사 %d/%d · 노동자 %d명" % [GameState.construction_progress, GameState.construction_cost(), GameState.effective_laborers()]
 		upgrade_button.disabled = true
@@ -767,6 +846,14 @@ func _process(delta: float) -> void:
 		await get_tree().create_timer(1.0).timeout
 		if GameState.visitor.get("items", []).size() > 0:
 			_on_item_selected(0)
+	if "--testbunker" in OS.get_cmdline_args() and not _autochat_sent:
+		_autochat_sent = true
+		await get_tree().create_timer(1.0).timeout
+		GameState.judge("accept")
+		GameState.start_new_visitor()
+		GameState.judge("accept")
+		GameState.start_new_visitor()
+		_on_bunker_info()
 	if "--shot" in OS.get_cmdline_args():
 		_shot_elapsed += delta
 		var wait := 14.0 if "--autochat" in OS.get_cmdline_args() else 3.0
