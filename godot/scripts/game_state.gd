@@ -465,7 +465,7 @@ func capacity() -> int:
 	return 12 + 5 * (bunker_level - 1)
 
 func upgrade_requirement(target: String = "bunker") -> int:
-	return 4 * (bunker_level if target == "bunker" else quarantine_level)
+	return 3 * (bunker_level if target == "bunker" else quarantine_level)
 
 func can_upgrade(target: String = "bunker") -> bool:
 	return tech_count() >= upgrade_requirement(target)
