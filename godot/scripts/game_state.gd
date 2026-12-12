@@ -438,27 +438,30 @@ func expel_resident(v: Dictionary) -> void:
 func capacity() -> int:
 	return 10 + 5 * (bunker_level - 1)
 
-func upgrade_requirement() -> int:
-	return 4 * bunker_level
+func upgrade_requirement(target: String = "bunker") -> int:
+	return 4 * (bunker_level if target == "bunker" else quarantine_level)
 
-func can_upgrade() -> bool:
-	return tech_count() >= upgrade_requirement()
+func can_upgrade(target: String = "bunker") -> bool:
+	return tech_count() >= upgrade_requirement(target)
 
 func laborer_count() -> int:
 	return accepted.filter(func(v): return v.job == "일반 노동자" and not v.get("manifested", false)).size()
 
 # 확장 공사: 노동자 1명이 하루에 공사 1 진행, 비용을 채우면 레벨업
 var construction_active := false
+var construction_target := "bunker"
 var construction_progress := 0
 var construction_laborers := 0
 var bunker_upgraded_today := false
+var quarantine_upgraded_today := false
 
 func construction_cost() -> int:
-	return 8 * bunker_level
+	return 8 * (bunker_level if construction_target == "bunker" else quarantine_level)
 
-func start_construction() -> void:
-	if not construction_active and can_upgrade():
+func start_construction(target: String = "bunker") -> void:
+	if not construction_active and can_upgrade(target):
 		construction_active = true
+		construction_target = target
 		construction_progress = 0
 		construction_laborers = 0
 
@@ -496,6 +499,7 @@ func measure(tool: String) -> String:
 func start_next_day() -> void:
 	day += 1
 	bunker_upgraded_today = false
+	quarantine_upgraded_today = false
 	cure_progress = minf(100.0, cure_progress + 0.3 * doctor_count() + 0.1 * nurse_count())
 	# 간호사: 의료물품 2 생산
 	med_supplies += 2 * nurse_count()
@@ -523,11 +527,15 @@ func start_next_day() -> void:
 	if construction_active:
 		construction_progress += effective_laborers()
 		if construction_progress >= construction_cost():
-			bunker_level += 1
+			if construction_target == "bunker":
+				bunker_level += 1
+				bunker_upgraded_today = true
+			else:
+				quarantine_level += 1
+				quarantine_upgraded_today = true
 			construction_active = false
 			construction_progress = 0
 			construction_laborers = 0
-			bunker_upgraded_today = true
 	# 격리 진행: 잠복기가 지난 감염자는 증상 발현, 같은 실 사람은 그 시점에 이미 감염
 	day_report = []
 	for v in quarantined:

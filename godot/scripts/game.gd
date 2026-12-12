@@ -125,17 +125,25 @@ func _ready() -> void:
 	var res_row := HBoxContainer.new()
 	res_row.add_theme_constant_override("separation", 22)
 	sv.add_child(res_row)
+	var res_tips := {
+		"res-food": "식량 — 주민 1인당 하루 1 소비. 부족하면 굶어 죽습니다",
+		"res-ingredient": "식재료 — 요리사 1명이 하루 1개를 소비해 식량 3 생산. 농부 1명이 하루 2 생산",
+		"res-medsupply": "의료물품 — 진단 도구 1회 사용 시 1 소모. 간호사 1명이 하루 2 생산",
+	}
 	for key in ["res-food", "res-ingredient", "res-medsupply"]:
 		var pair := HBoxContainer.new()
 		pair.add_theme_constant_override("separation", 6)
+		pair.tooltip_text = res_tips[key]
 		res_row.add_child(pair)
 		var icon := TextureRect.new()
 		icon.texture = load("res://assets/icons/%s.png" % key)
+		icon.tooltip_text = res_tips[key]
 		icon.custom_minimum_size = Vector2(26, 26)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		pair.add_child(icon)
 		var val := Label.new()
+		val.tooltip_text = res_tips[key]
 		val.add_theme_font_override("font", font_regular)
 		val.add_theme_font_size_override("font_size", 17)
 		val.add_theme_color_override("font_color", Color(0.7, 0.95, 0.75))
@@ -147,12 +155,14 @@ func _ready() -> void:
 	cure_row.add_theme_constant_override("separation", 6)
 	sv.add_child(cure_row)
 	var cure_icon := TextureRect.new()
+	cure_icon.tooltip_text = "치료제 개발 — 의사 1명 +0.3%/일, 간호사 1명 +0.1%/일. 기한 안에 100%를 채우는 것이 목표"
 	cure_icon.texture = load("res://assets/icons/res-cure.png")
 	cure_icon.custom_minimum_size = Vector2(26, 26)
 	cure_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	cure_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	cure_row.add_child(cure_icon)
 	cure_bar = ProgressBar.new()
+	cure_bar.tooltip_text = cure_icon.tooltip_text
 	cure_bar.custom_minimum_size = Vector2(240, 18)
 	cure_bar.max_value = 100.0
 	cure_bar.show_percentage = false
