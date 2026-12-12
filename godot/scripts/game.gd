@@ -639,12 +639,37 @@ func _refresh_bunker_popup() -> void:
 				row.add_child(exp)
 		return
 	for v in source:
-		var row := Label.new()
-		row.text = "%s   %d세   %s" % [v.name, v.age, v.job]
-		row.add_theme_font_override("font", font_regular)
-		row.add_theme_font_size_override("font_size", 15)
-		row.add_theme_color_override("font_color", Color(0.8, 0.9, 0.8))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
 		bunker_list.add_child(row)
+		var info := Label.new()
+		var tag := ""
+		var tag_color := Color(0.8, 0.9, 0.8)
+		if v.get("manifested", false):
+			tag = "   [증상 발현]"
+			tag_color = Color(0.95, 0.5, 0.45)
+		info.text = "%s   %d세   %s%s" % [v.name, v.age, v.job, tag]
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_theme_font_override("font", font_regular)
+		info.add_theme_font_size_override("font_size", 14)
+		info.add_theme_color_override("font_color", tag_color)
+		row.add_child(info)
+		var vv = v
+		var iso := _make_button("격리", font_bold, 12)
+		iso.custom_minimum_size = Vector2(56, 28)
+		iso.disabled = GameState.quarantined.size() >= GameState.quarantine_capacity()
+		iso.pressed.connect(func():
+			if GameState.isolate_resident(vv):
+				_refresh_bunker_popup()
+		)
+		row.add_child(iso)
+		var exp := _make_button("퇴출", font_bold, 12)
+		exp.custom_minimum_size = Vector2(56, 28)
+		exp.pressed.connect(func():
+			GameState.expel_resident(vv)
+			_refresh_bunker_popup()
+		)
+		row.add_child(exp)
 
 func _show_item_popup(iname: String, info: Dictionary) -> void:
 	if item_popup == null:
@@ -715,6 +740,104 @@ func _announce_day() -> void:
 	for line in GameState.day_report:
 		_add_system_log(line, Color(0.95, 0.55, 0.5) if "증상" in line else Color(0.95, 0.75, 0.5))
 	_add_system_log("오늘은 %d명의 생존자가 찾아왔습니다." % GameState.visitors_total, Color(0.8, 0.95, 0.8))
+
+var outbreak_popup: PanelContainer = null
+var outbreak_list: VBoxContainer = null
+
+func _in_accepted(v: Dictionary) -> bool:
+	return GameState.accepted.any(func(a): return a.uid == v.uid)
+
+func _build_outbreak_popup() -> void:
+	outbreak_popup = PanelContainer.new()
+	outbreak_popup.position = Vector2(430, 110)
+	outbreak_popup.size = Vector2(700, 640)
+	outbreak_popup.visible = false
+	outbreak_popup.z_index = 60
+	outbreak_popup.add_theme_stylebox_override("panel", _pixel_style(Color(0.1, 0.08, 0.08, 0.97), Color(0.85, 0.45, 0.4)))
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	outbreak_popup.add_child(vb)
+	var top := HBoxContainer.new()
+	vb.add_child(top)
+	var title := Label.new()
+	title.text = "감염 발생 — 접촉자를 어떻게 할까요?"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_override("font", font_bold)
+	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_color_override("font_color", Color(1.0, 0.75, 0.7))
+	top.add_child(title)
+	var close_btn := _make_button("X 닫기", font_regular, 14)
+	close_btn.custom_minimum_size = Vector2(90, 34)
+	close_btn.pressed.connect(func(): outbreak_popup.visible = false)
+	top.add_child(close_btn)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vb.add_child(scroll)
+	outbreak_list = VBoxContainer.new()
+	outbreak_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	outbreak_list.add_theme_constant_override("separation", 6)
+	scroll.add_child(outbreak_list)
+	add_child(outbreak_popup)
+
+func _outbreak_row(v: Dictionary, note: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var info := Label.new()
+	var tag := ""
+	var tag_color := Color(0.8, 0.9, 0.8)
+	if v.get("manifested", false):
+		tag = "증상 발현"
+		tag_color = Color(0.95, 0.5, 0.45)
+	info.text = "%s   %d세   %s%s%s" % [v.name, v.age, v.job, "   [" + tag + "]" if tag != "" else "", "   — " + note if note != "" else ""]
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_theme_font_override("font", font_regular)
+	info.add_theme_font_size_override("font_size", 14)
+	info.add_theme_color_override("font_color", tag_color)
+	row.add_child(info)
+	var vv = v
+	var iso := _make_button("격리", font_bold, 12)
+	iso.custom_minimum_size = Vector2(56, 28)
+	iso.disabled = GameState.quarantined.size() >= GameState.quarantine_capacity()
+	iso.pressed.connect(func():
+		if GameState.isolate_resident(vv):
+			_refresh_outbreak_popup()
+	)
+	row.add_child(iso)
+	var exp := _make_button("퇴출", font_bold, 12)
+	exp.custom_minimum_size = Vector2(56, 28)
+	exp.pressed.connect(func():
+		GameState.expel_resident(vv)
+		_refresh_outbreak_popup()
+	)
+	row.add_child(exp)
+	return row
+
+func _refresh_outbreak_popup() -> void:
+	if outbreak_popup == null:
+		_build_outbreak_popup()
+	for child in outbreak_list.get_children():
+		child.queue_free()
+	for m in GameState.newly_manifested:
+		if not _in_accepted(m):
+			continue
+		var contacts: Array = m.get("contacts", []).filter(func(u): return _in_accepted(u))
+		var head := Label.new()
+		head.text = "%s — 벙커 수용 이후 총 %d명의 접촉자를 추려냈습니다." % [m.name, contacts.size()]
+		head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		head.add_theme_font_override("font", font_bold)
+		head.add_theme_font_size_override("font_size", 15)
+		head.add_theme_color_override("font_color", Color(1.0, 0.8, 0.6))
+		outbreak_list.add_child(head)
+		outbreak_list.add_child(_outbreak_row(m, "발현자"))
+		for u in contacts:
+			outbreak_list.add_child(_outbreak_row(u, "접촉자"))
+		var sep := HSeparator.new()
+		outbreak_list.add_child(sep)
+
+func _show_outbreak_popup() -> void:
+	_refresh_outbreak_popup()
+	outbreak_popup.visible = true
 
 func _load_visitor() -> void:
 	_refresh_day()
@@ -945,6 +1068,8 @@ func _on_next_visitor(day_over: bool = false) -> void:
 	_load_visitor()
 	if day_over:
 		_announce_day()
+		if GameState.newly_manifested.size() > 0:
+			_show_outbreak_popup()
 	_show_opening()
 
 func _check_llm_status() -> void:
@@ -1004,6 +1129,18 @@ func _process(delta: float) -> void:
 		GameState.start_new_visitor()
 		bunker_tab = "quarantine"
 		_on_bunker_info()
+	if "--testoutbreak" in OS.get_cmdline_args() and not _autochat_sent:
+		_autochat_sent = true
+		await get_tree().create_timer(1.0).timeout
+		var v0: Dictionary = GameState.accepted[0]
+		v0.infected = true
+		v0.incubation_total = 3
+		v0.infected_days = 1
+		GameState.start_next_day()
+		GameState.start_next_day()
+		_announce_day()
+		if GameState.newly_manifested.size() > 0:
+			_show_outbreak_popup()
 	if "--shot" in OS.get_cmdline_args():
 		_shot_elapsed += delta
 		var wait := 14.0 if "--autochat" in OS.get_cmdline_args() else 3.0

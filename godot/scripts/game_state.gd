@@ -63,7 +63,11 @@ func pick(list: Array) -> Variant:
 func symptom_label(id: String) -> String:
 	return visitor_config.symptoms.get(id, {}).get("label", id)
 
+var _next_uid := 1
+
 func create_visitor() -> Dictionary:
+	var uid := _next_uid
+	_next_uid += 1
 	var chances: Dictionary = visitor_config.chances
 	var infected: bool = rng.randf() < chances.infected
 	var symptoms: Array = []
@@ -109,6 +113,7 @@ func create_visitor() -> Dictionary:
 		"secret": pick(visitor_config.secrets),
 		"items": items,
 		"photoFamily": pick(PHOTO_FAMILIES) if "가족 사진" in items else "",
+		"uid": uid,
 	}
 
 const ITEM_INFO := {
@@ -335,6 +340,9 @@ func start_new_visitor() -> void:
 	tools_used = []
 
 var day := 0
+const SPREAD_CHANCE := 0.33  # 접촉자 추가 감염 확률 (이지 기준)
+const SPREAD_CONTACTS_MIN := 2
+const SPREAD_CONTACTS_MAX := 3
 var visitors_total := 0
 var visitors_done := 0
 var accepted: Array = []
@@ -346,19 +354,19 @@ var tools_used: Array = []
 var starved_today := 0
 
 func doctor_count() -> int:
-	return accepted.filter(func(v): return v.job == "의사").size()
+	return accepted.filter(func(v): return v.job == "의사" and not v.get("manifested", false)).size()
 
 func cook_count() -> int:
-	return accepted.filter(func(v): return v.job == "요리사").size()
+	return accepted.filter(func(v): return v.job == "요리사" and not v.get("manifested", false)).size()
 
 func farmer_count() -> int:
-	return accepted.filter(func(v): return v.job == "농부").size()
+	return accepted.filter(func(v): return v.job == "농부" and not v.get("manifested", false)).size()
 
 func nurse_count() -> int:
-	return accepted.filter(func(v): return v.job == "간호사").size()
+	return accepted.filter(func(v): return v.job == "간호사" and not v.get("manifested", false)).size()
 
 func tech_count() -> int:
-	return accepted.filter(func(v): return v.job == "기술자").size()
+	return accepted.filter(func(v): return v.job == "기술자" and not v.get("manifested", false)).size()
 
 var bunker_level := 1
 var quarantine_level := 1
@@ -400,6 +408,32 @@ func expel_from_quarantine(v: Dictionary) -> void:
 	quarantined.erase(v)
 
 var day_report: Array = []
+var newly_manifested: Array = []
+
+func _infect_resident(u: Dictionary) -> void:
+	u.infected = true
+	u.infected_days = 0
+	u.incubation_total = roll_incubation()
+
+func isolate_resident(v: Dictionary) -> bool:
+	var idx := -1
+	for i in range(qroom_count()):
+		if qroom_occupants(i).size() < 2:
+			idx = i
+			break
+	if idx == -1:
+		return false
+	accepted.erase(v)
+	v["qroom"] = idx
+	v["qday"] = day
+	if v.infected and not v.get("manifested", false):
+		var remaining: int = v.get("incubation_total", 0) - v.get("infected_days", 0)
+		v["onset_day"] = day + max(remaining, 1)
+	quarantined.append(v)
+	return true
+
+func expel_resident(v: Dictionary) -> void:
+	accepted.erase(v)
 
 func capacity() -> int:
 	return 10 + 5 * (bunker_level - 1)
@@ -411,7 +445,7 @@ func can_upgrade() -> bool:
 	return tech_count() >= upgrade_requirement()
 
 func laborer_count() -> int:
-	return accepted.filter(func(v): return v.job == "일반 노동자").size()
+	return accepted.filter(func(v): return v.job == "일반 노동자" and not v.get("manifested", false)).size()
 
 # 확장 공사: 노동자 1명이 하루에 공사 1 진행, 비용을 채우면 레벨업
 var construction_active := false
@@ -515,6 +549,51 @@ func start_next_day() -> void:
 					u.infected = true
 					u["onset_day"] = day + roll_incubation()
 					day_report.append("같은 실의 %s도 이미 감염되었을 가능성이 있습니다." % u.name)
+	# 수용자 감염 진행: 잠복기 경과 시 발현
+	newly_manifested = []
+	for v in accepted:
+		if v.infected and not v.get("manifested", false):
+			v.infected_days += 1
+			if v.infected_days >= v.get("incubation_total", 99999):
+				v["manifested"] = true
+				v["manifest_day"] = day
+				if v.symptoms.is_empty():
+					for id in disease.symptomChances:
+						if rng.randf() < disease.symptomChances[id]:
+							v.symptoms.append(id)
+					if v.symptoms.is_empty():
+						v.symptoms.append("fever")
+				newly_manifested.append(v)
+				var labels: Array = []
+				for id in v.symptoms:
+					labels.append(symptom_label(id))
+				day_report.append("%s에게 증상이 나타났습니다 (%s)." % [v.name, ", ".join(labels)])
+	# 전파: 감염 주민은 매일 밤 2~3명과 접촉 — 접촉자 중 1명 확정 감염, 나머지는 확률
+	for v in accepted:
+		if not v.infected:
+			continue
+		var others := accepted.filter(func(u): return u.uid != v.uid)
+		if others.is_empty():
+			continue
+		var n := rng.randi_range(SPREAD_CONTACTS_MIN, SPREAD_CONTACTS_MAX)
+		var today: Array = []
+		for i in range(n):
+			var c: Dictionary = pick(others)
+			if not today.any(func(u): return u.uid == c.uid):
+				today.append(c)
+		if not v.has("contacts"):
+			v["contacts"] = []
+		for c in today:
+			if not v.contacts.any(func(u): return u.uid == c.uid):
+				v.contacts.append(c)
+		var clean := today.filter(func(u): return not u.infected)
+		if clean.is_empty():
+			continue
+		var first: Dictionary = pick(clean)
+		_infect_resident(first)
+		for u in clean:
+			if u.uid != first.uid and rng.randf() < SPREAD_CHANCE:
+				_infect_resident(u)
 	visitors_done = 0
 	visitors_total = rng.randi_range(3, 5)
 	start_new_visitor()
