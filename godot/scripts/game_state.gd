@@ -74,6 +74,21 @@ func create_visitor() -> Dictionary:
 		"items": items,
 	}
 
+const ITEM_INFO := {
+	"낡은 배낭": {"icon": "res://assets/items/item-backpack.png", "desc": "여기저기 기워낸 배낭. 오래 들고 다닌 흔적이 있다."},
+	"손전등": {"icon": "res://assets/items/item-flashlight.png", "desc": "작은 금속 손전등. 배터리가 아직 남은 듯하다."},
+	"통조림": {"icon": "res://assets/items/item-can.png", "desc": "찌그러진 통조림. 유통기한 표시는 지워졌다."},
+	"가족 사진": {"icon": "res://assets/items/item-photo.png", "desc": "접힌 가족 사진. 모서리가 닳을 대로 닳아 있다."},
+	"빈 물통": {"icon": "res://assets/items/item-bottle.png", "desc": "비어있는 물통. 바닥에 물기만 조금 남았다."},
+	"약품 상자": {"icon": "res://assets/items/item-medkit.png", "desc": "간단한 응급약품이 든 상자."},
+	"낡은 담요": {"icon": "res://assets/items/item-blanket.png", "desc": "여러 번 빨아 해진 담요."},
+	"손목시계": {"icon": "res://assets/items/item-watch.png", "desc": "가죽줄의 낡은 손목시계. 아직 작동한다."},
+	"지도 조각": {"icon": "res://assets/items/item-map.png", "desc": "찢어진 지도 조각. 어느 지역인지 알아보기 어렵다."},
+	"라이터": {"icon": "res://assets/items/item-lighter.png", "desc": "금속 라이터. 기름은 반쯤 남은 듯하다."},
+	"소형 라디오": {"icon": "res://assets/items/item-radio.png", "desc": "안테나 달린 소형 라디오. 전원은 켜지지 않는다."},
+	"빵 조각": {"icon": "res://assets/items/item-bread.png", "desc": "딱딱하게 굳은 빵 조각."},
+}
+
 const FEMALE_NAMES := ["이서연", "최지우", "윤채원", "한수진"]
 
 # 초상화별 나이대 (생성 시 설정한 나이 기준)

@@ -7,7 +7,9 @@ var font_large: FontFile
 var portrait: TextureRect
 var osd_right: Label
 var disease_info: Label
-var items_list: Label
+var item_slots: Array[TextureButton] = []
+var item_detail: Label
+var selected_item := -1
 var chat_log: VBoxContainer
 var chat_scroll: ScrollContainer
 var input: LineEdit
@@ -84,14 +86,26 @@ func _ready() -> void:
 	items_title.add_theme_font_size_override("font_size", 14)
 	items_title.add_theme_color_override("font_color", Color(0.6, 0.85, 0.95))
 	add_child(items_title)
-	items_list = Label.new()
-	items_list.position = Vector2(1234, 370)
-	items_list.size = Vector2(197, 108)
-	items_list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	items_list.add_theme_font_override("font", font_regular)
-	items_list.add_theme_font_size_override("font_size", 13)
-	items_list.add_theme_color_override("font_color", Color(0.55, 0.95, 0.6))
-	add_child(items_list)
+	# 소지품 아이콘 슬롯 3개 + 선택 상세
+	for i in range(3):
+		var slot := TextureButton.new()
+		slot.position = Vector2(1234 + i * 64, 366)
+		slot.custom_minimum_size = Vector2(56, 56)
+		slot.ignore_texture_size = true
+		slot.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+		slot.visible = false
+		var idx := i
+		slot.pressed.connect(func(): _on_item_selected(idx))
+		add_child(slot)
+		item_slots.append(slot)
+	item_detail = Label.new()
+	item_detail.position = Vector2(1234, 426)
+	item_detail.size = Vector2(197, 56)
+	item_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	item_detail.add_theme_font_override("font", font_regular)
+	item_detail.add_theme_font_size_override("font_size", 11)
+	item_detail.add_theme_color_override("font_color", Color(0.55, 0.95, 0.6))
+	add_child(item_detail)
 
 	# 중앙 모니터: 캠 피드 + OSD (bg 모니터 화면 안에 배치)
 	# img(484,239)-(857,494) -> game(576,277)-(1020,581)
@@ -248,6 +262,33 @@ func _make_button(text: String, font: Font, font_size: int) -> Button:
 	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	return button
 
+func _refresh_items(items: Array) -> void:
+	selected_item = -1
+	item_detail.text = ""
+	for i in range(3):
+		var slot := item_slots[i]
+		if i < items.size():
+			var info: Dictionary = GameState.ITEM_INFO.get(items[i], {})
+			if info.has("icon") and ResourceLoader.exists(info.icon):
+				slot.texture_normal = load(info.icon)
+				slot.visible = true
+				slot.modulate = Color(0.6, 0.6, 0.6)
+			else:
+				slot.visible = false
+		else:
+			slot.visible = false
+
+func _on_item_selected(idx: int) -> void:
+	var items: Array = GameState.visitor.get("items", [])
+	if idx >= items.size():
+		return
+	selected_item = idx
+	for i in range(3):
+		item_slots[i].modulate = Color(1, 1, 1) if i == idx else Color(0.6, 0.6, 0.6)
+	var iname: String = items[idx]
+	var info: Dictionary = GameState.ITEM_INFO.get(iname, {})
+	item_detail.text = "[" + iname + "] " + info.get("desc", "")
+
 func _load_visitor() -> void:
 	var v: Dictionary = GameState.public_visitor()
 	portrait.texture = load(v.portrait)
@@ -255,7 +296,7 @@ func _load_visitor() -> void:
 	var d: Dictionary = GameState.public_disease()
 	disease_info.text = "%s\n전염: %s\n잠복기: %s\n증상: %s\n%s" % [d.name, d.transmission, d.incubationDays, d.mainSymptoms, d.testLimit]
 	var items: Array = GameState.visitor.get("items", [])
-	items_list.text = "\n".join(items) if items.size() > 0 else "없음"
+	_refresh_items(items)
 
 func _show_opening() -> void:
 	var opening: String = GameState.opening_for(GameState.visitor)

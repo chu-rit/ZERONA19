@@ -158,9 +158,8 @@ void fragment() {
 var _shot_elapsed := 0.0
 
 func _screenshot_check(delta: float) -> void:
-	if "--shot" not in OS.get_cmdline_args():
+	if "--shot" not in OS.get_cmdline_args() or "--autostart" in OS.get_cmdline_args():
 		return
-	_shot_elapsed += delta
 	if _shot_elapsed > 1.2:
 		var img := get_viewport().get_texture().get_image()
 		img.save_png("C:/Work/ZERONA19/shot-title.png")
@@ -169,6 +168,7 @@ func _screenshot_check(delta: float) -> void:
 var _autostart_done := false
 
 func _process(delta: float) -> void:
+	_shot_elapsed += delta
 	_screenshot_check(delta)
 	if "--autostart" in OS.get_cmdline_args() and not _autostart_done and _shot_elapsed > 1.0:
 		_autostart_done = true
