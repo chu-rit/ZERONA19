@@ -23,9 +23,6 @@ var input: LineEdit
 var send_button: Button
 var accept_button: Button
 var expel_button: Button
-var next_button: Button
-var verdict_panel: PanelContainer
-var verdict_label: Label
 var thinking_label: Label
 var llm_button: Button
 var back_button: Button
@@ -201,26 +198,6 @@ func _ready() -> void:
 	expel_button.pressed.connect(func(): _on_decision("expel"))
 	input_row.add_child(expel_button)
 
-
-	# 판정 오버레이 (중앙 모니터 화면 가운데)
-	verdict_panel = _make_panel(0.94)
-	verdict_panel.position = Vector2(512.3, 282)
-	verdict_panel.custom_minimum_size = Vector2(560, 150)
-	verdict_panel.visible = false
-	var verdict_box := VBoxContainer.new()
-	verdict_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	verdict_box.add_theme_constant_override("separation", 10)
-	verdict_panel.add_child(verdict_box)
-	verdict_label = Label.new()
-	verdict_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	verdict_label.add_theme_font_override("font", font_large)
-	verdict_label.add_theme_font_size_override("font_size", 20)
-	verdict_label.add_theme_color_override("font_color", Color(0.9, 0.93, 0.9))
-	verdict_box.add_child(verdict_label)
-	next_button = _make_button("다음 생존자", font_bold, 15)
-	next_button.pressed.connect(_on_next_visitor)
-	verdict_box.add_child(next_button)
-	add_child(verdict_panel)
 
 	_load_visitor()
 	_show_opening()
@@ -442,14 +419,53 @@ func _on_decision(choice: String) -> void:
 		return
 	GameState.decision_made = true
 	var result: Dictionary = GameState.judge(choice)
-	verdict_label.text = result.message
-	verdict_panel.visible = true
+	var decision_text := "수용" if choice == "accept" else "퇴출"
+	_add_system_log("— " + decision_text + " 결정 —", Color(0.95, 0.85, 0.4))
+	_add_system_log(result.message, Color(0.8, 0.95, 0.8))
 	accept_button.disabled = true
 	expel_button.disabled = true
+	var btn_row := HBoxContainer.new()
+	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	btn_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chat_log.add_child(btn_row)
+	var next_btn := _make_button("다음 생존자", font_bold, 15)
+	next_btn.custom_minimum_size = Vector2(220, 44)
+	next_btn.pressed.connect(_on_next_visitor)
+	btn_row.add_child(next_btn)
+	await get_tree().process_frame
+	chat_scroll.scroll_vertical = chat_scroll.get_v_scroll_bar().max_value
+
+func _add_system_log(text: String, color: Color) -> void:
+	var row := HBoxContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	chat_log.add_child(row)
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.06, 0.09, 0.08)
+	style.border_color = Color(0.5, 0.55, 0.35)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(0)
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 5
+	style.content_margin_bottom = 5
+	panel.add_theme_stylebox_override("panel", style)
+	var label := Label.new()
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_override("font", font_large)
+	label.add_theme_font_size_override("font_size", 17)
+	label.add_theme_color_override("font_color", color)
+	panel.add_child(label)
+	row.add_child(panel)
+	await get_tree().process_frame
+	chat_scroll.scroll_vertical = chat_scroll.get_v_scroll_bar().max_value
 
 func _on_next_visitor() -> void:
 	GameState.start_new_visitor()
-	verdict_panel.visible = false
 	accept_button.disabled = false
 	expel_button.disabled = false
 	for child in chat_log.get_children():
@@ -490,6 +506,9 @@ func _process(delta: float) -> void:
 	if "--autochat" in OS.get_cmdline_args() and not _autochat_sent and _shot_elapsed > 1.0:
 		_autochat_sent = true
 		_on_send("어디서 오셨나요?")
+	if "--testaccept" in OS.get_cmdline_args():
+		await get_tree().create_timer(1.0).timeout
+		_on_decision("accept")
 	if "--testitem" in OS.get_cmdline_args():
 		await get_tree().create_timer(1.0).timeout
 		if GameState.visitor.get("items", []).size() > 0:
