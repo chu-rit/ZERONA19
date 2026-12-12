@@ -227,6 +227,12 @@ func _make_panel(alpha: float = 0.85) -> PanelContainer:
 	panel.add_theme_stylebox_override("panel", style)
 	return panel
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER] and not input.has_focus():
+			input.grab_focus()
+			get_viewport().set_input_as_handled()
+
 func _input_style(bg: Color, border: Color) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = bg
