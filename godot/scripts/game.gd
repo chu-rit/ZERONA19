@@ -409,7 +409,7 @@ func _on_item_selected(idx: int) -> void:
 
 func _refresh_day() -> void:
 	day_label.text = "%d일차   생존자 %d/%d   (기한 %d일)" % [GameState.day, mini(GameState.visitors_done + 1, GameState.visitors_total), GameState.visitors_total, maxi(0, 100 - GameState.day)]
-	cure_label.text = "치료제 %.1f%%   식량 %d   식재료 %d   수용자 %d/%d명 (의사 %d, 요리사 %d, 농부 %d, 기술자 %d, 노동 %d)" % [GameState.cure_progress, GameState.food, GameState.ingredients, GameState.accepted.size(), GameState.capacity(), GameState.doctor_count(), GameState.cook_count(), GameState.farmer_count(), GameState.tech_count(), GameState.laborer_count()]
+	cure_label.text = "치료제 %.1f%%   식량 %d   식재료 %d   의료물품 %d   수용자 %d/%d명 (의사 %d, 요리사 %d, 농부 %d, 기술자 %d, 노동 %d, 간호 %d)" % [GameState.cure_progress, GameState.food, GameState.ingredients, GameState.med_supplies, GameState.accepted.size(), GameState.capacity(), GameState.doctor_count(), GameState.cook_count(), GameState.farmer_count(), GameState.tech_count(), GameState.laborer_count(), GameState.nurse_count()]
 	if GameState.construction_active:
 		upgrade_button.text = "확장 공사 %d/%d · 노동자 %d명" % [GameState.construction_progress, GameState.construction_cost(), GameState.effective_laborers()]
 		upgrade_button.disabled = true

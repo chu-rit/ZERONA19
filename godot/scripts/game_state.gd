@@ -330,6 +330,7 @@ var accepted: Array = []
 var cure_progress := 0.0
 var food := 10
 var ingredients := 6
+var med_supplies := 0
 var starved_today := 0
 
 func doctor_count() -> int:
@@ -340,6 +341,9 @@ func cook_count() -> int:
 
 func farmer_count() -> int:
 	return accepted.filter(func(v): return v.job == "농부").size()
+
+func nurse_count() -> int:
+	return accepted.filter(func(v): return v.job == "간호사").size()
 
 func tech_count() -> int:
 	return accepted.filter(func(v): return v.job == "기술자").size()
@@ -379,7 +383,9 @@ func effective_laborers() -> int:
 func start_next_day() -> void:
 	day += 1
 	bunker_upgraded_today = false
-	cure_progress = minf(100.0, cure_progress + 0.5 * doctor_count())
+	cure_progress = minf(100.0, cure_progress + 0.5 * doctor_count() + 0.2 * nurse_count())
+	# 간호사: 의료물품 2 생산
+	med_supplies += 2 * nurse_count()
 	# 농부: 식재료 2 생산
 	ingredients += 2 * farmer_count()
 	# 요리사: 식재료 1 -> 식량 3 (재료가 있는 만큼만)
@@ -423,6 +429,7 @@ func start_new_game() -> void:
 	cure_progress = 0.0
 	food = 10
 	ingredients = 6
+	med_supplies = 0
 	starved_today = 0
 	bunker_level = 1
 	construction_active = false
