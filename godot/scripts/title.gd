@@ -386,7 +386,7 @@ func _open_settings() -> void:
 	title_lbl.add_theme_color_override("font_color", Color(0.55, 0.95, 0.6))
 	vb.add_child(title_lbl)
 
-	vb.add_child(_make_level_row("빗소리", GameState.bgm_volume, _on_bgm_changed))
+	vb.add_child(_make_level_row("배경음", GameState.bgm_volume, _on_bgm_changed))
 	vb.add_child(_make_level_row("효과음", GameState.sfx_volume, _on_sfx_changed))
 
 	var fs_row := HBoxContainer.new()
