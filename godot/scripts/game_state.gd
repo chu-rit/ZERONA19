@@ -65,6 +65,19 @@ func symptom_label(id: String) -> String:
 
 var _next_uid := 1
 
+const JOB_WEIGHTS := {"의사": 12, "간호사": 14, "기술자": 14, "요리사": 17, "농부": 20, "일반 노동자": 23}
+
+func pick_job() -> String:
+	var total := 0
+	for j in JOB_WEIGHTS:
+		total += JOB_WEIGHTS[j]
+	var roll := rng.randi_range(1, total)
+	for j in JOB_WEIGHTS:
+		roll -= JOB_WEIGHTS[j]
+		if roll <= 0:
+			return j
+	return "일반 노동자"
+
 func create_visitor() -> Dictionary:
 	var uid := _next_uid
 	_next_uid += 1
@@ -85,7 +98,7 @@ func create_visitor() -> Dictionary:
 		infected_days = rng.randi_range(0, incubation_total)
 		if infected_days >= incubation_total and symptoms.is_empty():
 			symptoms.append(pick(disease.symptomChances.keys()))
-	var job: String = pick(visitor_config.jobs)
+	var job: String = pick_job()
 	var other_jobs: Array = visitor_config.jobs.filter(func(item): return item != job)
 	var lies: bool = rng.randf() < chances.liesAboutJob
 	var vname: String = pick(visitor_config.names)
