@@ -348,9 +348,9 @@ var visitors_total := 0
 var visitors_done := 0
 var accepted: Array = []
 var cure_progress := 0.0
-var food := 20
-var ingredients := 15
-var med_supplies := 12
+var food := 12
+var ingredients := 6
+var med_supplies := 14
 var tools_used: Array = []
 var starved_today := 0
 
@@ -524,7 +524,7 @@ func start_next_day() -> void:
 	quarantine_upgraded_today = false
 	cure_progress = minf(100.0, cure_progress + 0.3 * doctor_count() + 0.1 * nurse_count())
 	# 간호사: 의료물품 2 생산
-	med_supplies += 2 * nurse_count()
+	med_supplies += 3 * nurse_count()
 	# 농부: 식재료 2 생산
 	ingredients += 2 * farmer_count()
 	# 요리사: 식재료 1 -> 식량 3 (재료가 있는 만큼만)
@@ -532,7 +532,7 @@ func start_next_day() -> void:
 		if ingredients <= 0:
 			break
 		ingredients -= 1
-		food += 3
+		food += 4
 	# 인구: 1인당 식량 1 소비, 못 먹은 사람은 아사 (격리자도 먹는다)
 	starved_today = 0
 	var starved_list: Array = []
@@ -647,9 +647,9 @@ func start_new_game() -> void:
 		member.symptoms = []
 		accepted.append(member)
 	cure_progress = 0.0
-	food = 20
-	ingredients = 15
-	med_supplies = 12
+	food = 12
+	ingredients = 6
+	med_supplies = 14
 	starved_today = 0
 	bunker_level = 1
 	quarantine_level = 1

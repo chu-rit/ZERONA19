@@ -128,8 +128,8 @@ func _ready() -> void:
 	sv.add_child(res_row)
 	var res_tips := {
 		"res-food": "식량 — 주민 1인당 하루 1 소비. 부족하면 굶어 죽습니다",
-		"res-ingredient": "식재료 — 요리사 1명이 하루 1개를 소비해 식량 3 생산. 농부 1명이 하루 2 생산",
-		"res-medsupply": "의료물품 — 진단 도구 1회 사용 시 1 소모. 간호사 1명이 하루 2 생산",
+		"res-ingredient": "식재료 — 요리사 1명이 하루 1개를 소비해 식량 4 생산. 농부 1명이 하루 2 생산",
+		"res-medsupply": "의료물품 — 진단 도구 1회 사용 시 1 소모. 간호사 1명이 하루 3 생산",
 	}
 	for key in ["res-food", "res-ingredient", "res-medsupply"]:
 		var pair := HBoxContainer.new()
