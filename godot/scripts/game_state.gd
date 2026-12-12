@@ -72,6 +72,14 @@ func create_visitor() -> Dictionary:
 		for id in disease.symptomChances:
 			if rng.randf() < disease.symptomChances[id]:
 				symptoms.append(id)
+	# 감염자는 감염 경과일과 총 잠복기를 가짐 — 경과가 잠복기를 넘었으면 이미 발현 상태
+	var infected_days := 0
+	var incubation_total := 0
+	if infected:
+		incubation_total = rng.randi_range(int(disease.incubationDays.min), int(disease.incubationDays.max))
+		infected_days = rng.randi_range(0, incubation_total)
+		if infected_days >= incubation_total and symptoms.is_empty():
+			symptoms.append(pick(disease.symptomChances.keys()))
 	var job: String = pick(visitor_config.jobs)
 	var other_jobs: Array = visitor_config.jobs.filter(func(item): return item != job)
 	var lies: bool = rng.randf() < chances.liesAboutJob
@@ -94,6 +102,8 @@ func create_visitor() -> Dictionary:
 		"jobClaim": pick(other_jobs) if lies else job,
 		"personality": personality,
 		"infected": infected,
+		"infected_days": infected_days,
+		"incubation_total": incubation_total,
 		"knowsInfection": infected and rng.randf() < chances.knowsInfection,
 		"symptoms": symptoms,
 		"secret": pick(visitor_config.secrets),
@@ -372,7 +382,8 @@ func quarantine_visitor(room_idx: int) -> void:
 	if not visitor.symptoms.is_empty():
 		visitor["manifested"] = true
 	elif visitor.infected:
-		visitor["onset_day"] = day + roll_incubation()
+		var remaining: int = visitor.get("incubation_total", 0) - visitor.get("infected_days", 0)
+		visitor["onset_day"] = day + max(remaining, 1)
 	quarantined.append(visitor)
 
 func roll_incubation() -> int:
