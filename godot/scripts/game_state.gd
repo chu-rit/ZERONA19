@@ -323,9 +323,12 @@ func ask_llm(user_text: String, callback: Callable) -> void:
 	messages.append({ "role": "user", "content": user_text })
 	_pending_callback = callback
 	llm_busy = true
+	# 작은 모델 맥락 유지용: 저장 이력은 건드리지 않고 전송 페이로드 끝에만 리마인더를 얹는다
+	var send_messages: Array = messages.duplicate(true)
+	send_messages.append({ "role": "system", "content": "(리마인더) 당신은 벙커 밖에서 입장을 애원하는 생존자다. 심사관의 말이 짧거나 애매해도 그 말에만 직접 반응하고, 맥락 없는 새 이야기를 꺼내지 않는다. 대사만 1~3문장으로, 간절한 생존자 입장을 유지한다." })
 	var payload := {
 		"model": "local-model",
-		"messages": messages,
+		"messages": send_messages,
 		"temperature": config.ai.temperature,
 	}
 	var err := _http.request(llm_base() + "/chat/completions", ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify(payload))
