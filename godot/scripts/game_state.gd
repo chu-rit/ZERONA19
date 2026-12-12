@@ -98,6 +98,7 @@ func create_visitor() -> Dictionary:
 		"symptoms": symptoms,
 		"secret": pick(visitor_config.secrets),
 		"items": items,
+		"photoFamily": pick(PHOTO_FAMILIES) if "가족 사진" in items else "",
 	}
 
 const ITEM_INFO := {
@@ -138,6 +139,16 @@ const ITEM_INFO := {
 
 아껴 먹은 흔적이 있다. 식량 사정이 좋지 않다는 건 이 사람뿐 아니라 바깥 모두의 이야기다."},
 }
+
+const PHOTO_FAMILIES := [
+	"아내 김미영과 다섯 살 딸 이하은",
+	"남편 박준혁과 일곱 살 아들 정우",
+	"늙으신 어머니 김정자와 아버지 이기석",
+	"아내 최수진과 갓난 아기",
+	"남편 이상훈과 고등학생 아들 민재",
+	"할머니 박순자와 어린 손녀 윤아",
+	"아버지 최만수, 어머니 김옥희, 여동생 세정",
+]
 
 const FEMALE_NAMES := ["이서연", "최지우", "윤채원", "한수진"]
 
@@ -214,8 +225,11 @@ func system_prompt_for(v: Dictionary) -> String:
 		"- 현재 증상: %s" % v_symptoms,
 		"- 본인이 느끼는 몸 상태: %s" % body_state,
 		"- 숨기고 있는 사실: %s" % v.secret,
-		"",
+		"- 소지품: %s" % ", ".join(v.items),
 	]
+	if v.get("photoFamily", "") != "":
+		lines.append("- 가족 사진 속 인물: %s. 이 사람들은 가족이며 생사를 알 수 없다" % v.photoFamily)
+	lines.append("")
 	if v.knowsInfection:
 		lines.append_array([
 			"행동 지침:",
