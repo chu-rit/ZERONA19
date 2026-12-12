@@ -599,12 +599,44 @@ func _refresh_bunker_popup() -> void:
 			head.add_theme_color_override("font_color", Color(0.95, 0.85, 0.55))
 			bunker_list.add_child(head)
 			for v in occ:
-				var row := Label.new()
-				row.text = "   %s   %d세   %s" % [v.name, v.age, v.job]
-				row.add_theme_font_override("font", font_regular)
-				row.add_theme_font_size_override("font_size", 15)
-				row.add_theme_color_override("font_color", Color(0.8, 0.9, 0.8))
+				var row := HBoxContainer.new()
+				row.add_theme_constant_override("separation", 8)
 				bunker_list.add_child(row)
+				var info := Label.new()
+				var status := ""
+				var status_color := Color(0.6, 0.7, 0.6)
+				if v.get("manifested", false):
+					status = "증상 발현"
+					status_color = Color(0.95, 0.5, 0.45)
+				else:
+					var observed: int = GameState.day - v.get("qday", GameState.day)
+					if observed > int(GameState.disease.incubationDays.max):
+						status = "관찰 완료"
+						status_color = Color(0.55, 0.95, 0.6)
+					else:
+						status = "관찰 %d일차" % observed
+				info.text = "   %s   %d세   %s   [%s]" % [v.name, v.age, v.job, status]
+				info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				info.add_theme_font_override("font", font_regular)
+				info.add_theme_font_size_override("font_size", 14)
+				info.add_theme_color_override("font_color", status_color)
+				row.add_child(info)
+				var acc := _make_button("수용", font_bold, 12)
+				acc.custom_minimum_size = Vector2(56, 28)
+				acc.disabled = GameState.accepted.size() >= GameState.capacity()
+				var vv = v
+				acc.pressed.connect(func():
+					if GameState.release_from_quarantine(vv):
+						_refresh_bunker_popup()
+				)
+				row.add_child(acc)
+				var exp := _make_button("퇴출", font_bold, 12)
+				exp.custom_minimum_size = Vector2(56, 28)
+				exp.pressed.connect(func():
+					GameState.expel_from_quarantine(vv)
+					_refresh_bunker_popup()
+				)
+				row.add_child(exp)
 		return
 	for v in source:
 		var row := Label.new()
@@ -680,6 +712,8 @@ func _announce_day() -> void:
 		_add_system_log("식량 부족으로 수용자 %d명이 아사했습니다." % GameState.starved_today, Color(0.95, 0.5, 0.45))
 	if GameState.bunker_upgraded_today:
 		_add_system_log("벙커 확장 공사 완료 — 수용 용량이 %d명으로 늘었습니다." % GameState.capacity(), Color(0.5, 0.9, 0.95))
+	for line in GameState.day_report:
+		_add_system_log(line, Color(0.95, 0.55, 0.5) if "증상" in line else Color(0.95, 0.75, 0.5))
 	_add_system_log("오늘은 %d명의 생존자가 찾아왔습니다." % GameState.visitors_total, Color(0.8, 0.95, 0.8))
 
 func _load_visitor() -> void:
@@ -960,6 +994,15 @@ func _process(delta: float) -> void:
 		GameState.start_new_visitor()
 		GameState.judge("accept")
 		GameState.start_new_visitor()
+		_on_bunker_info()
+	if "--testquar" in OS.get_cmdline_args() and not _autochat_sent:
+		_autochat_sent = true
+		await get_tree().create_timer(1.0).timeout
+		GameState.quarantine_visitor(0)
+		GameState.start_new_visitor()
+		GameState.quarantine_visitor(1)
+		GameState.start_new_visitor()
+		bunker_tab = "quarantine"
 		_on_bunker_info()
 	if "--shot" in OS.get_cmdline_args():
 		_shot_elapsed += delta

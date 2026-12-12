@@ -368,7 +368,27 @@ func quarantine_capacity() -> int:
 
 func quarantine_visitor(room_idx: int) -> void:
 	visitor["qroom"] = room_idx
+	visitor["qday"] = day
+	if not visitor.symptoms.is_empty():
+		visitor["manifested"] = true
+	elif visitor.infected:
+		visitor["onset_day"] = day + roll_incubation()
 	quarantined.append(visitor)
+
+func roll_incubation() -> int:
+	return rng.randi_range(int(disease.incubationDays.min), int(disease.incubationDays.max))
+
+func release_from_quarantine(v: Dictionary) -> bool:
+	if accepted.size() >= capacity():
+		return false
+	quarantined.erase(v)
+	accepted.append(v)
+	return true
+
+func expel_from_quarantine(v: Dictionary) -> void:
+	quarantined.erase(v)
+
+var day_report: Array = []
 
 func capacity() -> int:
 	return 10 + 5 * (bunker_level - 1)
@@ -463,6 +483,27 @@ func start_next_day() -> void:
 			construction_progress = 0
 			construction_laborers = 0
 			bunker_upgraded_today = true
+	# 격리 진행: 잠복기가 지난 감염자는 증상 발현, 같은 실 사람은 그 시점에 이미 감염
+	day_report = []
+	for v in quarantined:
+		if v.infected and not v.get("manifested", false) and day >= v.get("onset_day", 99999):
+			v["manifested"] = true
+			if v.symptoms.is_empty():
+				for id in disease.symptomChances:
+					if rng.randf() < disease.symptomChances[id]:
+						v.symptoms.append(id)
+				if v.symptoms.is_empty():
+					v.symptoms.append("fever")
+			var room_names := ["A", "B", "C", "D", "E", "F"]
+			var labels: Array = []
+			for id in v.symptoms:
+				labels.append(symptom_label(id))
+			day_report.append("격리 %s실: %s에게 증상이 나타났습니다 (%s)" % [room_names[v.get("qroom", 0)], v.name, ", ".join(labels)])
+			for u in qroom_occupants(v.qroom):
+				if u != v and not u.infected:
+					u.infected = true
+					u["onset_day"] = day + roll_incubation()
+					day_report.append("같은 실의 %s도 이미 감염되었을 가능성이 있습니다." % u.name)
 	visitors_done = 0
 	visitors_total = rng.randi_range(3, 5)
 	start_new_visitor()
