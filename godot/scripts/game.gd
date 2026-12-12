@@ -33,6 +33,8 @@ var laborer_minus: Button
 var laborer_plus: Button
 var tool_buttons: Array[Button] = []
 var res_labels := {}
+var deadline_label: Label
+var cure_bar: ProgressBar
 var llm_running := false
 var llm_probe: HTTPRequest
 
@@ -75,69 +77,125 @@ func _ready() -> void:
 	back_button.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/title.tscn"))
 	util_row.add_child(back_button)
 
-	# 상단 좌측: 일차 표시
+	# 상단 좌측: 벙커 상태 패널 (콘솔 스타일)
+	var status := _make_panel(0.92)
+	status.position = Vector2(14, 60)
+	status.custom_minimum_size = Vector2(452, 0)
+	add_child(status)
+	var sv := VBoxContainer.new()
+	sv.add_theme_constant_override("separation", 8)
+	status.add_child(sv)
+
+	# 1행: 일차 + 생존자 + 기한
+	var row1 := HBoxContainer.new()
+	row1.add_theme_constant_override("separation", 14)
+	sv.add_child(row1)
 	day_label = Label.new()
-	day_label.position = Vector2(18, 14)
-	day_label.size = Vector2(320, 40)
 	day_label.add_theme_font_override("font", font_large)
-	day_label.add_theme_font_size_override("font_size", 26)
+	day_label.add_theme_font_size_override("font_size", 22)
 	day_label.add_theme_color_override("font_color", Color(0.85, 0.95, 0.8))
-	add_child(day_label)
-	# 자원 아이콘 행: 치료제/식량/식재료/의료물품
+	row1.add_child(day_label)
+	var rpad := Control.new()
+	rpad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row1.add_child(rpad)
+	deadline_label = Label.new()
+	deadline_label.add_theme_font_override("font", font_bold)
+	deadline_label.add_theme_font_size_override("font_size", 15)
+	deadline_label.add_theme_color_override("font_color", Color(0.95, 0.75, 0.45))
+	row1.add_child(deadline_label)
+
+	# 구분선
+	var sep := ColorRect.new()
+	sep.color = Color(0.35, 0.42, 0.38, 0.6)
+	sep.custom_minimum_size = Vector2(0, 1)
+	sv.add_child(sep)
+
+	# 2행: 자원 아이콘 (식량/식재료/의료물품)
 	var res_row := HBoxContainer.new()
-	res_row.position = Vector2(18, 56)
-	res_row.add_theme_constant_override("separation", 18)
-	add_child(res_row)
-	for key in ["res-cure", "res-food", "res-ingredient", "res-medsupply"]:
+	res_row.add_theme_constant_override("separation", 22)
+	sv.add_child(res_row)
+	for key in ["res-food", "res-ingredient", "res-medsupply"]:
 		var pair := HBoxContainer.new()
-		pair.add_theme_constant_override("separation", 5)
+		pair.add_theme_constant_override("separation", 6)
 		res_row.add_child(pair)
 		var icon := TextureRect.new()
 		icon.texture = load("res://assets/icons/%s.png" % key)
-		icon.custom_minimum_size = Vector2(22, 22)
+		icon.custom_minimum_size = Vector2(26, 26)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		pair.add_child(icon)
 		var val := Label.new()
 		val.add_theme_font_override("font", font_regular)
-		val.add_theme_font_size_override("font_size", 15)
-		val.add_theme_color_override("font_color", Color(0.55, 0.85, 0.95))
+		val.add_theme_font_size_override("font_size", 17)
+		val.add_theme_color_override("font_color", Color(0.7, 0.95, 0.75))
 		pair.add_child(val)
 		res_labels[key] = val
 
+	# 3행: 치료제 개발 (아이콘 + 게이지 바)
+	var cure_row := HBoxContainer.new()
+	cure_row.add_theme_constant_override("separation", 6)
+	sv.add_child(cure_row)
+	var cure_icon := TextureRect.new()
+	cure_icon.texture = load("res://assets/icons/res-cure.png")
+	cure_icon.custom_minimum_size = Vector2(26, 26)
+	cure_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	cure_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	cure_row.add_child(cure_icon)
+	cure_bar = ProgressBar.new()
+	cure_bar.custom_minimum_size = Vector2(240, 18)
+	cure_bar.max_value = 100.0
+	cure_bar.show_percentage = false
+	cure_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var bar_bg := StyleBoxFlat.new()
+	bar_bg.bg_color = Color(0.05, 0.09, 0.1)
+	bar_bg.border_color = Color(0.3, 0.45, 0.5)
+	bar_bg.set_border_width_all(1)
+	cure_bar.add_theme_stylebox_override("background", bar_bg)
+	var bar_fill := StyleBoxFlat.new()
+	bar_fill.bg_color = Color(0.3, 0.7, 0.85)
+	cure_bar.add_theme_stylebox_override("fill", bar_fill)
+	cure_row.add_child(cure_bar)
+	res_labels["res-cure"] = Label.new()
+	res_labels["res-cure"].add_theme_font_override("font", font_regular)
+	res_labels["res-cure"].add_theme_font_size_override("font_size", 15)
+	res_labels["res-cure"].add_theme_color_override("font_color", Color(0.55, 0.85, 0.95))
+	cure_row.add_child(res_labels["res-cure"])
+
+	# 4행: 수용 인구
 	cure_label = Label.new()
-	cure_label.position = Vector2(18, 84)
-	cure_label.size = Vector2(700, 22)
 	cure_label.add_theme_font_override("font", font_regular)
-	cure_label.add_theme_font_size_override("font_size", 14)
-	cure_label.add_theme_color_override("font_color", Color(0.55, 0.85, 0.95))
-	add_child(cure_label)
+	cure_label.add_theme_font_size_override("font_size", 13)
+	cure_label.add_theme_color_override("font_color", Color(0.5, 0.75, 0.7))
+	sv.add_child(cure_label)
+
+	# 5행: 확장 공사
+	var cons_row := HBoxContainer.new()
+	cons_row.add_theme_constant_override("separation", 6)
+	sv.add_child(cons_row)
 	upgrade_button = _make_button("", font_regular, 13)
-	upgrade_button.position = Vector2(18, 112)
-	upgrade_button.custom_minimum_size = Vector2(300, 34)
+	upgrade_button.custom_minimum_size = Vector2(310, 34)
+	upgrade_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	upgrade_button.pressed.connect(func():
 		GameState.start_construction()
 		_refresh_day()
 	)
-	add_child(upgrade_button)
+	cons_row.add_child(upgrade_button)
 	laborer_minus = _make_button("-", font_bold, 15)
-	laborer_minus.position = Vector2(324, 112)
 	laborer_minus.custom_minimum_size = Vector2(34, 34)
 	laborer_minus.visible = false
 	laborer_minus.pressed.connect(func():
 		GameState.construction_laborers = maxi(0, GameState.construction_laborers - 1)
 		_refresh_day()
 	)
-	add_child(laborer_minus)
+	cons_row.add_child(laborer_minus)
 	laborer_plus = _make_button("+", font_bold, 15)
-	laborer_plus.position = Vector2(362, 112)
 	laborer_plus.custom_minimum_size = Vector2(34, 34)
 	laborer_plus.visible = false
 	laborer_plus.pressed.connect(func():
 		GameState.construction_laborers = mini(GameState.laborer_count(), GameState.construction_laborers + 1)
 		_refresh_day()
 	)
-	add_child(laborer_plus)
+	cons_row.add_child(laborer_plus)
 
 	# 왼쪽 모니터 화면: img(114,250)-(282,378) -> game(135.7,290.5)-(335.7,442.9)
 	var dis_title := Label.new()
@@ -446,7 +504,11 @@ func _on_item_selected(idx: int) -> void:
 	_show_item_popup(iname, info)
 
 func _refresh_day() -> void:
-	day_label.text = "%d일차   생존자 %d/%d   (기한 %d일)" % [GameState.day, mini(GameState.visitors_done + 1, GameState.visitors_total), GameState.visitors_total, maxi(0, 100 - GameState.day)]
+	day_label.text = "%d일차  ·  생존자 %d/%d" % [GameState.day, mini(GameState.visitors_done + 1, GameState.visitors_total), GameState.visitors_total]
+	var left := maxi(0, 100 - GameState.day)
+	deadline_label.text = "기한 %d일" % left
+	deadline_label.add_theme_color_override("font_color", Color(0.95, 0.45, 0.4) if left <= 20 else Color(0.95, 0.75, 0.45))
+	cure_bar.value = GameState.cure_progress
 	res_labels["res-cure"].text = "%.1f%%" % GameState.cure_progress
 	res_labels["res-food"].text = str(GameState.food)
 	res_labels["res-ingredient"].text = str(GameState.ingredients)
