@@ -69,7 +69,8 @@ func create_visitor() -> Dictionary:
 	var uid := _next_uid
 	_next_uid += 1
 	var chances: Dictionary = visitor_config.chances
-	var infected: bool = rng.randf() < chances.infected
+	var infected_rate: float = 0.30 if day <= 30 else (0.45 if day <= 60 else 0.55)
+	var infected: bool = rng.randf() < infected_rate
 	var symptoms: Array = []
 	var symptomatic_chance: float = disease.symptomaticWhenInfected if infected else chances.symptomaticWhenNotInfected
 	if rng.randf() < symptomatic_chance:

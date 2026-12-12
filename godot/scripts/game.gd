@@ -1168,6 +1168,11 @@ func _process(delta: float) -> void:
 		GameState.start_new_visitor()
 		bunker_tab = "quarantine"
 		_on_bunker_info()
+	if "--testfever" in OS.get_cmdline_args() and not _autochat_sent:
+		_autochat_sent = true
+		await get_tree().create_timer(1.0).timeout
+		GameState.visitor["symptoms"] = ["fever"]
+		_load_visitor()
 	if "--testoutbreak" in OS.get_cmdline_args() and not _autochat_sent:
 		_autochat_sent = true
 		await get_tree().create_timer(1.0).timeout
