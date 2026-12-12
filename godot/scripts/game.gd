@@ -27,6 +27,7 @@ var thinking_label: Label
 var llm_button: Button
 var back_button: Button
 var day_label: Label
+var cure_label: Label
 var llm_running := false
 var llm_probe: HTTPRequest
 
@@ -77,6 +78,13 @@ func _ready() -> void:
 	day_label.add_theme_font_size_override("font_size", 26)
 	day_label.add_theme_color_override("font_color", Color(0.85, 0.95, 0.8))
 	add_child(day_label)
+	cure_label = Label.new()
+	cure_label.position = Vector2(18, 56)
+	cure_label.size = Vector2(400, 24)
+	cure_label.add_theme_font_override("font", font_regular)
+	cure_label.add_theme_font_size_override("font_size", 15)
+	cure_label.add_theme_color_override("font_color", Color(0.55, 0.85, 0.95))
+	add_child(cure_label)
 
 	# 왼쪽 모니터 화면: img(114,250)-(282,378) -> game(135.7,290.5)-(335.7,442.9)
 	var dis_title := Label.new()
@@ -371,7 +379,8 @@ func _on_item_selected(idx: int) -> void:
 	_show_item_popup(iname, info)
 
 func _refresh_day() -> void:
-	day_label.text = "%d일차   생존자 %d/%d" % [GameState.day, mini(GameState.visitors_done + 1, GameState.visitors_total), GameState.visitors_total]
+	day_label.text = "%d일차   생존자 %d/%d   (기한 %d일)" % [GameState.day, mini(GameState.visitors_done + 1, GameState.visitors_total), GameState.visitors_total, maxi(0, 100 - GameState.day)]
+	cure_label.text = "치료제 개발 %.1f%%   수용자 %d명 (의사 %d명)" % [GameState.cure_progress, GameState.accepted.size(), GameState.doctor_count()]
 
 func _announce_day() -> void:
 	_add_system_log("— %d일차 —" % GameState.day, Color(0.95, 0.85, 0.4))
@@ -492,7 +501,47 @@ func _add_system_log(text: String, color: Color) -> void:
 	await get_tree().process_frame
 	chat_scroll.scroll_vertical = chat_scroll.get_v_scroll_bar().max_value
 
+func _show_game_over() -> void:
+	var overlay := ColorRect.new()
+	overlay.color = Color(0, 0, 0, 0.92)
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.z_index = 100
+	add_child(overlay)
+	var vb := VBoxContainer.new()
+	vb.set_anchors_preset(Control.PRESET_CENTER)
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 30)
+	overlay.add_child(vb)
+	vb.position = Vector2(400, 330)
+	vb.size = Vector2(800, 240)
+	var title := Label.new()
+	title.text = "100일이 지났습니다"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_override("font", font_large)
+	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_color_override("font_color", Color(0.95, 0.4, 0.35))
+	vb.add_child(title)
+	var body := Label.new()
+	body.text = "치료제 개발은 완료되지 못했습니다.\nZERO-19는 돌연변이를 일으켰고, 인류는 멸망했습니다.\n\n치료제 개발 %.1f%%   수용자 %d명" % [GameState.cure_progress, GameState.accepted.size()]
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_theme_font_override("font", font_regular)
+	body.add_theme_font_size_override("font_size", 18)
+	body.add_theme_color_override("font_color", Color(0.8, 0.85, 0.78))
+	vb.add_child(body)
+	var retry := _make_button("처음부터 다시", font_bold, 17)
+	retry.custom_minimum_size = Vector2(220, 52)
+	retry.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	retry.pressed.connect(func():
+		GameState.start_new_game()
+		get_tree().change_scene_to_file("res://scenes/title.tscn")
+	)
+	vb.add_child(retry)
+
 func _on_next_visitor(day_over: bool = false) -> void:
+	if day_over and GameState.day >= 100:
+		_show_game_over()
+		return
 	if day_over:
 		GameState.start_next_day()
 	else:

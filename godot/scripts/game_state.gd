@@ -275,6 +275,8 @@ func opening_for(v: Dictionary) -> String:
 	return lines.get(v.personality, "입장을 부탁합니다. 필요한 심사는 받겠습니다.")
 
 func judge(choice: String) -> Dictionary:
+	if choice == "accept":
+		accepted.append(visitor)
 	var correct: bool = (choice == "accept") != visitor.infected
 	var truth: String = "실제로 감염되어 있었습니다" if visitor.infected else "감염되어 있지 않았습니다"
 	return {
@@ -321,9 +323,15 @@ func start_new_visitor() -> void:
 var day := 0
 var visitors_total := 0
 var visitors_done := 0
+var accepted: Array = []
+var cure_progress := 0.0
+
+func doctor_count() -> int:
+	return accepted.filter(func(v): return v.job == "의사").size()
 
 func start_next_day() -> void:
 	day += 1
+	cure_progress = minf(100.0, cure_progress + 0.5 * doctor_count())
 	visitors_done = 0
 	visitors_total = rng.randi_range(3, 5)
 	start_new_visitor()
@@ -336,6 +344,8 @@ func start_new_game() -> void:
 	var candidates: Array = config.disease.variants.filter(func(v): return v != disease)
 	disease = pick(candidates if candidates.size() > 0 else config.disease.variants)
 	day = 0
+	accepted = []
+	cure_progress = 0.0
 	start_next_day()
 
 func ensure_llm_running() -> void:
