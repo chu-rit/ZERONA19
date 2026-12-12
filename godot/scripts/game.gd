@@ -951,11 +951,11 @@ func _on_decision(choice: String) -> void:
 		return
 	GameState.decision_made = true
 	var day_over: bool = GameState.complete_visitor()
-	var result: Dictionary = GameState.judge(choice)
-	var decision_text := "수용" if choice == "accept" else "퇴출"
-	_add_system_log("— " + decision_text + " 결정 —", Color(0.95, 0.85, 0.4))
-	_add_system_log(result.message, Color(0.8, 0.95, 0.8))
-	_show_next_button(day_over)
+	GameState.judge(choice)
+	if day_over:
+		_show_next_button(true)
+	else:
+		_on_next_visitor(false)
 
 func _on_quarantine_pressed() -> void:
 	if GameState.decision_made:
@@ -1001,10 +1001,10 @@ func _on_room_chosen(idx: int) -> void:
 	GameState.decision_made = true
 	var day_over: bool = GameState.complete_visitor()
 	GameState.quarantine_visitor(idx)
-	var room_names := ["A", "B", "C", "D", "E", "F"]
-	_add_system_log("— 격리 결정 —", Color(0.95, 0.85, 0.4))
-	_add_system_log("%s은(는) 격리시설 %s실로 이동했습니다. 잠복기가 지날 때까지 지켜봐야 합니다." % [GameState.visitor.name, room_names[idx]], Color(0.95, 0.85, 0.6))
-	_show_next_button(day_over)
+	if day_over:
+		_show_next_button(true)
+	else:
+		_on_next_visitor(false)
 
 func _show_next_button(day_over: bool) -> void:
 	accept_button.disabled = true
