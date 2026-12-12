@@ -330,7 +330,7 @@ var accepted: Array = []
 var cure_progress := 0.0
 var food := 10
 var ingredients := 6
-var med_supplies := 0
+var med_supplies := 3
 var starved_today := 0
 
 func doctor_count() -> int:
@@ -379,6 +379,33 @@ func start_construction() -> void:
 
 func effective_laborers() -> int:
 	return mini(construction_laborers, laborer_count())
+
+# 진단 도구: 사용할 때마다 의료물품 1 소비. 무증상 감염자는 정상 수치가 나온다
+func measure(tool: String) -> String:
+	if med_supplies <= 0 or visitor.is_empty():
+		return ""
+	med_supplies -= 1
+	var result := ""
+	if tool == "thermometer":
+		if "fever" in visitor.symptoms:
+			result = "체온 측정: %.1f°C — 고열" % rng.randf_range(37.9, 39.6)
+		else:
+			result = "체온 측정: %.1f°C — 정상" % rng.randf_range(36.2, 37.3)
+	elif tool == "spo2":
+		if "breathingDifficulty" in visitor.symptoms:
+			result = "산소포화도 측정: %d%% — 저산소증" % rng.randi_range(86, 93)
+		else:
+			result = "산소포화도 측정: %d%% — 정상" % rng.randi_range(96, 99)
+	elif tool == "bp":
+		if "dehydration" in visitor.symptoms or "vomiting" in visitor.symptoms:
+			result = "혈압 측정: %d/%d — 저혈압" % [rng.randi_range(82, 95), rng.randi_range(50, 60)]
+		elif rng.randf() < 0.2:
+			result = "혈압 측정: %d/%d — 약간 높음 (긴장성일 수 있음)" % [rng.randi_range(135, 150), rng.randi_range(85, 95)]
+		else:
+			result = "혈압 측정: %d/%d — 정상" % [rng.randi_range(105, 125), rng.randi_range(65, 80)]
+	if result != "":
+		messages.append({ "role": "user", "content": "(심사관이 측정을 했다. %s)" % result })
+	return result
 
 func start_next_day() -> void:
 	day += 1
@@ -429,7 +456,7 @@ func start_new_game() -> void:
 	cure_progress = 0.0
 	food = 10
 	ingredients = 6
-	med_supplies = 0
+	med_supplies = 3
 	starved_today = 0
 	bunker_level = 1
 	construction_active = false

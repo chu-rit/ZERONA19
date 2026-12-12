@@ -31,6 +31,7 @@ var cure_label: Label
 var upgrade_button: Button
 var laborer_minus: Button
 var laborer_plus: Button
+var tool_buttons: Array[Button] = []
 var llm_running := false
 var llm_probe: HTTPRequest
 
@@ -247,6 +248,18 @@ func _ready() -> void:
 	expel_button.pressed.connect(func(): _on_decision("expel"))
 	add_child(expel_button)
 
+	# 진단 도구 3종 (좌하단)
+	var tool_defs := [["thermometer", "체온계"], ["bp", "혈압계"], ["spo2", "산소포화도"]]
+	for i in range(3):
+		var tb := _make_button(tool_defs[i][1], font_bold, 15)
+		tb.position = Vector2(18 + i * 158, 820)
+		tb.custom_minimum_size = Vector2(150, 56)
+		tb.add_theme_color_override("font_color", Color(0.6, 0.85, 0.95))
+		var tid: String = tool_defs[i][0]
+		tb.pressed.connect(func(): _on_measure(tid))
+		add_child(tb)
+		tool_buttons.append(tb)
+
 
 	_load_visitor()
 	_announce_day()
@@ -419,6 +432,8 @@ func _refresh_day() -> void:
 	laborer_minus.visible = GameState.construction_active
 	laborer_plus.visible = GameState.construction_active
 	accept_button.disabled = GameState.decision_made or GameState.accepted.size() >= GameState.capacity()
+	for tb in tool_buttons:
+		tb.disabled = GameState.decision_made or GameState.med_supplies <= 0
 
 func _announce_day() -> void:
 	_add_system_log("— %d일차 —" % GameState.day, Color(0.95, 0.85, 0.4))
@@ -473,6 +488,14 @@ func _add_bubble(text: String, is_player: bool) -> void:
 	row.add_child(panel)
 	await get_tree().process_frame
 	chat_scroll.scroll_vertical = chat_scroll.get_v_scroll_bar().max_value
+
+func _on_measure(tool: String) -> void:
+	if GameState.decision_made or GameState.med_supplies <= 0:
+		return
+	var result: String = GameState.measure(tool)
+	if result != "":
+		_add_system_log(result, Color(0.6, 0.85, 0.95))
+		_refresh_day()
 
 func _on_send(text: String) -> void:
 	text = text.strip_edges()
