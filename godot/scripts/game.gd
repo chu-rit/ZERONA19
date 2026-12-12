@@ -119,8 +119,8 @@ func _ready() -> void:
 	# 중앙 모니터 화면: img(409,119)-(922,492) -> game(486.9,134.5)-(1097.6,578.6)
 	# 화면 안쪽 여백 14px: 캠 피드 46%, OSD 나머지
 	portrait = TextureRect.new()
-	portrait.position = Vector2(500.9, 148.5)
-	portrait.size = Vector2(268, 416)
+	portrait.position = Vector2(500.9, 222.5)
+	portrait.size = Vector2(268, 268)
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	var scanline := ShaderMaterial.new()
