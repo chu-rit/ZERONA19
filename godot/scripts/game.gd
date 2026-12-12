@@ -415,7 +415,11 @@ func _make_panel(alpha: float = 0.85) -> PanelContainer:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER] and not input.has_focus():
+		if event.keycode in [KEY_ENTER, KEY_KP_ENTER] and event.alt_pressed:
+			var fullscreen := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if fullscreen else DisplayServer.WINDOW_MODE_FULLSCREEN)
+			get_viewport().set_input_as_handled()
+		elif event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER] and not input.has_focus():
 			input.grab_focus()
 			get_viewport().set_input_as_handled()
 
