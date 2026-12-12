@@ -26,6 +26,7 @@ var expel_button: Button
 var thinking_label: Label
 var llm_button: Button
 var back_button: Button
+var day_label: Label
 var llm_running := false
 var llm_probe: HTTPRequest
 
@@ -67,6 +68,15 @@ func _ready() -> void:
 	back_button.custom_minimum_size = Vector2(110, 36)
 	back_button.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/title.tscn"))
 	util_row.add_child(back_button)
+
+	# 상단 좌측: 일차 표시
+	day_label = Label.new()
+	day_label.position = Vector2(18, 14)
+	day_label.size = Vector2(320, 40)
+	day_label.add_theme_font_override("font", font_large)
+	day_label.add_theme_font_size_override("font_size", 26)
+	day_label.add_theme_color_override("font_color", Color(0.85, 0.95, 0.8))
+	add_child(day_label)
 
 	# 왼쪽 모니터 화면: img(114,250)-(282,378) -> game(135.7,290.5)-(335.7,442.9)
 	var dis_title := Label.new()
@@ -202,6 +212,7 @@ func _ready() -> void:
 
 
 	_load_visitor()
+	_announce_day()
 	_show_opening()
 	llm_probe = HTTPRequest.new()
 	add_child(llm_probe)
@@ -359,7 +370,15 @@ func _on_item_selected(idx: int) -> void:
 	item_detail.text = "[" + iname + "] " + info.get("desc", "").split(".")[0] + "."
 	_show_item_popup(iname, info)
 
+func _refresh_day() -> void:
+	day_label.text = "%d일차   생존자 %d/%d" % [GameState.day, mini(GameState.visitors_done + 1, GameState.visitors_total), GameState.visitors_total]
+
+func _announce_day() -> void:
+	_add_system_log("— %d일차 —" % GameState.day, Color(0.95, 0.85, 0.4))
+	_add_system_log("오늘은 %d명의 생존자가 찾아왔습니다." % GameState.visitors_total, Color(0.8, 0.95, 0.8))
+
 func _load_visitor() -> void:
+	_refresh_day()
 	var v: Dictionary = GameState.public_visitor()
 	portrait.texture = load(v.portrait)
 	osd_right.text = "이름  %s\n나이  %d세\n직업  %s\n\n인상\n%s\n\n외견\n%s" % [v.name, v.age, v.jobClaim, v.impression, v.visibleSigns]
@@ -426,6 +445,7 @@ func _on_decision(choice: String) -> void:
 	if GameState.decision_made:
 		return
 	GameState.decision_made = true
+	var day_over: bool = GameState.complete_visitor()
 	var result: Dictionary = GameState.judge(choice)
 	var decision_text := "수용" if choice == "accept" else "퇴출"
 	_add_system_log("— " + decision_text + " 결정 —", Color(0.95, 0.85, 0.4))
@@ -436,9 +456,9 @@ func _on_decision(choice: String) -> void:
 	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	btn_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	chat_log.add_child(btn_row)
-	var next_btn := _make_button("다음 생존자", font_bold, 15)
+	var next_btn := _make_button("하루 종료" if day_over else "다음 생존자", font_bold, 15)
 	next_btn.custom_minimum_size = Vector2(220, 44)
-	next_btn.pressed.connect(_on_next_visitor)
+	next_btn.pressed.connect(_on_next_visitor.bind(day_over))
 	btn_row.add_child(next_btn)
 	await get_tree().process_frame
 	chat_scroll.scroll_vertical = chat_scroll.get_v_scroll_bar().max_value
@@ -472,13 +492,18 @@ func _add_system_log(text: String, color: Color) -> void:
 	await get_tree().process_frame
 	chat_scroll.scroll_vertical = chat_scroll.get_v_scroll_bar().max_value
 
-func _on_next_visitor() -> void:
-	GameState.start_new_visitor()
+func _on_next_visitor(day_over: bool = false) -> void:
+	if day_over:
+		GameState.start_next_day()
+	else:
+		GameState.start_new_visitor()
 	accept_button.disabled = false
 	expel_button.disabled = false
 	for child in chat_log.get_children():
 		child.queue_free()
 	_load_visitor()
+	if day_over:
+		_announce_day()
 	_show_opening()
 
 func _check_llm_status() -> void:

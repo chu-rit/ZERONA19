@@ -318,10 +318,25 @@ func start_new_visitor() -> void:
 	messages = [{ "role": "system", "content": system_prompt_for(visitor) }]
 	decision_made = false
 
+var day := 0
+var visitors_total := 0
+var visitors_done := 0
+
+func start_next_day() -> void:
+	day += 1
+	visitors_done = 0
+	visitors_total = rng.randi_range(3, 5)
+	start_new_visitor()
+
+func complete_visitor() -> bool:
+	visitors_done += 1
+	return visitors_done >= visitors_total
+
 func start_new_game() -> void:
 	var candidates: Array = config.disease.variants.filter(func(v): return v != disease)
 	disease = pick(candidates if candidates.size() > 0 else config.disease.variants)
-	start_new_visitor()
+	day = 0
+	start_next_day()
 
 func ensure_llm_running() -> void:
 	var probe := HTTPRequest.new()
