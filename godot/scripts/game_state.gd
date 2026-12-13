@@ -19,6 +19,8 @@ var rng := RandomNumberGenerator.new()
 
 # 난이도: 1 이지 ~ 5 헬. 치료제 속도는 기한에 비례해 자동 스케일 (30일 기준 의사 1.0%/일)
 var difficulty := 1
+var bgm_saved_volume := 0.5
+var sfx_saved_volume := 0.5
 const DIFFICULTIES := {
 	1: {"dname": "이지", "deadline": 30, "asymptomatic": false, "false_negative": false,
 		"curve": [0.30, 0.45, 0.55], "spread": 0.33,

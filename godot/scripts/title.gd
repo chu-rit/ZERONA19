@@ -34,6 +34,8 @@ var bgm_segs: Array[Button] = []
 var sfx_segs: Array[Button] = []
 var bgm_pct: Label
 var sfx_pct: Label
+var bgm_mute_btn: Button
+var sfx_mute_btn: Button
 var fs_off_btn: Button
 var fs_on_btn: Button
 var diff_panel: Panel
@@ -588,14 +590,28 @@ func _build_level_row(parent: Control, label_text: String, y: float, is_bgm: boo
 		seg.pressed.connect(func() -> void: _on_level_pressed(is_bgm, float(step) / float(LEVEL_STEPS)))
 		parent.add_child(seg)
 		segs.append(seg)
-	var pct := _settings_label("0%", 18, COL_SET_PCT, Rect2(543, y - 2.0, 90, 30), menu_font)
+	var pct := _settings_label("0%", 18, COL_SET_PCT, Rect2(541, y - 2.0, 52, 30), menu_font)
 	parent.add_child(pct)
+	var mute := Button.new()
+	mute.position = Vector2(600, y - 1.0)
+	mute.size = Vector2(88, 32)
+	mute.focus_mode = Control.FOCUS_NONE
+	mute.add_theme_font_override("font", settings_small_font)
+	mute.add_theme_font_size_override("font_size", 14)
+	mute.add_theme_color_override("font_color", COL_SET_TEXT)
+	mute.add_theme_stylebox_override("normal", _settings_button_style(COL_SET_BTN_FILL, COL_SET_BTN_EDGE))
+	mute.add_theme_stylebox_override("hover", _settings_button_style(Color(0.20, 0.29, 0.23), Color(0.56, 0.80, 0.59)))
+	mute.add_theme_stylebox_override("pressed", _settings_button_style(Color(0.11, 0.17, 0.13), Color(0.56, 0.80, 0.59)))
+	mute.pressed.connect(func() -> void: _on_mute_pressed(is_bgm))
+	parent.add_child(mute)
 	if is_bgm:
 		bgm_segs = segs
 		bgm_pct = pct
+		bgm_mute_btn = mute
 	else:
 		sfx_segs = segs
 		sfx_pct = pct
+		sfx_mute_btn = mute
 
 func _refresh_settings_ui() -> void:
 	if settings_panel == null:
@@ -606,6 +622,7 @@ func _refresh_settings_ui() -> void:
 		bgm_pct.text = "%d%%" % roundi(GameState.bgm_volume * 100.0)
 	if sfx_pct != null:
 		sfx_pct.text = "%d%%" % roundi(GameState.sfx_volume * 100.0)
+	_refresh_mute_buttons()
 	_refresh_fs_btn()
 
 func _refresh_level_row(segs: Array[Button], value: float) -> void:
@@ -628,6 +645,27 @@ func _led_style(on: bool, hover := false) -> StyleBoxFlat:
 	if hover:
 		st.bg_color = st.bg_color.lightened(0.10)
 	return st
+
+func _refresh_mute_buttons() -> void:
+	if bgm_mute_btn != null:
+		bgm_mute_btn.text = "음소거" if GameState.bgm_volume > 0.0 else "소리 켜기"
+	if sfx_mute_btn != null:
+		sfx_mute_btn.text = "음소거" if GameState.sfx_volume > 0.0 else "소리 켜기"
+
+func _on_mute_pressed(is_bgm: bool) -> void:
+	if is_bgm:
+		if GameState.bgm_volume > 0.0:
+			GameState.bgm_saved_volume = GameState.bgm_volume
+			_on_level_pressed(true, 0.0)
+		else:
+			_on_level_pressed(true, GameState.bgm_saved_volume)
+	else:
+		if GameState.sfx_volume > 0.0:
+			GameState.sfx_saved_volume = GameState.sfx_volume
+			_on_level_pressed(false, 0.0)
+		else:
+			_on_level_pressed(false, GameState.sfx_saved_volume)
+	_refresh_mute_buttons()
 
 func _on_level_pressed(is_bgm: bool, v: float) -> void:
 	# 켜진 단계를 다시 누르면 음소거(0) — LED 바라 최소 1단만 있으면 뮤트 불가라 토글 필요
