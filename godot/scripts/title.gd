@@ -41,6 +41,7 @@ var diff_backdrop: ColorRect
 var cont_panel: Panel
 var cont_backdrop: ColorRect
 var cont_list: VBoxContainer
+var diff_pending := false
 
 var rain_frames: Array[Texture2D] = []
 var door_frames: Array[Texture2D] = []
@@ -280,7 +281,11 @@ func _process(delta: float) -> void:
 			door_index = step
 			bg.texture = door_frames[step - 1]
 		if door_timer > DOOR_TO_GAME_DELAY:
-			get_tree().change_scene_to_file("res://scenes/game.tscn")
+			if diff_pending:
+				if diff_panel == null or not diff_panel.visible:
+					_open_difficulty()
+			else:
+				get_tree().change_scene_to_file("res://scenes/game.tscn")
 		return
 
 	frame_timer += delta
@@ -875,7 +880,11 @@ func _on_difficulty_picked(lv: int) -> void:
 	GameState.difficulty = lv
 	GameState.start_new_game()
 	_close_difficulty()
-	_on_start_pressed()
+	if diff_pending:
+		diff_pending = false
+		get_tree().change_scene_to_file("res://scenes/game.tscn")
+	else:
+		_on_start_pressed()
 
 func _open_continue() -> void:
 	if cont_panel == null:
@@ -972,7 +981,8 @@ func _close_continue() -> void:
 func _activate(index: int) -> void:
 	match index:
 		0:
-			_open_difficulty()
+			diff_pending = true
+			_on_start_pressed()
 		1:
 			_open_continue()
 		2:
@@ -1007,6 +1017,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if diff_panel != null and diff_panel.visible:
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 			_close_difficulty()
+			if diff_pending:
+				diff_pending = false
+				get_tree().reload_current_scene()
 			get_viewport().set_input_as_handled()
 		return
 	if settings_panel != null and settings_panel.visible:
