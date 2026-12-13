@@ -630,6 +630,10 @@ func _led_style(on: bool, hover := false) -> StyleBoxFlat:
 	return st
 
 func _on_level_pressed(is_bgm: bool, v: float) -> void:
+	# 켜진 단계를 다시 누르면 음소거(0) — LED 바라 최소 1단만 있으면 뮤트 불가라 토글 필요
+	var cur: float = GameState.bgm_volume if is_bgm else GameState.sfx_volume
+	if absf(v - cur) < 0.001:
+		v = 0.0
 	if is_bgm:
 		_on_bgm_changed(v)
 		_refresh_level_row(bgm_segs, v)
