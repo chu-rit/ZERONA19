@@ -745,7 +745,9 @@ func _row_y(index: int) -> float:
 
 func _frame_y(index: int) -> float:
 	# shortcut: 프레임 이미지의 텍스트 구멍이 캔버스 중심보다 아래라 2.5px 보정 — 이미지 재생성 시 제거
-	return _row_y(index) + (MENU_ROW_HEIGHT - FRAME_SIZE.y) / 2.0 - 2.5
+	# 맨 위(새 게임)는 위에 겹치는 행이 없어 낮아 보이는 착시라 추가 보정
+	var extra := 2.5 if index == 0 else 0.0
+	return _row_y(index) + (MENU_ROW_HEIGHT - FRAME_SIZE.y) / 2.0 - 2.5 - extra
 
 func _menu_input_allowed() -> bool:
 	return menu_root != null and menu_root.visible and not playing_door and glitch_timer < 0.0 and (settings_panel == null or not settings_panel.visible) and (diff_panel == null or not diff_panel.visible)
