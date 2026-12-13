@@ -156,7 +156,7 @@ func _ready() -> void:
 	cure_row.add_theme_constant_override("separation", 6)
 	sv.add_child(cure_row)
 	var cure_icon := TextureRect.new()
-	cure_icon.tooltip_text = "치료제 개발 — 의사 1명 +0.3%/일, 간호사 1명 +0.1%/일. 기한 안에 100%를 채우는 것이 목표"
+	cure_icon.tooltip_text = "치료제 개발 — 의사 1명 +1.0%/일, 간호사 1명 +0.3%/일. 기한 안에 100%를 채우는 것이 목표"
 	cure_icon.texture = load("res://assets/icons/res-cure.png")
 	cure_icon.custom_minimum_size = Vector2(26, 26)
 	cure_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -725,7 +725,7 @@ func _on_item_selected(idx: int) -> void:
 
 func _refresh_day() -> void:
 	day_label.text = "%d일차  ·  생존자 %d/%d" % [GameState.day, mini(GameState.visitors_done + 1, GameState.visitors_total), GameState.visitors_total]
-	var left := maxi(0, 100 - GameState.day)
+	var left := maxi(0, 30 - GameState.day)
 	deadline_label.text = "D-%d" % left
 	deadline_label.add_theme_color_override("font_color", Color(0.95, 0.45, 0.4) if left <= 20 else Color(0.95, 0.75, 0.45))
 	cure_bar.value = GameState.cure_progress
@@ -1068,7 +1068,7 @@ func _show_game_over() -> void:
 	vb.position = Vector2(400, 330)
 	vb.size = Vector2(800, 240)
 	var title := Label.new()
-	title.text = "100일이 지났습니다"
+	title.text = "30일이 지났습니다"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_override("font", font_large)
 	title.add_theme_font_size_override("font_size", 34)
@@ -1108,7 +1108,7 @@ func _on_next_visitor(day_over: bool = false) -> void:
 		_add_system_log("증상이 발현한 주민을 방치한 채 하루를 끝낼 수 없습니다 — 격리하거나 퇴출시키세요.", Color(0.95, 0.55, 0.5))
 		_show_outbreak_popup()
 		return
-	if day_over and GameState.day >= 100:
+	if day_over and GameState.day >= 30:
 		_show_game_over()
 		return
 	_ensure_fade_rect()

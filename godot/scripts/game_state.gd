@@ -77,7 +77,7 @@ func pick_job() -> String:
 	if med_supplies < 8:
 		weights["간호사"] *= 2.0
 	# 치료제: day에 비례한 선형 기대치보다 10%p 이상 뒤처지면 의료진 부스트
-	if cure_progress < day - 10:
+	if cure_progress < day * 3.33 - 10:
 		weights["의사"] *= 3.0
 		weights["간호사"] *= 1.5
 	var total := 0.0
@@ -94,7 +94,7 @@ func create_visitor() -> Dictionary:
 	var uid := _next_uid
 	_next_uid += 1
 	var chances: Dictionary = visitor_config.chances
-	var infected_rate: float = 0.30 if day <= 30 else (0.45 if day <= 60 else 0.55)
+	var infected_rate: float = 0.30 if day <= 10 else (0.45 if day <= 20 else 0.55)
 	var infected: bool = rng.randf() < infected_rate
 	var symptoms: Array = []
 	# 이지모드: 감염자는 무조건 증상 보유 (무증상 보균자 없음). symptomaticWhenInfected는 하드용
@@ -548,7 +548,7 @@ func start_next_day() -> void:
 	day += 1
 	bunker_upgraded_today = false
 	quarantine_upgraded_today = false
-	cure_progress = minf(100.0, cure_progress + 0.3 * doctor_count() + 0.1 * nurse_count())
+	cure_progress = minf(100.0, cure_progress + 1.0 * doctor_count() + 0.3 * nurse_count())
 	# 간호사: 의료물품 2 생산
 	med_supplies += 3 * nurse_count()
 	# 농부: 식재료 2 생산
