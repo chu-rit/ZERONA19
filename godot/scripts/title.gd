@@ -654,7 +654,6 @@ func _refresh_mute_buttons() -> void:
 		var btn: TextureButton = pair[0]
 		if btn != null:
 			btn.texture_normal = _tex_sound_on if pair[1] > 0.0 else _tex_sound_off
-			btn.tooltip_text = "음소거" if pair[1] > 0.0 else "소리 켜기"
 
 func _on_mute_pressed(is_bgm: bool) -> void:
 	if is_bgm:
