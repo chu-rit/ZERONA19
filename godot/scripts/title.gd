@@ -36,7 +36,7 @@ var bgm_pct: Label
 var sfx_pct: Label
 var fs_off_btn: Button
 var fs_on_btn: Button
-var diff_panel: PanelContainer
+var diff_panel: Panel
 var diff_backdrop: ColorRect
 
 var rain_frames: Array[Texture2D] = []
@@ -743,108 +743,121 @@ func _on_row_pressed(index: int) -> void:
 	_activate(index)
 
 const DIFF_DESC := {
-	1: ["처음 플레이에 적합", "기한 30일 · 무증상 보균자 없음\n넉넉한 시작 자원 · 감염률 30~55%"],
-	2: ["표준적인 생존 경험", "기한 45일 · 무증상 보균자 등장\n대신 격리시설 확장 비용 저렴"],
-	3: ["긴장된 생존", "기한 60일 · 감염률 상승 (35~60%)\n전파 위험 증가 · 시작 자원 감소"],
-	4: ["극한의 스크리닝", "기한 80일 · 검사 위음성 존재\n감염률 40~65% · 높은 전파율"],
-	5: ["생존을 장담할 수 없음", "기한 100일 · 검사 위음성 · 최악의 전파율\n격리 확장 비쌈 · 최소한의 자원"],
+	1: ["처음 플레이에 적합", "기한 30일\n무증상 보균자 없음\n시작 자원 넉넉함\n감염률 30~55% · 전파율 33%\n치료제 개발 속도 빠름"],
+	2: ["표준적인 생존 경험", "기한 45일\n무증상 보균자 등장\n대신 격리시설 확장 비용 저렴\n감염률 30~55% · 전파율 40%"],
+	3: ["긴장된 생존", "기한 60일\n무증상 보균자 등장\n감염률 35~60% · 전파율 50%\n시작 자원 감소"],
+	4: ["극한의 스크리닝", "기한 80일\n검사 위음성 존재\n감염률 40~65% · 전파율 60%\n시작 자원 부족"],
+	5: ["생존을 장담할 수 없음", "기한 100일\n검사 위음성 존재\n감염률 45~70% · 전파율 70%\n격리 확장 비쌈 · 최소한의 자원"],
 }
 
 func _open_difficulty() -> void:
 	if diff_panel == null:
+		# 전체화면 오버레이: 배경을 거의 불투명하게 덮고 카드 5장을 가로로
 		diff_backdrop = ColorRect.new()
-		diff_backdrop.color = Color(0.024, 0.035, 0.031, 0.78)
+		diff_backdrop.color = Color(0.012, 0.02, 0.016, 0.96)
 		diff_backdrop.position = Vector2.ZERO
 		diff_backdrop.size = Vector2(1600, 900)
 		diff_backdrop.z_index = 44
 		diff_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
-		diff_backdrop.gui_input.connect(func(ev: InputEvent) -> void:
-			if ev is InputEventMouseButton and ev.pressed:
-				_close_difficulty()
-		)
 		add_child(diff_backdrop)
 
-		diff_panel = PanelContainer.new()
-		diff_panel.position = Vector2(470, 118)
-		diff_panel.size = Vector2(660, 664)
+		diff_panel = Panel.new()
+		diff_panel.position = Vector2.ZERO
+		diff_panel.size = Vector2(1600, 900)
 		diff_panel.z_index = 45
-		diff_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-		var pst := StyleBoxFlat.new()
-		pst.bg_color = COL_SET_BOX_FILL
-		pst.border_color = COL_SET_BOX_EDGE
-		pst.set_border_width_all(2)
-		pst.set_corner_radius_all(0)
-		pst.content_margin_left = 28
-		pst.content_margin_right = 28
-		pst.content_margin_top = 22
-		pst.content_margin_bottom = 22
-		diff_panel.add_theme_stylebox_override("panel", pst)
-		var vb := VBoxContainer.new()
-		vb.add_theme_constant_override("separation", 10)
-		diff_panel.add_child(vb)
+		diff_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var empty_sb := StyleBoxEmpty.new()
+		diff_panel.add_theme_stylebox_override("panel", empty_sb)
+
 		var head := Label.new()
 		head.text = "난이도 선택"
 		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		head.position = Vector2(0, 42)
+		head.size = Vector2(1600, 44)
 		head.add_theme_font_override("font", menu_font)
-		head.add_theme_font_size_override("font_size", 26)
+		head.add_theme_font_size_override("font_size", 34)
 		head.add_theme_color_override("font_color", COL_SET_CREAM)
-		vb.add_child(head)
+		head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		diff_panel.add_child(head)
 		var sub := Label.new()
-		sub.text = "한 번 선택하면 해당 플레이 동안 유지됩니다"
+		sub.text = "한 번 선택하면 해당 플레이 동안 유지됩니다   ·   ESC: 돌아가기"
 		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sub.position = Vector2(0, 94)
+		sub.size = Vector2(1600, 24)
 		sub.add_theme_font_override("font", settings_small_font)
-		sub.add_theme_font_size_override("font_size", 14)
+		sub.add_theme_font_size_override("font_size", 15)
 		sub.add_theme_color_override("font_color", COL_SET_NOTE)
-		vb.add_child(sub)
-		for lv in [1, 2, 3, 4, 5]:
-			vb.add_child(_build_diff_row(lv))
-		var back := Button.new()
-		back.text = "돌아가기"
-		back.focus_mode = Control.FOCUS_NONE
-		back.custom_minimum_size = Vector2(0, 40)
-		back.add_theme_font_override("font", menu_font)
-		back.add_theme_font_size_override("font_size", 17)
-		back.add_theme_stylebox_override("normal", _settings_button_style(COL_SET_BTN_FILL, COL_SET_BTN_EDGE))
-		back.add_theme_stylebox_override("hover", _settings_button_style(Color(0.20, 0.29, 0.23), Color(0.56, 0.80, 0.59)))
-		back.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-		back.add_theme_color_override("font_color", COL_SET_CREAM)
-		back.pressed.connect(_close_difficulty)
-		vb.add_child(back)
+		sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		diff_panel.add_child(sub)
+
+		var card_w := 280.0
+		var gap := 16.0
+		var total_w: float = card_w * 5 + gap * 4
+		var x0: float = (1600.0 - total_w) / 2.0
+		for i in range(5):
+			var card := _build_diff_card(i + 1)
+			card.position = Vector2(x0 + i * (card_w + gap), 140)
+			diff_panel.add_child(card)
 		add_child(diff_panel)
 	diff_backdrop.visible = true
 	diff_panel.visible = true
 
-func _build_diff_row(lv: int) -> Button:
+func _build_diff_card(lv: int) -> Button:
 	var d: Dictionary = GameState.DIFFICULTIES[lv]
+	var tone: Color = COL_SET_CREAM if lv <= 2 else (Color(0.95, 0.75, 0.45) if lv <= 4 else Color(0.95, 0.45, 0.4))
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(0, 92)
-	b.add_theme_stylebox_override("normal", _settings_button_style(Color(0.09, 0.13, 0.105), COL_SET_BOX_EDGE))
-	b.add_theme_stylebox_override("hover", _settings_button_style(Color(0.16, 0.24, 0.185), Color(0.56, 0.80, 0.59)))
-	b.add_theme_stylebox_override("pressed", _settings_button_style(Color(0.11, 0.17, 0.13), Color(0.56, 0.80, 0.59)))
+	b.size = Vector2(280, 668)
+	b.add_theme_stylebox_override("normal", _settings_button_style(Color(0.055, 0.082, 0.068, 0.92), COL_SET_BOX_EDGE))
+	b.add_theme_stylebox_override("hover", _settings_button_style(Color(0.13, 0.19, 0.15, 0.95), tone))
+	b.add_theme_stylebox_override("pressed", _settings_button_style(Color(0.09, 0.14, 0.11, 0.95), tone))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.pressed.connect(_on_difficulty_picked.bind(lv))
-	var vb := VBoxContainer.new()
-	vb.position = Vector2(16, 10)
-	vb.size = Vector2(570, 74)
-	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vb.add_theme_constant_override("separation", 4)
-	b.add_child(vb)
+
+	var img := TextureRect.new()
+	var tex_path := "res://assets/title/diff-%d.png" % lv
+	if ResourceLoader.exists(tex_path):
+		img.texture = load(tex_path)
+	img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	img.position = Vector2(8, 8)
+	img.size = Vector2(264, 364)
+	img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(img)
+
 	var t := Label.new()
-	t.text = "%d. %s — %s" % [lv, d.dname, DIFF_DESC[lv][0]]
+	t.text = "%d. %s" % [lv, d.dname]
+	t.position = Vector2(14, 384)
+	t.size = Vector2(252, 34)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	t.add_theme_font_override("font", menu_font)
-	t.add_theme_font_size_override("font_size", 20)
-	var tone: Color = COL_SET_CREAM if lv <= 2 else (Color(0.95, 0.75, 0.45) if lv <= 4 else Color(0.95, 0.45, 0.4))
+	t.add_theme_font_size_override("font_size", 24)
 	t.add_theme_color_override("font_color", tone)
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vb.add_child(t)
+	b.add_child(t)
+
+	var st := Label.new()
+	st.text = DIFF_DESC[lv][0]
+	st.position = Vector2(14, 420)
+	st.size = Vector2(252, 24)
+	st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	st.add_theme_font_override("font", settings_small_font)
+	st.add_theme_font_size_override("font_size", 14)
+	st.add_theme_color_override("font_color", COL_SET_NOTE)
+	st.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(st)
+
 	var desc := Label.new()
 	desc.text = DIFF_DESC[lv][1]
+	desc.position = Vector2(16, 456)
+	desc.size = Vector2(248, 200)
+	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.add_theme_font_override("font", settings_small_font)
 	desc.add_theme_font_size_override("font_size", 14)
 	desc.add_theme_color_override("font_color", COL_SET_TEXT)
 	desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vb.add_child(desc)
+	b.add_child(desc)
 	return b
 
 func _close_difficulty() -> void:
