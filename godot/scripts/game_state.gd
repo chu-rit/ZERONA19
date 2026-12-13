@@ -99,6 +99,15 @@ func symptom_label(id: String) -> String:
 
 var _next_uid := 1
 
+# 게임당 이름 주머니 — 비복원 추출이라 같은 게임에서 이름 중복 없음
+var name_bag: Array = []
+
+func draw_name() -> String:
+	if name_bag.is_empty():
+		name_bag = visitor_config.names_male + visitor_config.names_female
+		name_bag.shuffle()
+	return name_bag.pop_back()
+
 const JOB_WEIGHTS := {"의사": 12, "간호사": 14, "기술자": 14, "요리사": 17, "농부": 20, "일반 노동자": 23}
 
 func pick_job() -> String:
@@ -151,7 +160,7 @@ func create_visitor() -> Dictionary:
 	var job: String = pick_job()
 	var other_jobs: Array = visitor_config.jobs.filter(func(item): return item != job)
 	var lies: bool = rng.randf() < chances.liesAboutJob
-	var vname: String = pick(visitor_config.names)
+	var vname: String = draw_name()
 	var personality: String = pick(visitor_config.personalities)
 	var age := rng.randi_range(int(visitor_config.age.min), int(visitor_config.age.max))
 	var picked: Dictionary = pick_portrait_for(vname, age, personality)
@@ -229,8 +238,6 @@ const PHOTO_FAMILIES := [
 	"아버지 최만수, 어머니 김옥희, 여동생 세정",
 ]
 
-const FEMALE_NAMES := ["이서연", "최지우", "윤채원", "한수진"]
-
 # 초상화별 나이대 (생성 시 설정한 나이 기준)
 const PORTRAIT_AGES := {
 	"male": {1: [18, 28], 2: [45, 58], 3: [58, 68], 4: [28, 38], 5: [38, 48], 6: [18, 28], 7: [28, 38], 8: [45, 58], 9: [18, 28], 10: [28, 35], 11: [28, 38], 12: [38, 48]},
@@ -245,7 +252,7 @@ const PORTRAIT_PERS := {
 
 func pick_portrait_for(vname: String, age: int, personality: String) -> Dictionary:
 	# 랜덤으로 정해진 나이/성격에 가장 어울리는 초상화를 고른다
-	var gender := "female" if vname in FEMALE_NAMES else "male"
+	var gender := "female" if vname in visitor_config.names_female else "male"
 	var best: Array = []
 	var best_score := 9999.0
 	for index in range(1, 13):
@@ -706,6 +713,8 @@ func start_new_game() -> void:
 	var candidates: Array = config.disease.variants.filter(func(v): return v != disease)
 	disease = pick(candidates if candidates.size() > 0 else config.disease.variants)
 	day = 0
+	name_bag = visitor_config.names_male + visitor_config.names_female
+	name_bag.shuffle()
 	accepted = []
 	for j in visitor_config.jobs.filter(func(x): return x != "일반 노동자"):
 		var member := create_visitor()
@@ -765,6 +774,7 @@ func _make_save_data() -> Dictionary:
 		"visitor": _resident_to_save(visitor) if not visitor.is_empty() else {},
 		"starved_today": starved_today,
 		"next_uid": _next_uid,
+		"name_bag": name_bag,
 	}
 	return data
 
@@ -831,6 +841,9 @@ func load_slot(n: int) -> bool:
 			v["contacts"] = rebuilt
 	starved_today = int(data.get("starved_today", 0))
 	_next_uid = int(data.get("next_uid", 1000))
+	name_bag = []
+	for nm in data.get("name_bag", []):
+		name_bag.append(nm)
 	# 하루 초기 상태로 복원 — 그날 진행은 처음부터 다시 (첫 방문자는 스냅샷 그대로)
 	visitors_done = 0
 	visitor = data.get("visitor", {})
