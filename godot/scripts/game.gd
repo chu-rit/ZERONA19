@@ -662,6 +662,17 @@ func _refresh_bunker_popup() -> void:
 				)
 				row.add_child(exp)
 		return
+	# 관리자(플레이어)도 생존자 — 목록 맨 위에 고정 표시, 격리/퇴출 대상 아님
+	var mrow := HBoxContainer.new()
+	mrow.add_theme_constant_override("separation", 8)
+	bunker_list.add_child(mrow)
+	var minfo := Label.new()
+	minfo.text = "나   —   벙커 관리자   [본인]"
+	minfo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	minfo.add_theme_font_override("font", font_regular)
+	minfo.add_theme_font_size_override("font_size", 14)
+	minfo.add_theme_color_override("font_color", Color(0.65, 0.95, 0.75))
+	mrow.add_child(minfo)
 	for v in source:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
