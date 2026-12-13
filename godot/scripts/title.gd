@@ -593,8 +593,9 @@ func _build_level_row(parent: Control, label_text: String, y: float, is_bgm: boo
 	var pct := _settings_label("0%", 18, COL_SET_PCT, Rect2(541, y - 2.0, 52, 30), menu_font)
 	parent.add_child(pct)
 	var mute := Button.new()
-	mute.position = Vector2(600, y - 1.0)
-	mute.size = Vector2(88, 32)
+	mute.position = Vector2(606, y - 1.0)
+	mute.size = Vector2(46, 32)
+	mute.expand_icon = false
 	mute.focus_mode = Control.FOCUS_NONE
 	mute.add_theme_font_override("font", settings_small_font)
 	mute.add_theme_font_size_override("font_size", 14)
@@ -646,11 +647,18 @@ func _led_style(on: bool, hover := false) -> StyleBoxFlat:
 		st.bg_color = st.bg_color.lightened(0.10)
 	return st
 
+var _tex_sound_on: Texture2D = null
+var _tex_sound_off: Texture2D = null
+
 func _refresh_mute_buttons() -> void:
-	if bgm_mute_btn != null:
-		bgm_mute_btn.text = "음소거" if GameState.bgm_volume > 0.0 else "소리 켜기"
-	if sfx_mute_btn != null:
-		sfx_mute_btn.text = "음소거" if GameState.sfx_volume > 0.0 else "소리 켜기"
+	if _tex_sound_on == null:
+		_tex_sound_on = load("res://assets/ui/sound-on.png")
+		_tex_sound_off = load("res://assets/ui/sound-off.png")
+	for pair in [[bgm_mute_btn, GameState.bgm_volume], [sfx_mute_btn, GameState.sfx_volume]]:
+		var btn: Button = pair[0]
+		if btn != null:
+			btn.icon = _tex_sound_on if pair[1] > 0.0 else _tex_sound_off
+			btn.tooltip_text = "음소거" if pair[1] > 0.0 else "소리 켜기"
 
 func _on_mute_pressed(is_bgm: bool) -> void:
 	if is_bgm:
