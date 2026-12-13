@@ -744,7 +744,8 @@ func _row_y(index: int) -> float:
 	return float(index) * MENU_ROW_HEIGHT
 
 func _frame_y(index: int) -> float:
-	return _row_y(index) + (MENU_ROW_HEIGHT - FRAME_SIZE.y) / 2.0
+	# shortcut: 프레임 이미지의 텍스트 구멍이 캔버스 중심보다 아래라 2.5px 보정 — 이미지 재생성 시 제거
+	return _row_y(index) + (MENU_ROW_HEIGHT - FRAME_SIZE.y) / 2.0 - 2.5
 
 func _menu_input_allowed() -> bool:
 	return menu_root != null and menu_root.visible and not playing_door and glitch_timer < 0.0 and (settings_panel == null or not settings_panel.visible) and (diff_panel == null or not diff_panel.visible)
