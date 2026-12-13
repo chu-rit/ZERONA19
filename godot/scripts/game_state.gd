@@ -17,6 +17,38 @@ var messages: Array = []
 var decision_made := false
 var rng := RandomNumberGenerator.new()
 
+# 난이도: 1 이지 ~ 5 헬. 치료제 속도는 기한에 비례해 자동 스케일 (30일 기준 의사 1.0%/일)
+var difficulty := 1
+const DIFFICULTIES := {
+	1: {"dname": "이지", "deadline": 30, "asymptomatic": false, "false_negative": false,
+		"curve": [0.30, 0.45, 0.55], "spread": 0.33,
+		"food": 12, "ingredients": 6, "meds": 14, "quar_cost": 1.0},
+	2: {"dname": "노멀", "deadline": 45, "asymptomatic": true, "false_negative": false,
+		"curve": [0.30, 0.45, 0.55], "spread": 0.40,
+		"food": 12, "ingredients": 6, "meds": 14, "quar_cost": 0.6},
+	3: {"dname": "하드", "deadline": 60, "asymptomatic": true, "false_negative": false,
+		"curve": [0.35, 0.50, 0.60], "spread": 0.50,
+		"food": 10, "ingredients": 5, "meds": 10, "quar_cost": 1.0},
+	4: {"dname": "베리하드", "deadline": 80, "asymptomatic": true, "false_negative": true,
+		"curve": [0.40, 0.55, 0.65], "spread": 0.60,
+		"food": 8, "ingredients": 4, "meds": 8, "quar_cost": 1.0},
+	5: {"dname": "헬", "deadline": 100, "asymptomatic": true, "false_negative": true,
+		"curve": [0.45, 0.60, 0.70], "spread": 0.70,
+		"food": 7, "ingredients": 3, "meds": 7, "quar_cost": 1.3},
+}
+
+func diff() -> Dictionary:
+	return DIFFICULTIES[difficulty]
+
+func deadline_days() -> int:
+	return int(diff().deadline)
+
+func doctor_rate() -> float:
+	return 30.0 / deadline_days()
+
+func nurse_rate() -> float:
+	return doctor_rate() * 0.3
+
 var bgm_volume := 0.8
 var sfx_volume := 0.8
 var fullscreen := false
@@ -77,7 +109,7 @@ func pick_job() -> String:
 	if med_supplies < 8:
 		weights["간호사"] *= 2.0
 	# 치료제: day에 비례한 선형 기대치보다 10%p 이상 뒤처지면 의료진 부스트
-	if cure_progress < day * 3.33 - 10:
+	if cure_progress < day * (100.0 / deadline_days()) - 10:
 		weights["의사"] *= 3.0
 		weights["간호사"] *= 1.5
 	var total := 0.0
@@ -94,16 +126,19 @@ func create_visitor() -> Dictionary:
 	var uid := _next_uid
 	_next_uid += 1
 	var chances: Dictionary = visitor_config.chances
-	var infected_rate: float = 0.30 if day <= 10 else (0.45 if day <= 20 else 0.55)
+	var curve: Array = diff().curve
+	var t1: int = int(deadline_days() / 3.0)
+	var t2: int = int(deadline_days() * 2.0 / 3.0)
+	var infected_rate: float = curve[0] if day <= t1 else (curve[1] if day <= t2 else curve[2])
 	var infected: bool = rng.randf() < infected_rate
 	var symptoms: Array = []
-	# 이지모드: 감염자는 무조건 증상 보유 (무증상 보균자 없음). symptomaticWhenInfected는 하드용
-	var symptomatic_chance: float = 1.0 if infected else chances.symptomaticWhenNotInfected
+	var sym_infected: float = disease.symptomaticWhenInfected if diff().asymptomatic else 1.0
+	var symptomatic_chance: float = sym_infected if infected else chances.symptomaticWhenNotInfected
 	if rng.randf() < symptomatic_chance:
 		for id in disease.symptomChances:
 			if rng.randf() < disease.symptomChances[id]:
 				symptoms.append(id)
-	if infected and symptoms.is_empty():
+	if infected and symptoms.is_empty() and not diff().asymptomatic:
 		symptoms.append(pick(disease.symptomChances.keys()))
 	# 감염자는 감염 경과일과 총 잠복기를 가짐 — 경과가 잠복기를 넘었으면 이미 발현 상태
 	var infected_days := 0
@@ -367,7 +402,6 @@ func start_new_visitor() -> void:
 	tools_used = []
 
 var day := 0
-const SPREAD_CHANCE := 0.33  # 접촉자 추가 감염 확률 (이지 기준)
 const SPREAD_CONTACTS_MIN := 2
 const SPREAD_CONTACTS_MAX := 3
 var visitors_total := 0
@@ -483,7 +517,10 @@ var bunker_upgraded_today := false
 var quarantine_upgraded_today := false
 
 func construction_cost() -> int:
-	return 8 * (bunker_level if construction_target == "bunker" else quarantine_level)
+	var base: int = 8 * (bunker_level if construction_target == "bunker" else quarantine_level)
+	if construction_target == "quarantine":
+		base = int(round(base * float(diff().quar_cost)))
+	return base
 
 func start_construction(target: String = "bunker") -> void:
 	if not construction_active and can_upgrade(target):
@@ -548,7 +585,7 @@ func start_next_day() -> void:
 	day += 1
 	bunker_upgraded_today = false
 	quarantine_upgraded_today = false
-	cure_progress = minf(100.0, cure_progress + 1.0 * doctor_count() + 0.3 * nurse_count())
+	cure_progress = minf(100.0, cure_progress + doctor_rate() * doctor_count() + nurse_rate() * nurse_count())
 	# 간호사: 의료물품 2 생산
 	med_supplies += 3 * nurse_count()
 	# 농부: 식재료 2 생산
@@ -648,7 +685,7 @@ func start_next_day() -> void:
 		var first: Dictionary = pick(clean)
 		_infect_resident(first)
 		for u in clean:
-			if u.uid != first.uid and rng.randf() < SPREAD_CHANCE:
+			if u.uid != first.uid and rng.randf() < float(diff().spread):
 				_infect_resident(u)
 	visitors_done = 0
 	visitors_total = rng.randi_range(3, 5)
@@ -673,9 +710,9 @@ func start_new_game() -> void:
 		member.symptoms = []
 		accepted.append(member)
 	cure_progress = 0.0
-	food = 12
-	ingredients = 6
-	med_supplies = 14
+	food = int(diff().food)
+	ingredients = int(diff().ingredients)
+	med_supplies = int(diff().meds)
 	starved_today = 0
 	bunker_level = 1
 	quarantine_level = 1

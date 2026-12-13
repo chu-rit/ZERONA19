@@ -36,6 +36,8 @@ var bgm_pct: Label
 var sfx_pct: Label
 var fs_off_btn: Button
 var fs_on_btn: Button
+var diff_panel: PanelContainer
+var diff_backdrop: ColorRect
 
 var rain_frames: Array[Texture2D] = []
 var door_frames: Array[Texture2D] = []
@@ -249,6 +251,9 @@ func _screenshot_check(delta: float) -> void:
 	if "--testsettings" in OS.get_cmdline_args() and _shot_elapsed > 5.5 and not _settings_tested:
 		_settings_tested = true
 		_open_settings()
+	if "--testdiff" in OS.get_cmdline_args() and _shot_elapsed > 5.5 and not _settings_tested:
+		_settings_tested = true
+		_open_difficulty()
 	if _shot_elapsed > 6.5:
 		var img := get_viewport().get_texture().get_image()
 		img.save_png("C:/Work/ZERONA19/shot-title.png")
@@ -686,7 +691,7 @@ func _frame_y(index: int) -> float:
 	return _row_y(index) + (MENU_ROW_HEIGHT - FRAME_SIZE.y) / 2.0
 
 func _menu_input_allowed() -> bool:
-	return menu_root != null and menu_root.visible and not playing_door and glitch_timer < 0.0 and (settings_panel == null or not settings_panel.visible)
+	return menu_root != null and menu_root.visible and not playing_door and glitch_timer < 0.0 and (settings_panel == null or not settings_panel.visible) and (diff_panel == null or not diff_panel.visible)
 
 func _refresh_menu() -> void:
 	for i in range(menu_buttons.size()):
@@ -737,10 +742,126 @@ func _on_row_pressed(index: int) -> void:
 	_set_selected(index)
 	_activate(index)
 
+const DIFF_DESC := {
+	1: ["처음 플레이에 적합", "기한 30일 · 무증상 보균자 없음\n넉넉한 시작 자원 · 감염률 30~55%"],
+	2: ["표준적인 생존 경험", "기한 45일 · 무증상 보균자 등장\n대신 격리시설 확장 비용 저렴"],
+	3: ["긴장된 생존", "기한 60일 · 감염률 상승 (35~60%)\n전파 위험 증가 · 시작 자원 감소"],
+	4: ["극한의 스크리닝", "기한 80일 · 검사 위음성 존재\n감염률 40~65% · 높은 전파율"],
+	5: ["생존을 장담할 수 없음", "기한 100일 · 검사 위음성 · 최악의 전파율\n격리 확장 비쌈 · 최소한의 자원"],
+}
+
+func _open_difficulty() -> void:
+	if diff_panel == null:
+		diff_backdrop = ColorRect.new()
+		diff_backdrop.color = Color(0.024, 0.035, 0.031, 0.78)
+		diff_backdrop.position = Vector2.ZERO
+		diff_backdrop.size = Vector2(1600, 900)
+		diff_backdrop.z_index = 44
+		diff_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+		diff_backdrop.gui_input.connect(func(ev: InputEvent) -> void:
+			if ev is InputEventMouseButton and ev.pressed:
+				_close_difficulty()
+		)
+		add_child(diff_backdrop)
+
+		diff_panel = PanelContainer.new()
+		diff_panel.position = Vector2(470, 118)
+		diff_panel.size = Vector2(660, 664)
+		diff_panel.z_index = 45
+		diff_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+		var pst := StyleBoxFlat.new()
+		pst.bg_color = COL_SET_BOX_FILL
+		pst.border_color = COL_SET_BOX_EDGE
+		pst.set_border_width_all(2)
+		pst.set_corner_radius_all(0)
+		pst.content_margin_left = 28
+		pst.content_margin_right = 28
+		pst.content_margin_top = 22
+		pst.content_margin_bottom = 22
+		diff_panel.add_theme_stylebox_override("panel", pst)
+		var vb := VBoxContainer.new()
+		vb.add_theme_constant_override("separation", 10)
+		diff_panel.add_child(vb)
+		var head := Label.new()
+		head.text = "난이도 선택"
+		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		head.add_theme_font_override("font", menu_font)
+		head.add_theme_font_size_override("font_size", 26)
+		head.add_theme_color_override("font_color", COL_SET_CREAM)
+		vb.add_child(head)
+		var sub := Label.new()
+		sub.text = "한 번 선택하면 해당 플레이 동안 유지됩니다"
+		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sub.add_theme_font_override("font", settings_small_font)
+		sub.add_theme_font_size_override("font_size", 14)
+		sub.add_theme_color_override("font_color", COL_SET_NOTE)
+		vb.add_child(sub)
+		for lv in [1, 2, 3, 4, 5]:
+			vb.add_child(_build_diff_row(lv))
+		var back := Button.new()
+		back.text = "돌아가기"
+		back.focus_mode = Control.FOCUS_NONE
+		back.custom_minimum_size = Vector2(0, 40)
+		back.add_theme_font_override("font", menu_font)
+		back.add_theme_font_size_override("font_size", 17)
+		back.add_theme_stylebox_override("normal", _settings_button_style(COL_SET_BTN_FILL, COL_SET_BTN_EDGE))
+		back.add_theme_stylebox_override("hover", _settings_button_style(Color(0.20, 0.29, 0.23), Color(0.56, 0.80, 0.59)))
+		back.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		back.add_theme_color_override("font_color", COL_SET_CREAM)
+		back.pressed.connect(_close_difficulty)
+		vb.add_child(back)
+		add_child(diff_panel)
+	diff_backdrop.visible = true
+	diff_panel.visible = true
+
+func _build_diff_row(lv: int) -> Button:
+	var d: Dictionary = GameState.DIFFICULTIES[lv]
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(0, 92)
+	b.add_theme_stylebox_override("normal", _settings_button_style(Color(0.09, 0.13, 0.105), COL_SET_BOX_EDGE))
+	b.add_theme_stylebox_override("hover", _settings_button_style(Color(0.16, 0.24, 0.185), Color(0.56, 0.80, 0.59)))
+	b.add_theme_stylebox_override("pressed", _settings_button_style(Color(0.11, 0.17, 0.13), Color(0.56, 0.80, 0.59)))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	b.pressed.connect(_on_difficulty_picked.bind(lv))
+	var vb := VBoxContainer.new()
+	vb.position = Vector2(16, 10)
+	vb.size = Vector2(570, 74)
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_theme_constant_override("separation", 4)
+	b.add_child(vb)
+	var t := Label.new()
+	t.text = "%d. %s — %s" % [lv, d.dname, DIFF_DESC[lv][0]]
+	t.add_theme_font_override("font", menu_font)
+	t.add_theme_font_size_override("font_size", 20)
+	var tone: Color = COL_SET_CREAM if lv <= 2 else (Color(0.95, 0.75, 0.45) if lv <= 4 else Color(0.95, 0.45, 0.4))
+	t.add_theme_color_override("font_color", tone)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(t)
+	var desc := Label.new()
+	desc.text = DIFF_DESC[lv][1]
+	desc.add_theme_font_override("font", settings_small_font)
+	desc.add_theme_font_size_override("font_size", 14)
+	desc.add_theme_color_override("font_color", COL_SET_TEXT)
+	desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(desc)
+	return b
+
+func _close_difficulty() -> void:
+	if diff_panel != null:
+		diff_panel.visible = false
+		diff_backdrop.visible = false
+
+func _on_difficulty_picked(lv: int) -> void:
+	GameState.difficulty = lv
+	GameState.start_new_game()
+	_close_difficulty()
+	_on_start_pressed()
+
 func _activate(index: int) -> void:
 	match index:
 		0:
-			_on_start_pressed()
+			_open_difficulty()
 		1:
 			_show_status("저장된 게임이 없습니다")
 		2:
@@ -767,6 +888,11 @@ func _is_accept(event: InputEvent) -> bool:
 	return event.is_action_pressed("ui_accept") or _key_pressed(event, [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE])
 
 func _unhandled_input(event: InputEvent) -> void:
+	if diff_panel != null and diff_panel.visible:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+			_close_difficulty()
+			get_viewport().set_input_as_handled()
+		return
 	if settings_panel != null and settings_panel.visible:
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 			_on_settings_closed()
