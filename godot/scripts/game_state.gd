@@ -97,19 +97,20 @@ func create_visitor() -> Dictionary:
 	var infected_rate: float = 0.30 if day <= 30 else (0.45 if day <= 60 else 0.55)
 	var infected: bool = rng.randf() < infected_rate
 	var symptoms: Array = []
-	var symptomatic_chance: float = disease.symptomaticWhenInfected if infected else chances.symptomaticWhenNotInfected
+	# 이지모드: 감염자는 무조건 증상 보유 (무증상 보균자 없음). symptomaticWhenInfected는 하드용
+	var symptomatic_chance: float = 1.0 if infected else chances.symptomaticWhenNotInfected
 	if rng.randf() < symptomatic_chance:
 		for id in disease.symptomChances:
 			if rng.randf() < disease.symptomChances[id]:
 				symptoms.append(id)
+	if infected and symptoms.is_empty():
+		symptoms.append(pick(disease.symptomChances.keys()))
 	# 감염자는 감염 경과일과 총 잠복기를 가짐 — 경과가 잠복기를 넘었으면 이미 발현 상태
 	var infected_days := 0
 	var incubation_total := 0
 	if infected:
 		incubation_total = rng.randi_range(int(disease.incubationDays.min), int(disease.incubationDays.max))
 		infected_days = rng.randi_range(0, incubation_total)
-		if infected_days >= incubation_total and symptoms.is_empty():
-			symptoms.append(pick(disease.symptomChances.keys()))
 	var job: String = pick_job()
 	var other_jobs: Array = visitor_config.jobs.filter(func(item): return item != job)
 	var lies: bool = rng.randf() < chances.liesAboutJob
