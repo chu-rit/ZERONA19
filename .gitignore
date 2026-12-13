@@ -5,3 +5,6 @@ godot/web/
 # 로그/검증 스크린샷
 *.log
 shot-*.png
+
+# 웹 빌드 산출물 — gh-pages 브랜치에만 둠
+docs/
