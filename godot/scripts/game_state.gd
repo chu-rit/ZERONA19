@@ -690,6 +690,8 @@ func start_next_day() -> void:
 	visitors_done = 0
 	visitors_total = rng.randi_range(3, 5)
 	start_new_visitor()
+	_capture_snapshot()
+	save_slot(1) # 슬롯1 = 자동 저장, 매일 시작 시 덮어씀
 
 func complete_visitor() -> bool:
 	visitors_done += 1
@@ -722,6 +724,121 @@ func start_new_game() -> void:
 	construction_laborers = 0
 	bunker_upgraded_today = false
 	start_next_day()
+
+# === 세이브 시스템 ===
+const SAVE_SLOTS := 10
+
+func _slot_path(n: int) -> String:
+	return "user://saves/slot_%d.json" % n
+
+func _resident_to_save(v: Dictionary) -> Dictionary:
+	var d := {}
+	for k in v:
+		if k == "contacts":
+			d["contacts"] = v.contacts.map(func(c): return c.get("uid", 0))
+		else:
+			d[k] = v[k]
+	return d
+
+func _make_save_data() -> Dictionary:
+	var res_list: Array = []
+	for v in accepted:
+		res_list.append(_resident_to_save(v))
+	var quar_list: Array = []
+	for v in quarantined:
+		quar_list.append(_resident_to_save(v))
+	var data := {
+		"version": 1,
+		"difficulty": difficulty,
+		"disease_id": disease.get("id", ""),
+		"day": day, "visitors_done": visitors_done, "visitors_total": visitors_total,
+		"cure_progress": cure_progress, "food": food, "ingredients": ingredients, "med_supplies": med_supplies,
+		"bunker_level": bunker_level, "quarantine_level": quarantine_level,
+		"construction_active": construction_active, "construction_target": construction_target,
+		"construction_progress": construction_progress, "construction_laborers": construction_laborers,
+		"accepted": res_list, "quarantined": quar_list,
+		"visitor": _resident_to_save(visitor) if not visitor.is_empty() else {},
+		"starved_today": starved_today,
+		"next_uid": _next_uid,
+	}
+	return data
+
+# 하루 시작 시점의 스냅샷 — 세이브는 이것만 기록 (중간 진행은 저장 안 됨)
+var day_snapshot: Dictionary = {}
+
+func _capture_snapshot() -> void:
+	day_snapshot = _make_save_data()
+	day_snapshot["newly_manifested_uids"] = newly_manifested.map(func(v): return v.uid)
+
+func save_slot(n: int) -> void:
+	if day_snapshot.is_empty():
+		return
+	DirAccess.make_dir_recursive_absolute("user://saves")
+	var data := day_snapshot.duplicate(true)
+	data["saved_at"] = Time.get_datetime_string_from_system()
+	var f := FileAccess.open(_slot_path(n), FileAccess.WRITE)
+	f.store_string(JSON.stringify(data))
+	f.close()
+
+func slot_info(n: int) -> Dictionary:
+	if not FileAccess.file_exists(_slot_path(n)):
+		return {}
+	var f := FileAccess.open(_slot_path(n), FileAccess.READ)
+	var data = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(data) != TYPE_DICTIONARY:
+		return {}
+	return data
+
+func load_slot(n: int) -> bool:
+	var data := slot_info(n)
+	if data.is_empty():
+		return false
+	difficulty = int(data.get("difficulty", 1))
+	var did: String = data.get("disease_id", "")
+	for v in config.disease.variants:
+		if v.id == did:
+			disease = v
+	day = int(data.day)
+	visitors_done = int(data.visitors_done)
+	visitors_total = int(data.visitors_total)
+	cure_progress = float(data.cure_progress)
+	food = int(data.food)
+	ingredients = int(data.ingredients)
+	med_supplies = int(data.med_supplies)
+	bunker_level = int(data.bunker_level)
+	quarantine_level = int(data.quarantine_level)
+	construction_active = bool(data.construction_active)
+	construction_target = data.get("construction_target", "bunker")
+	construction_progress = int(data.construction_progress)
+	construction_laborers = int(data.construction_laborers)
+	accepted = data.accepted
+	quarantined = data.quarantined
+	# contacts는 uid로 저장되어 있음 — 같은 배열 안의 주민 객체로 다시 연결
+	var everyone: Array = accepted + quarantined
+	for v in everyone:
+		if v.has("contacts"):
+			var rebuilt: Array = []
+			for uid in v.contacts:
+				for r in everyone:
+					if int(r.get("uid", -1)) == int(uid):
+						rebuilt.append(r)
+			v["contacts"] = rebuilt
+	starved_today = int(data.get("starved_today", 0))
+	_next_uid = int(data.get("next_uid", 1000))
+	# 하루 초기 상태로 복원 — 그날 진행은 처음부터 다시 (첫 방문자는 스냅샷 그대로)
+	visitors_done = 0
+	visitor = data.get("visitor", {})
+	messages = []
+	tools_used = []
+	decision_made = false
+	day_report = []
+	newly_manifested = []
+	for uid in data.get("newly_manifested_uids", []):
+		for r in accepted:
+			if int(r.get("uid", -1)) == int(uid):
+				newly_manifested.append(r)
+	return true
 
 func ensure_llm_running() -> void:
 	var probe := HTTPRequest.new()

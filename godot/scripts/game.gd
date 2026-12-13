@@ -37,6 +37,8 @@ var bunker_list: VBoxContainer
 var bunker_summary: Label
 var bunker_tab := "residents"
 var bunker_tab_buttons := {}
+var save_popup: PanelContainer
+var save_list: VBoxContainer
 var laborer_minus: Button
 var laborer_plus: Button
 var tool_buttons: Array[Button] = []
@@ -68,11 +70,11 @@ func _ready() -> void:
 	var util_row := HBoxContainer.new()
 	util_row.add_theme_constant_override("separation", 6)
 	util_row.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	util_row.offset_left = -392
+	util_row.offset_left = -492
 	util_row.offset_right = -14
 	util_row.offset_top = 14
 	util_row.offset_bottom = 50
-	util_row.custom_minimum_size = Vector2(378, 36)
+	util_row.custom_minimum_size = Vector2(478, 36)
 	util_row.alignment = BoxContainer.ALIGNMENT_END
 	add_child(util_row)
 	bunker_button = _make_button("벙커 정보", font_bold, 13)
@@ -84,6 +86,10 @@ func _ready() -> void:
 	llm_button.pressed.connect(_on_llm_toggle)
 	if not OS.has_feature("web"):
 		util_row.add_child(llm_button)
+	var save_button := _make_button("세이브", font_bold, 13)
+	save_button.custom_minimum_size = Vector2(90, 36)
+	save_button.pressed.connect(_on_save_menu)
+	util_row.add_child(save_button)
 	back_button = _make_button("돌아가기", font_bold, 13)
 	back_button.custom_minimum_size = Vector2(110, 36)
 	back_button.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/title.tscn"))
@@ -415,7 +421,10 @@ func _make_panel(alpha: float = 0.85) -> PanelContainer:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER] and not input.has_focus():
+		if event.keycode == KEY_ESCAPE:
+			_on_save_menu()
+			get_viewport().set_input_as_handled()
+		elif event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER] and not input.has_focus():
 			input.grab_focus()
 			get_viewport().set_input_as_handled()
 
@@ -1195,6 +1204,28 @@ func _process(delta: float) -> void:
 		await get_tree().create_timer(1.0).timeout
 		GameState.visitor["symptoms"] = ["fever"]
 		_load_visitor()
+	if "--testsave" in OS.get_cmdline_args() and not _autochat_sent:
+		_autochat_sent = true
+		await get_tree().create_timer(1.0).timeout
+		GameState.save_slot(2)
+		_on_save_menu()
+	if "--testload" in OS.get_cmdline_args() and not _autochat_sent:
+		_autochat_sent = true
+		await get_tree().create_timer(1.0).timeout
+		var out := []
+		GameState.save_slot(3)
+		var food_before: int = GameState.food
+		var day_before: int = GameState.day
+		var res_before: int = GameState.accepted.size()
+		GameState.food = 999
+		GameState.day = 99
+		GameState.accepted.clear()
+		var ok: bool = GameState.load_slot(3)
+		out.append("load ok=%s food %d->%d day %d->%d residents %d->%d" % [ok, food_before, GameState.food, day_before, GameState.day, res_before, GameState.accepted.size()])
+		out.append("visitor name=%s contacts=%d" % [GameState.visitor.get("name", "없음"), GameState.accepted[0].get("contacts", []).size() if GameState.accepted.size() > 0 else -1])
+		var f := FileAccess.open("C:/Work/ZERONA19/testload-result.txt", FileAccess.WRITE)
+		f.store_string("\n".join(out))
+		f.close()
 	if "--testoutbreak" in OS.get_cmdline_args() and not _autochat_sent:
 		_autochat_sent = true
 		await get_tree().create_timer(1.0).timeout
@@ -1214,3 +1245,112 @@ func _process(delta: float) -> void:
 			var img := get_viewport().get_texture().get_image()
 			img.save_png("C:/Work/ZERONA19/shot-game.png")
 			get_tree().quit()
+
+func _on_save_menu() -> void:
+	if save_popup == null:
+		_build_save_popup()
+	if not save_popup.visible:
+		_refresh_save_popup()
+	save_popup.visible = not save_popup.visible
+	if save_popup.visible and input != null and input.has_focus():
+		input.release_focus()
+
+var _save_confirm := ""
+
+func _build_save_popup() -> void:
+	save_popup = PanelContainer.new()
+	save_popup.position = Vector2(480, 100)
+	save_popup.size = Vector2(640, 640)
+	save_popup.visible = false
+	save_popup.z_index = 60
+	save_popup.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), Color(0.5, 0.7, 0.55)))
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	save_popup.add_child(vb)
+	var top := HBoxContainer.new()
+	vb.add_child(top)
+	var title := Label.new()
+	title.text = "저장 / 불러오기"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_override("font", font_bold)
+	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_color_override("font_color", Color(0.7, 1.0, 0.75))
+	top.add_child(title)
+	var close_btn := _make_button("X 닫기", font_regular, 14)
+	close_btn.custom_minimum_size = Vector2(90, 34)
+	close_btn.pressed.connect(func(): save_popup.visible = false)
+	top.add_child(close_btn)
+	var note := Label.new()
+	note.text = "저장은 항상 그날 시작 시점의 상태로 기록됩니다. 슬롯 1은 매일 자동으로 덮어씌워집니다."
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.add_theme_font_override("font", font_regular)
+	note.add_theme_font_size_override("font_size", 13)
+	note.add_theme_color_override("font_color", Color(0.55, 0.85, 0.95))
+	vb.add_child(note)
+	var sep := ColorRect.new()
+	sep.color = Color(0.35, 0.42, 0.38, 0.6)
+	sep.custom_minimum_size = Vector2(0, 1)
+	vb.add_child(sep)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vb.add_child(scroll)
+	save_list = VBoxContainer.new()
+	save_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	save_list.add_theme_constant_override("separation", 6)
+	scroll.add_child(save_list)
+	add_child(save_popup)
+
+func _refresh_save_popup() -> void:
+	_save_confirm = ""
+	for child in save_list.get_children():
+		child.queue_free()
+	for n in range(1, GameState.SAVE_SLOTS + 1):
+		var data: Dictionary = GameState.slot_info(n)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		save_list.add_child(row)
+		var info := Label.new()
+		var head := "슬롯 %d" % n
+		if n == 1:
+			head += " [자동]"
+		if data.is_empty():
+			info.text = "%s   — 비어 있음 —" % head
+			info.add_theme_color_override("font_color", Color(0.5, 0.55, 0.5))
+		else:
+			var dname: String = GameState.DIFFICULTIES[int(data.get("difficulty", 1))].dname
+			var when: String = str(data.get("saved_at", "")).substr(5, 11).replace("T", " ")
+			info.text = "%s   %d일차 · %s · %s" % [head, int(data.get("day", 0)), dname, when]
+			info.add_theme_color_override("font_color", Color(0.75, 0.95, 0.7) if n > 1 else Color(0.95, 0.85, 0.55))
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_theme_font_override("font", font_regular)
+		info.add_theme_font_size_override("font_size", 15)
+		row.add_child(info)
+		if n > 1:
+			var sbtn := _make_button("저장" if data.is_empty() else "덮어쓰기", font_regular, 13)
+			sbtn.custom_minimum_size = Vector2(84, 32)
+			sbtn.pressed.connect(_on_slot_save.bind(n, sbtn))
+			row.add_child(sbtn)
+		if not data.is_empty():
+			var lbtn := _make_button("불러오기", font_regular, 13)
+			lbtn.custom_minimum_size = Vector2(84, 32)
+			lbtn.pressed.connect(_on_slot_load.bind(n, lbtn))
+			row.add_child(lbtn)
+
+func _on_slot_save(n: int, btn: Button) -> void:
+	var key := "s%d" % n
+	if GameState.slot_info(n).is_empty() or _save_confirm == key:
+		GameState.save_slot(n)
+		_refresh_save_popup()
+	else:
+		_save_confirm = key
+		btn.text = "정말?"
+
+func _on_slot_load(n: int, btn: Button) -> void:
+	var key := "l%d" % n
+	if _save_confirm == key:
+		if GameState.load_slot(n):
+			get_tree().reload_current_scene()
+	else:
+		_save_confirm = key
+		btn.text = "정말?"
