@@ -667,7 +667,7 @@ func _refresh_bunker_popup() -> void:
 	mrow.add_theme_constant_override("separation", 8)
 	bunker_list.add_child(mrow)
 	var minfo := Label.new()
-	minfo.text = "나   —   벙커 관리자   [본인]"
+	minfo.text = "정상인   —   벙커 관리자   [본인]"
 	minfo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	minfo.add_theme_font_override("font", font_regular)
 	minfo.add_theme_font_size_override("font_size", 14)
