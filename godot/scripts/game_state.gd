@@ -102,7 +102,7 @@ const JOB_WEIGHTS := {"의사": 12, "간호사": 14, "기술자": 14, "요리사
 func pick_job() -> String:
 	# 상황 따라 필요 직업의 출현 가중치를 올림 — 감염자면 못 뽑으니 '일단 나타나는' 기회를 보장
 	var weights := JOB_WEIGHTS.duplicate()
-	var mouths: int = accepted.size() + quarantined.size()
+	var mouths: int = accepted.size() + quarantined.size() + 1 # +1: 관리자(플레이어)
 	if food < mouths * 2:
 		weights["요리사"] *= 2.5
 		weights["농부"] *= 2.5
@@ -597,6 +597,9 @@ func start_next_day() -> void:
 		ingredients -= 1
 		food += 4
 	# 인구: 1인당 식량 1 소비, 못 먹은 사람은 아사 (격리자도 먹는다)
+	# 관리자(플레이어)도 1 소비 — 관리자가 먼저 먹는다
+	if food > 0:
+		food -= 1
 	starved_today = 0
 	var starved_list: Array = []
 	for v in accepted + quarantined:
