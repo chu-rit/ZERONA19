@@ -42,6 +42,7 @@ var notifications: Array = []
 var notif_unread := 0
 var endday_button: Button
 var save_popup: PanelContainer
+var ck_closed: Control
 var save_list: VBoxContainer
 var tool_buttons: Array[Button] = []
 var res_labels := {}
@@ -406,6 +407,7 @@ func _ready() -> void:
 		_build_base_view()
 		_refresh_base_view()
 		base_view.visible = false
+		endday_button.visible = false
 	else:
 		_set_base_view(true)
 	var timer := Timer.new()
@@ -1276,12 +1278,58 @@ func _on_room_chosen(idx: int) -> void:
 	else:
 		_on_next_visitor(false)
 
+func _build_ck_closed() -> void:
+	ck_closed = Control.new()
+	ck_closed.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ck_closed.z_index = 5
+	ck_closed.mouse_filter = Control.MOUSE_FILTER_STOP
+	# 전체 어둡게
+	var dim := ColorRect.new()
+	dim.color = Color(0.01, 0.02, 0.02, 0.88)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ck_closed.add_child(dim)
+	# 모니터 3개는 완전히 꺼진 것처럼 opaque 검정
+	for r in [Rect2(135.7, 290.5, 200, 152.4), Rect2(1282.1, 290.5, 200, 152.4), Rect2(486.9, 134.5, 610.7, 444.1)]:
+		var scr := ColorRect.new()
+		scr.color = Color(0.008, 0.012, 0.01, 1.0)
+		scr.position = r.position
+		scr.size = r.size
+		scr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ck_closed.add_child(scr)
+	var msg := Label.new()
+	msg.text = "- 오늘의 검문이 종료되었습니다 -"
+	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	msg.position = Vector2(0, 640)
+	msg.size = Vector2(1600, 40)
+	msg.add_theme_font_override("font", font_bold)
+	msg.add_theme_font_size_override("font_size", 22)
+	msg.add_theme_color_override("font_color", Color(0.55, 0.95, 0.6))
+	ck_closed.add_child(msg)
+	var exit_btn := _make_button("◀ 나가기", font_bold, 18)
+	exit_btn.custom_minimum_size = Vector2(220, 60)
+	exit_btn.position = Vector2(690, 700)
+	exit_btn.pressed.connect(func(): _set_base_view(true))
+	ck_closed.add_child(exit_btn)
+	ck_closed.visible = false
+	add_child(ck_closed)
+
+func _show_ck_closed() -> void:
+	if ck_closed == null:
+		_build_ck_closed()
+	ck_closed.visible = true
+
+func _hide_ck_closed() -> void:
+	if ck_closed != null:
+		ck_closed.visible = false
+
 func _show_next_button(day_over: bool) -> void:
 	accept_button.disabled = true
 	expel_button.disabled = true
 	quarantine_button.disabled = true
 	_refresh_day()
 	if day_over:
+		_show_ck_closed()
 		return
 	var btn_row := HBoxContainer.new()
 	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1526,6 +1574,7 @@ func _on_next_visitor(day_over: bool = false) -> void:
 	if day_over and GameState.day >= GameState.deadline_days():
 		_show_game_over()
 		return
+	_hide_ck_closed()
 	_ensure_fade_rect()
 	var t := create_tween()
 	t.tween_property(fade_rect, "color:a", 1.0, 0.18)
@@ -1612,6 +1661,15 @@ func _process(delta: float) -> void:
 		await get_tree().create_timer(1.0).timeout
 		GameState.visitor["symptoms"] = ["fever"]
 		_load_visitor()
+	if "--testclose" in OS.get_cmdline_args() and not _autochat_sent:
+		_autochat_sent = true
+		await get_tree().create_timer(0.8).timeout
+		for i in range(8):
+			if GameState.visitors_done >= GameState.visitors_total:
+				break
+			GameState.decision_made = false
+			_on_decision("accept")
+			await get_tree().create_timer(0.1).timeout
 	if "--testsave" in OS.get_cmdline_args() and not _autochat_sent:
 		_autochat_sent = true
 		await get_tree().create_timer(1.0).timeout
