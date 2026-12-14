@@ -1024,11 +1024,11 @@ func _announce_day() -> void:
 	_refresh_notif_button()
 	_add_system_log("— %d일차 —" % GameState.day, Color(0.95, 0.85, 0.4))
 	if GameState.starved_today > 0:
-		_add_system_log("식량 부족으로 수용자 %d명이 아사했습니다." % GameState.starved_today, Color(0.95, 0.5, 0.45))
+		_add_system_log("식량 부족으로 수용자 %d명이 아사했습니다." % GameState.starved_today, Color(0.95, 0.5, 0.45), false)
 	if GameState.bunker_upgraded_today:
-		_add_system_log("벙커 확장 공사 완료 — 수용 용량이 %d명으로 늘었습니다." % GameState.capacity(), Color(0.5, 0.9, 0.95))
+		_add_system_log("벙커 확장 공사 완료 — 수용 용량이 %d명으로 늘었습니다." % GameState.capacity(), Color(0.5, 0.9, 0.95), false)
 	for line in GameState.day_report:
-		_add_system_log(line, Color(0.95, 0.55, 0.5) if "증상" in line else Color(0.95, 0.75, 0.5))
+		_add_system_log(line, Color(0.95, 0.55, 0.5) if "증상" in line else Color(0.95, 0.75, 0.5), false)
 	_add_system_log("오늘은 %d명의 생존자가 찾아왔습니다." % GameState.visitors_total, Color(0.8, 0.95, 0.8))
 
 var outbreak_popup: PanelContainer = null
@@ -1439,37 +1439,38 @@ func _refresh_notif_popup() -> void:
 		item.add_theme_color_override("font_color", Color(0.85, 0.92, 0.85))
 		cv.add_child(item)
 
-func _add_system_log(text: String, color: Color) -> void:
-	var row := HBoxContainer.new()
-	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	chat_log.add_child(row)
-	var panel := PanelContainer.new()
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.06, 0.09, 0.08)
-	style.border_color = Color(0.5, 0.55, 0.35)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(0)
-	style.content_margin_left = 10
-	style.content_margin_right = 10
-	style.content_margin_top = 5
-	style.content_margin_bottom = 5
-	panel.add_theme_stylebox_override("panel", style)
-	var label := Label.new()
-	label.text = text
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_override("font", font_large)
-	label.add_theme_font_size_override("font_size", 17)
-	label.add_theme_color_override("font_color", color)
-	panel.add_child(label)
-	row.add_child(panel)
-	var rpad := Control.new()
-	rpad.custom_minimum_size = Vector2(14, 0)
-	row.add_child(rpad)
-	await get_tree().process_frame
-	chat_scroll.scroll_vertical = chat_scroll.get_v_scroll_bar().max_value
+func _add_system_log(text: String, color: Color, in_chat: bool = true) -> void:
+	if in_chat:
+		var row := HBoxContainer.new()
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		chat_log.add_child(row)
+		var panel := PanelContainer.new()
+		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.06, 0.09, 0.08)
+		style.border_color = Color(0.5, 0.55, 0.35)
+		style.set_border_width_all(1)
+		style.set_corner_radius_all(0)
+		style.content_margin_left = 10
+		style.content_margin_right = 10
+		style.content_margin_top = 5
+		style.content_margin_bottom = 5
+		panel.add_theme_stylebox_override("panel", style)
+		var label := Label.new()
+		label.text = text
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.add_theme_font_override("font", font_large)
+		label.add_theme_font_size_override("font_size", 17)
+		label.add_theme_color_override("font_color", color)
+		panel.add_child(label)
+		row.add_child(panel)
+		var rpad := Control.new()
+		rpad.custom_minimum_size = Vector2(14, 0)
+		row.add_child(rpad)
+		await get_tree().process_frame
+		chat_scroll.scroll_vertical = chat_scroll.get_v_scroll_bar().max_value
 	# 알림 기록 — 드롭다운이 닫혀 있으면 미확인 카운트 증가
 	if text.begins_with("— ") or notifications.any(func(n): return n.text == text and n.day == GameState.day):
 		return
