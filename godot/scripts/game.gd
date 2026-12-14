@@ -42,9 +42,9 @@ const Z_OVERLAY := 100   # 페이드·전체화면 오버레이
 const Z_CUTSCENE := 120  # 하루 넘김 연출
 
 # ── 날짜 넘김 연출(컷신) 팔레트 ──
-const DAY_TYPE_COLOR: Color = Color(1.00, 0.78, 0.42)     # 타자 문자 (터미널 앰버)
-const DAY_DAWN_TEXT: Color = Color(1.00, 0.88, 0.60)      # 상단 날짜 강조 (새벽색)
-const DAY_CURSOR_CH := "█"
+const DAY_TYPE_COLOR: Color = Color(1.00, 1.00, 1.00)     # 타자 문자 (흰색)
+const DAY_DAWN_TEXT: Color = Color(1.00, 1.00, 1.00)      # 상단 날짜 강조 (흰색)
+const DAY_CURSOR_CH := "_"
 
 # 날짜 넘김 연출 타이밍 — 암전 0.45 + 커서 깜빡 0.96 + 타자 1.5 + 정지 0.94 + 걷힘 0.75 = 약 4.6초
 const DAY_FADE_IN := 0.45      # 검은 화면으로 덮이는 시간 (1일차는 이미 검정)
@@ -52,7 +52,7 @@ const DAY_BLINK_ON := 0.17     # 커서 깜빡임 — 켜진 시간
 const DAY_BLINK_OFF := 0.15    # 커서 깜빡임 — 꺼진 시간
 const DAY_PRE_BLINKS := 3      # 타이핑 전 커서 깜빡 횟수
 const DAY_HOLD_BLINKS := 2     # 문구 완성 뒤 커서 깜빡 횟수
-const DAY_HOLD_TAIL := 0.30    # 그 뒤 읽을 시간
+const DAY_HOLD_TAIL := 2.30    # 그 뒤 읽을 시간 — 밝아지기까지 여유를 둠
 const DAY_FADE_OUT := 0.75     # 검은 화면이 걷히는 시간
 const DAY_TYPE_TOTAL := 1.5    # 문구 전체가 찍히는 시간 (글자 수로 간격을 나눔)
 const DAY_TYPE_MIN := 0.075    # 한 글자 최소 간격
