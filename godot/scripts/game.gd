@@ -10,6 +10,12 @@ const DAY_TERM_DIM: Color = Color(0.45, 0.62, 0.50)       # 터미널 보조 문
 const DAY_TERM_TEXT: Color = Color(1.00, 0.78, 0.42)      # 터미널 주 문자
 const DAY_DAWN_TEXT: Color = Color(1.00, 0.88, 0.60)      # 새벽 강조 문자
 
+# 날짜 넘김 연출 타이밍 — 밤 암전 0.9 + 타자 1.0 + 정지 1.4 + 새벽 1.7 = 약 5.0초
+const DAY_NIGHT_IN := 0.9      # 밤 색조가 짙어지며 암전되는 시간 (1일차는 이미 암전에서 같은 시간 머묾)
+const DAY_TYPE_TIME := 1.0     # 터미널 문구가 한 글자씩 찍히는 시간
+const DAY_TYPE_HOLD := 1.4     # 완성된 문구를 읽고 머무는 정지
+const DAY_DAWN_OUT := 1.4      # 어둠이 새벽빛으로 걷히는 시간 (새벽 구간 전체는 약 1.7초)
+
 var font_regular: FontFile
 var font_bold: FontFile
 var font_large: FontFile
@@ -68,6 +74,8 @@ var llm_probe: HTTPRequest
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# 새 게임으로 1일차에 들어왔는지 — 그럴 때만 입장 연출을 한 번 돌린다
+	var first_day_entry: bool = GameState.consume_fresh_start()
 	font_regular = load("res://assets/fonts/Galmuri11.ttf")
 	font_bold = load("res://assets/fonts/Galmuri11-Bold.ttf")
 	font_large = load("res://assets/fonts/Galmuri14.ttf")
@@ -401,8 +409,12 @@ func _ready() -> void:
 	_show_opening()
 	_ensure_fade_rect()
 	fade_rect.color = Color(0, 0, 0, 1)
-	var intro_t := create_tween()
-	intro_t.tween_property(fade_rect, "color:a", 0.0, 0.8)
+	if first_day_entry:
+		# 새 게임 1일차 — 검은 화면에서 바로 밤→터미널→새벽 연출로 들어간다
+		_play_day_transition(true)
+	else:
+		var intro_t := create_tween()
+		intro_t.tween_property(fade_rect, "color:a", 0.0, 0.8)
 	llm_probe = HTTPRequest.new()
 	add_child(llm_probe)
 	llm_probe.request_completed.connect(_on_llm_probe_done)
@@ -420,6 +432,9 @@ func _ready() -> void:
 		endday_button.visible = false
 	else:
 		_set_base_view(true)
+	# 1일차 연출이 도는 동안에는 오버레이가 기지 뷰·헤더보다 위에 있어야 입력이 막힌다
+	if first_day_entry and day_overlay != null and is_instance_valid(day_overlay):
+		move_child(day_overlay, get_child_count() - 1)
 	var timer := Timer.new()
 	timer.wait_time = 5.0
 	timer.autostart = true
@@ -1617,6 +1632,7 @@ var day_overlay: Control = null
 var day_night_rect: ColorRect = null
 var day_dawn_rect: ColorRect = null
 var day_terminal_box: VBoxContainer = null
+var day_terminal_tag: Label = null
 var day_terminal_label: Label = null
 var day_label_pulse: Tween = null
 
@@ -1660,7 +1676,7 @@ func _ensure_day_overlay() -> void:
 	day_terminal_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(day_terminal_box)
 
-	var day_terminal_tag := Label.new()
+	day_terminal_tag = Label.new()
 	day_terminal_tag.text = "검문소 시스템  //  일차 갱신"
 	day_terminal_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	day_terminal_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1688,78 +1704,90 @@ func _reset_day_overlay() -> void:
 	day_terminal_box.modulate.a = 0.0
 	day_terminal_label.visible_characters = -1
 
-# 하루 넘김 연출 전체 (약 1.4초) — 호출측에서 await로 기다린다
-func _play_day_transition() -> void:
+# 하루 넘김 연출 전체 (약 5.0초) — 호출측에서 await로 기다린다
+# first_day: 새 게임 1일차 진입 — 이미 암전에서 시작하고, 날짜를 넘기지 않고 입장 문구를 찍는다
+func _play_day_transition(first_day: bool = false) -> void:
 	_ensure_day_overlay()
-	var prev_day: int = GameState.day
-	var route_text := "DAY %d  →  DAY %d" % [prev_day, prev_day + 1]
+	var route_text := "DAY 1" if first_day else ("DAY %d  →  DAY %d" % [GameState.day, GameState.day + 1])
+	day_terminal_tag.text = "검문소 시스템  //  가동 시작" if first_day else "검문소 시스템  //  일차 갱신"
 
 	day_overlay.visible = true
 	day_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	# GUI 픽킹은 트리 순서를 따르므로 입력을 막으려면 항상 맨 위(마지막 자식)로
 	move_child(day_overlay, get_child_count() - 1)
-	day_night_rect.color.a = 0.0
 	day_dawn_rect.color.a = 0.0
 	day_terminal_box.modulate.a = 0.0
 	day_terminal_label.text = route_text
 	day_terminal_label.add_theme_color_override("font_color", DAY_TERM_TEXT)
 	day_terminal_label.visible_characters = 0
 
-	# 1) 밤 색조가 스르륵 짙어지며 암전
-	var t_night := create_tween()
-	t_night.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	t_night.tween_property(day_night_rect, "color:a", 1.0, 0.28)
-	await t_night.finished
+	# 1) 밤 색조가 스르륵 짙어지며 암전 (1일차는 이미 암전인 채로 같은 시간 머문다)
+	if first_day:
+		day_night_rect.color.a = 1.0
+		await get_tree().create_timer(DAY_NIGHT_IN).timeout
+	else:
+		day_night_rect.color.a = 0.0
+		var t_night := create_tween()
+		t_night.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		t_night.tween_property(day_night_rect, "color:a", 1.0, DAY_NIGHT_IN)
+		await t_night.finished
 
-	# 2) 중앙 터미널에 DAY 표시 — 타자기처럼 한 글자씩
+	# 2) 중앙 터미널에 DAY 표시 — 타자기처럼 한 글자씩, 완성된 문구는 읽을 만큼 머문다
 	var t_term := create_tween()
 	t_term.set_parallel(true)
-	t_term.tween_property(day_terminal_box, "modulate:a", 1.0, 0.10)
+	t_term.tween_property(day_terminal_box, "modulate:a", 1.0, 0.25)
 	t_term.tween_method(
 		func(n: float) -> void: day_terminal_label.visible_characters = int(n),
-		0.0, float(route_text.length()), 0.30)
+		0.0, float(route_text.length()), DAY_TYPE_TIME)
 	await t_term.finished
 	day_terminal_label.visible_characters = -1
-	await get_tree().create_timer(0.26).timeout
+	await get_tree().create_timer(DAY_TYPE_HOLD).timeout
 
-	# 3) 암전 상태에서 실제로 날짜를 넘긴다
-	GameState.start_next_day()
+	if not first_day:
+		# 3) 암전 상태에서 실제로 날짜를 넘긴다
+		GameState.start_next_day()
 
-	# 승리 — 연출을 걷고 승리 화면으로 (기존 분기 유지)
-	if GameState.cure_progress >= 100.0:
-		var t_win := create_tween()
-		t_win.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		t_win.tween_property(day_night_rect, "color:a", 0.0, 0.22)
-		await t_win.finished
-		_reset_day_overlay()
-		_show_victory()
-		return
+		# 승리 — 연출을 걷고 승리 화면으로 (기존 분기 유지)
+		if GameState.cure_progress >= 100.0:
+			var t_win := create_tween()
+			t_win.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			t_win.tween_property(day_night_rect, "color:a", 0.0, 0.35)
+			await t_win.finished
+			_reset_day_overlay()
+			_show_victory()
+			return
 
-	day_terminal_label.text = "DAY %d" % GameState.day
-	day_terminal_label.add_theme_color_override("font_color", DAY_DAWN_TEXT)
-	day_terminal_label.visible_characters = -1
+		day_terminal_label.text = "DAY %d" % GameState.day
+		day_terminal_label.add_theme_color_override("font_color", DAY_DAWN_TEXT)
+		day_terminal_label.visible_characters = -1
 
-	accept_button.disabled = false
-	expel_button.disabled = false
-	quarantine_button.disabled = false
-	for child in chat_log.get_children():
-		child.queue_free()
-	_load_visitor()
-	_announce_day()
-	if GameState.newly_manifested.size() > 0:
-		_show_outbreak_popup()
-	_show_opening()
+		accept_button.disabled = false
+		expel_button.disabled = false
+		quarantine_button.disabled = false
+		for child in chat_log.get_children():
+			child.queue_free()
+		_load_visitor()
+		_announce_day()
+		if GameState.newly_manifested.size() > 0:
+			_show_outbreak_popup()
+		_show_opening()
+	else:
+		# 1일차: 방문자·HUD는 _ready에서 이미 준비됨 — 터미널 문구만 새벽색으로 바꿔 밝힌다
+		day_terminal_label.add_theme_color_override("font_color", DAY_DAWN_TEXT)
 
-	# 4) 어둠이 따뜻한 새벽빛으로 걷히고, 상단 날짜 라벨을 잠깐 강조
+	# 4) 어둠이 걷히고 새벽빛이 번지며 상단 날짜가 강조된다 (약 1.7초)
+	# 1일차는 연출 아래 검은 커튼(fade_rect)도 같이 걷어야 화면이 드러난다
+	if first_day and fade_rect != null:
+		fade_rect.color.a = 0.0
 	move_child(day_overlay, get_child_count() - 1)
 	var t_dawn := create_tween()
 	t_dawn.set_parallel(true)
-	t_dawn.tween_property(day_night_rect, "color:a", 0.0, 0.46).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	t_dawn.tween_property(day_terminal_box, "modulate:a", 0.0, 0.22)
+	t_dawn.tween_property(day_night_rect, "color:a", 0.0, DAY_DAWN_OUT).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	t_dawn.tween_property(day_terminal_box, "modulate:a", 0.0, 0.40)
 	var t_glow := create_tween()
 	t_glow.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	t_glow.tween_property(day_dawn_rect, "color:a", 0.26, 0.18)
-	t_glow.tween_property(day_dawn_rect, "color:a", 0.0, 0.32)
+	t_glow.tween_property(day_dawn_rect, "color:a", 0.28, 0.50)
+	t_glow.tween_property(day_dawn_rect, "color:a", 0.0, 1.20)
 	_pulse_day_label()
 	await t_dawn.finished
 	await t_glow.finished
@@ -1776,15 +1804,15 @@ func _pulse_day_label() -> void:
 	if day_label_pulse != null and day_label_pulse.is_valid():
 		day_label_pulse.kill()
 	day_label_pulse = create_tween()
-	day_label_pulse.tween_property(day_label, "scale", Vector2(1.12, 1.12), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	day_label_pulse.tween_property(day_label, "scale", Vector2.ONE, 0.36).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	day_label_pulse.tween_property(day_label, "scale", Vector2(1.12, 1.12), 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	day_label_pulse.tween_property(day_label, "scale", Vector2.ONE, 0.90).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	var t_color := create_tween()
 	t_color.tween_method(
 		func(c: Color) -> void: day_label.add_theme_color_override("font_color", c),
-		base, DAY_DAWN_TEXT, 0.16)
+		base, DAY_DAWN_TEXT, 0.30)
 	t_color.tween_method(
 		func(c: Color) -> void: day_label.add_theme_color_override("font_color", c),
-		DAY_DAWN_TEXT, base, 0.36)
+		DAY_DAWN_TEXT, base, 0.90)
 
 func _ensure_fade_rect() -> void:
 	if fade_rect != null:

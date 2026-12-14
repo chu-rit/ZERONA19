@@ -424,6 +424,8 @@ func start_new_visitor() -> void:
 	tools_used = []
 
 var day := 0
+# 새 게임으로 1일차에 진입했는지 — consume_fresh_start()가 한 번 읽으면 지워진다
+var fresh_start := false
 const SPREAD_CONTACTS_MIN := 2
 const SPREAD_CONTACTS_MAX := 3
 var visitors_total := 0
@@ -754,6 +756,13 @@ func start_new_game() -> void:
 	construction_laborers = 0
 	bunker_upgraded_today = false
 	start_next_day()
+	# 새 게임으로 1일차에 진입함 — 게임 씬이 입장 연출을 한 번만 재생하도록 소비한다
+	fresh_start = true
+
+func consume_fresh_start() -> bool:
+	var fresh := fresh_start
+	fresh_start = false
+	return fresh
 
 # === 세이브 시스템 ===
 const SAVE_SLOTS := 10
@@ -872,6 +881,8 @@ func load_slot(n: int) -> bool:
 		for r in accepted:
 			if int(r.get("uid", -1)) == int(uid):
 				newly_manifested.append(r)
+	# 이어하기는 이미 진행 중인 하루 — 1일차 입장 연출을 겹치지 않게 한다
+	fresh_start = false
 	return true
 
 func ensure_llm_running() -> void:
