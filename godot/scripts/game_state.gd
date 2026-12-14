@@ -525,7 +525,8 @@ func upgrade_requirement(target: String = "bunker") -> int:
 	return 3 * (bunker_level if target == "bunker" else quarantine_level)
 
 func can_upgrade(target: String = "bunker") -> bool:
-	return tech_count() >= upgrade_requirement(target)
+	var lvl: int = bunker_level if target == "bunker" else quarantine_level
+	return lvl < 5 and tech_count() >= upgrade_requirement(target)
 
 func laborer_count() -> int:
 	return accepted.filter(func(v): return v.job == "일반 노동자" and not v.get("manifested", false)).size()
@@ -538,9 +539,11 @@ var construction_laborers := 0
 var bunker_upgraded_today := false
 var quarantine_upgraded_today := false
 
-func construction_cost() -> int:
-	var base: int = 8 * (bunker_level if construction_target == "bunker" else quarantine_level)
-	if construction_target == "quarantine":
+func construction_cost(target := "") -> int:
+	if target == "":
+		target = construction_target
+	var base: int = 8 * (bunker_level if target == "bunker" else quarantine_level)
+	if target == "quarantine":
 		base = int(round(base * float(diff().quar_cost)))
 	return base
 

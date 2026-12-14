@@ -30,14 +30,13 @@ var thinking_label: Label
 var llm_button: Button
 var back_button: Button
 var day_label: Label
-var upgrade_button: Button
 var bunker_popups := {}
 var bunker_lists := {}
 var bunker_summaries := {}
+var bunker_cons := {}
+var cons_label: Label
 var save_popup: PanelContainer
 var save_list: VBoxContainer
-var laborer_minus: Button
-var laborer_plus: Button
 var tool_buttons: Array[Button] = []
 var res_labels := {}
 var deadline_label: Label
@@ -197,34 +196,12 @@ func _ready() -> void:
 	res_labels["res-cure"].add_theme_color_override("font_color", Color(0.55, 0.85, 0.95))
 	cure_row.add_child(res_labels["res-cure"])
 
-	# 4행: 확장 공사
-	var cons_row := HBoxContainer.new()
-	cons_row.add_theme_constant_override("separation", 6)
-	sv.add_child(cons_row)
-	upgrade_button = _make_button("", font_regular, 13)
-	upgrade_button.custom_minimum_size = Vector2(310, 34)
-	upgrade_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	upgrade_button.pressed.connect(func():
-		GameState.start_construction()
-		_refresh_day()
-	)
-	cons_row.add_child(upgrade_button)
-	laborer_minus = _make_button("-", font_bold, 15)
-	laborer_minus.custom_minimum_size = Vector2(34, 34)
-	laborer_minus.visible = false
-	laborer_minus.pressed.connect(func():
-		GameState.construction_laborers = maxi(0, GameState.construction_laborers - 1)
-		_refresh_day()
-	)
-	cons_row.add_child(laborer_minus)
-	laborer_plus = _make_button("+", font_bold, 15)
-	laborer_plus.custom_minimum_size = Vector2(34, 34)
-	laborer_plus.visible = false
-	laborer_plus.pressed.connect(func():
-		GameState.construction_laborers = mini(GameState.laborer_count(), GameState.construction_laborers + 1)
-		_refresh_day()
-	)
-	cons_row.add_child(laborer_plus)
+	# 4행: 확장 공사 진행 표시 (조작은 각 건물 창에서)
+	cons_label = Label.new()
+	cons_label.add_theme_font_override("font", font_regular)
+	cons_label.add_theme_font_size_override("font_size", 13)
+	cons_label.add_theme_color_override("font_color", Color(0.5, 0.9, 0.95))
+	sv.add_child(cons_label)
 
 	# 왼쪽 모니터 화면: img(114,250)-(282,378) -> game(135.7,290.5)-(335.7,442.9)
 	var dis_title := Label.new()
@@ -707,6 +684,10 @@ func _build_bunker_popup(mode: String) -> void:
 	summary.add_theme_color_override("font_color", Color(0.55, 0.85, 0.95))
 	vb.add_child(summary)
 	bunker_summaries[mode] = summary
+	var cons := VBoxContainer.new()
+	cons.add_theme_constant_override("separation", 6)
+	vb.add_child(cons)
+	bunker_cons[mode] = cons
 	var sep := ColorRect.new()
 	sep.color = Color(0.35, 0.42, 0.38, 0.6)
 	sep.custom_minimum_size = Vector2(0, 1)
@@ -733,6 +714,68 @@ func _refresh_bunker_popup(mode: String) -> void:
 		summary.text = "격리시설 Lv.%d   격리 %d/%d명" % [
 			GameState.quarantine_level, GameState.quarantined.size(), GameState.quarantine_capacity(),
 		]
+	var cons: VBoxContainer = bunker_cons[mode]
+	for child in cons.get_children():
+		child.queue_free()
+	var target := "bunker" if mode == "residents" else "quarantine"
+	var lvl: int = GameState.bunker_level if mode == "residents" else GameState.quarantine_level
+	if lvl >= 5:
+		var maxed := Label.new()
+		maxed.text = "최대 레벨입니다."
+		maxed.add_theme_font_override("font", font_regular)
+		maxed.add_theme_font_size_override("font_size", 13)
+		maxed.add_theme_color_override("font_color", Color(0.5, 0.55, 0.5))
+		cons.add_child(maxed)
+	elif GameState.construction_active and GameState.construction_target == target:
+		var prog := Label.new()
+		prog.text = "확장 공사 진행 중  %d/%d" % [GameState.construction_progress, GameState.construction_cost(target)]
+		prog.add_theme_font_override("font", font_regular)
+		prog.add_theme_font_size_override("font_size", 14)
+		prog.add_theme_color_override("font_color", Color(0.5, 0.9, 0.95))
+		cons.add_child(prog)
+		var lrow := HBoxContainer.new()
+		lrow.add_theme_constant_override("separation", 8)
+		cons.add_child(lrow)
+		var linfo := Label.new()
+		linfo.text = "노동자 배정: %d명 (총 %d명)" % [GameState.construction_laborers, GameState.laborer_count()]
+		linfo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		linfo.add_theme_font_override("font", font_regular)
+		linfo.add_theme_font_size_override("font_size", 13)
+		linfo.add_theme_color_override("font_color", Color(0.8, 0.9, 0.8))
+		lrow.add_child(linfo)
+		var minus := _make_button("-", font_bold, 13)
+		minus.custom_minimum_size = Vector2(34, 28)
+		minus.pressed.connect(func():
+			GameState.construction_laborers = maxi(0, GameState.construction_laborers - 1)
+			_refresh_bunker_popup(mode)
+			_refresh_day()
+		)
+		lrow.add_child(minus)
+		var plus := _make_button("+", font_bold, 13)
+		plus.custom_minimum_size = Vector2(34, 28)
+		plus.pressed.connect(func():
+			GameState.construction_laborers = mini(GameState.laborer_count(), GameState.construction_laborers + 1)
+			_refresh_bunker_popup(mode)
+			_refresh_day()
+		)
+		lrow.add_child(plus)
+	elif GameState.construction_active:
+		var busy := Label.new()
+		busy.text = "다른 건물의 공사가 진행 중입니다."
+		busy.add_theme_font_override("font", font_regular)
+		busy.add_theme_font_size_override("font_size", 13)
+		busy.add_theme_color_override("font_color", Color(0.5, 0.55, 0.5))
+		cons.add_child(busy)
+	else:
+		var up := _make_button("확장 공사 시작  Lv.%d→%d   (기술자 %d/%d · 공사 %d)" % [lvl, lvl + 1, GameState.tech_count(), GameState.upgrade_requirement(target), GameState.construction_cost(target)], font_bold, 13)
+		up.custom_minimum_size = Vector2(0, 36)
+		up.disabled = not GameState.can_upgrade(target)
+		up.pressed.connect(func():
+			GameState.start_construction(target)
+			_refresh_bunker_popup(mode)
+			_refresh_day()
+		)
+		cons.add_child(up)
 	var list: VBoxContainer = bunker_lists[mode]
 	for child in list.get_children():
 		child.queue_free()
@@ -900,13 +943,11 @@ func _refresh_day() -> void:
 	res_labels["res-ingredient"].text = str(GameState.ingredients)
 	res_labels["res-medsupply"].text = str(GameState.med_supplies)
 	if GameState.construction_active:
-		upgrade_button.text = "확장 공사 %d/%d · 노동자 %d명" % [GameState.construction_progress, GameState.construction_cost(), GameState.effective_laborers()]
-		upgrade_button.disabled = true
+		var bname := "숙소" if GameState.construction_target == "bunker" else "격리실"
+		cons_label.text = "확장 공사 진행 중: %s  %d/%d  ·  노동자 %d명" % [bname, GameState.construction_progress, GameState.construction_cost(), GameState.effective_laborers()]
+		cons_label.visible = true
 	else:
-		upgrade_button.text = "확장 공사 시작 Lv.%d→%d (기술자 %d/%d)" % [GameState.bunker_level, GameState.bunker_level + 1, GameState.tech_count(), GameState.upgrade_requirement()]
-		upgrade_button.disabled = not GameState.can_upgrade()
-	laborer_minus.visible = GameState.construction_active
-	laborer_plus.visible = GameState.construction_active
+		cons_label.visible = false
 	accept_button.disabled = GameState.decision_made or GameState.accepted.size() >= GameState.capacity()
 	quarantine_button.disabled = GameState.decision_made or GameState.quarantined.size() >= GameState.quarantine_capacity()
 	for tb in tool_buttons:
