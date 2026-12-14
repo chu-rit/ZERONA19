@@ -1184,7 +1184,7 @@ func _refresh_day() -> void:
 
 func _announce_day() -> void:
 	notifications.clear()
-	if GameState.day > 1 and GameState.last_day_report != "":
+	if GameState.last_day_report != "":
 		notifications.append({"day": GameState.day, "text": "자원 보고 — " + GameState.last_day_report, "color": C_TEXT_SOFT})
 	_refresh_notif_button()
 	_add_system_log("— %d일차 —" % GameState.day, Color(0.95, 0.85, 0.4))
