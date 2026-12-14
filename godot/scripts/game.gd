@@ -901,7 +901,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 	mrow.add_theme_constant_override("separation", 8)
 	list.add_child(mrow)
 	var minfo := Label.new()
-	minfo.text = "김민재   35세   벙커 관리자"
+	minfo.text = "정상인   35세   벙커 관리자"
 	minfo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	minfo.add_theme_font_override("font", font_regular)
 	minfo.add_theme_font_size_override("font_size", 14)
