@@ -1712,7 +1712,7 @@ func _add_system_log(text: String, color: Color, in_chat: bool = true) -> void:
 		return
 	# 카테고리: 증상 발현은 격리/퇴출 행동이 필요하니 중요, 아사는 경고, 나머지는 정보
 	var cat := "정보"
-	if "증상" in text:
+	if "증상" in text or "찾아왔습니다" in text:
 		cat = "중요"
 	elif "아사" in text:
 		cat = "경고"
