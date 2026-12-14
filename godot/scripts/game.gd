@@ -196,23 +196,23 @@ func _ready() -> void:
 	hpad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_child(hpad)
 	notif_button = _make_button("알림", font_bold, 13)
-	notif_button.custom_minimum_size = Vector2(90, 34)
+	notif_button.custom_minimum_size = Vector2(90, 44)
 	notif_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	notif_button.pressed.connect(_on_notif_toggle)
 	hb.add_child(notif_button)
 	llm_button = _make_button("서버", font_bold, 13)
-	llm_button.custom_minimum_size = Vector2(110, 34)
+	llm_button.custom_minimum_size = Vector2(110, 44)
 	llm_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	llm_button.pressed.connect(_on_llm_toggle)
 	if not OS.has_feature("web"):
 		hb.add_child(llm_button)
 	var save_button := _make_button("세이브", font_bold, 13)
-	save_button.custom_minimum_size = Vector2(80, 34)
+	save_button.custom_minimum_size = Vector2(80, 44)
 	save_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	save_button.pressed.connect(_on_save_menu)
 	hb.add_child(save_button)
 	back_button = _make_button("돌아가기", font_bold, 13)
-	back_button.custom_minimum_size = Vector2(100, 34)
+	back_button.custom_minimum_size = Vector2(100, 44)
 	back_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	back_button.pressed.connect(func():
 		if base_view != null and base_view.visible:
@@ -231,7 +231,7 @@ func _ready() -> void:
 	endday_button.offset_bottom = -16
 	endday_button.z_index = 15
 	endday_button.name = "endday_button"
-	endday_button.pressed.connect(func(): _on_next_visitor(true))
+	endday_button.pressed.connect(_on_endday_pressed)
 	add_child(endday_button)
 
 	# 왼쪽 모니터 화면: img(114,250)-(282,378) -> game(135.7,290.5)-(335.7,442.9)
@@ -471,12 +471,41 @@ func _make_panel(alpha: float = 0.85) -> PanelContainer:
 	panel.add_theme_stylebox_override("panel", style)
 	return panel
 
+func _close_topmost_popup() -> bool:
+	# 마지막에 열린 것부터 — 격리실 선택/아이템 같은 소형 팝업 우선
+	if room_popup != null and room_popup.visible:
+		room_popup.visible = false
+		return true
+	if item_popup != null and item_popup.visible:
+		item_popup.visible = false
+		return true
+	if notif_popup != null and notif_popup.visible:
+		notif_popup.visible = false
+		if notif_backdrop != null:
+			notif_backdrop.visible = false
+		_refresh_notif_button()
+		return true
+	for mode in bunker_popups:
+		if bunker_popups[mode].visible:
+			bunker_popups[mode].visible = false
+			return true
+	if outbreak_popup != null and outbreak_popup.visible:
+		outbreak_popup.visible = false
+		return true
+	if save_popup != null and save_popup.visible:
+		save_popup.visible = false
+		return true
+	return false
+
 func _unhandled_input(event: InputEvent) -> void:
 	# 날짜 넘김 연출 중에는 키 입력도 받지 않는다
 	if day_overlay != null and day_overlay.visible:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
+			if _close_topmost_popup():
+				get_viewport().set_input_as_handled()
+				return
 			_on_save_menu()
 			get_viewport().set_input_as_handled()
 		elif event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER] and not input.has_focus():
@@ -536,7 +565,12 @@ func _make_button(text: String, font: Font, font_size: int) -> Button:
 	button.add_theme_stylebox_override("hover", _tex_style("res://assets/ui/btn-hover.png", 14.0))
 	button.add_theme_stylebox_override("pressed", _tex_style("res://assets/ui/btn-pressed.png", 14.0))
 	button.add_theme_stylebox_override("disabled", _tex_style("res://assets/ui/btn-disabled.png", 14.0))
-	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	var focus_st := StyleBoxFlat.new()
+	focus_st.bg_color = Color(0, 0, 0, 0)
+	focus_st.border_color = Color(0.55, 0.95, 0.6, 0.9)
+	focus_st.set_border_width_all(2)
+	focus_st.set_corner_radius_all(0)
+	button.add_theme_stylebox_override("focus", focus_st)
 	button.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
 	button.add_theme_constant_override("shadow_offset_x", 1)
 	button.add_theme_constant_override("shadow_offset_y", 2)
@@ -562,7 +596,7 @@ func _build_item_popup() -> void:
 	item_popup_title.add_theme_color_override("font_color", Color(0.7, 1.0, 0.75))
 	top.add_child(item_popup_title)
 	var close_btn := _make_button("X 닫기", font_regular, 14)
-	close_btn.custom_minimum_size = Vector2(90, 34)
+	close_btn.custom_minimum_size = Vector2(90, 44)
 	close_btn.pressed.connect(func(): item_popup.visible = false)
 	top.add_child(close_btn)
 	item_popup_icon = TextureRect.new()
@@ -759,7 +793,7 @@ func _build_bunker_popup(mode: String) -> void:
 	title.add_theme_color_override("font_color", Color(0.7, 1.0, 0.75))
 	top.add_child(title)
 	var close_btn := _make_button("X 닫기", font_regular, 14)
-	close_btn.custom_minimum_size = Vector2(90, 34)
+	close_btn.custom_minimum_size = Vector2(90, 44)
 	close_btn.pressed.connect(func(): popup.visible = false)
 	top.add_child(close_btn)
 	var summary := Label.new()
@@ -832,7 +866,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 		linfo.add_theme_color_override("font_color", Color(0.8, 0.9, 0.8))
 		lrow.add_child(linfo)
 		var minus := _make_button("-", font_bold, 13)
-		minus.custom_minimum_size = Vector2(34, 28)
+		minus.custom_minimum_size = Vector2(40, 40)
 		minus.pressed.connect(func():
 			GameState.construction_laborers = maxi(0, GameState.construction_laborers - 1)
 			_refresh_bunker_popup(mode)
@@ -840,7 +874,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 		)
 		lrow.add_child(minus)
 		var plus := _make_button("+", font_bold, 13)
-		plus.custom_minimum_size = Vector2(34, 28)
+		plus.custom_minimum_size = Vector2(40, 40)
 		plus.pressed.connect(func():
 			GameState.construction_laborers = mini(GameState.laborer_count(), GameState.construction_laborers + 1)
 			_refresh_bunker_popup(mode)
@@ -924,7 +958,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 				info.add_theme_color_override("font_color", status_color)
 				row.add_child(info)
 				var acc := _make_button("수용", font_bold, 12)
-				acc.custom_minimum_size = Vector2(56, 28)
+				acc.custom_minimum_size = Vector2(64, 40)
 				acc.disabled = GameState.accepted.size() >= GameState.capacity()
 				var vv = v
 				acc.pressed.connect(func():
@@ -933,7 +967,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 				)
 				row.add_child(acc)
 				var exp := _make_button("퇴출", font_bold, 12)
-				exp.custom_minimum_size = Vector2(56, 28)
+				exp.custom_minimum_size = Vector2(64, 40)
 				exp.pressed.connect(func():
 					GameState.expel_from_quarantine(vv)
 					_clear_notifications_for(vv)
@@ -951,7 +985,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 	minfo.add_theme_color_override("font_color", Color(0.8, 0.9, 0.8))
 	mrow.add_child(minfo)
 	var mspacer := Control.new()
-	mspacer.custom_minimum_size = Vector2(120, 28)
+	mspacer.custom_minimum_size = Vector2(120, 40)
 	mrow.add_child(mspacer)
 	for v in source:
 		var row := _zebra_row(list)
@@ -969,7 +1003,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 		row.add_child(info)
 		var vv = v
 		var iso := _make_button("격리", font_bold, 12)
-		iso.custom_minimum_size = Vector2(56, 28)
+		iso.custom_minimum_size = Vector2(64, 40)
 		iso.disabled = GameState.quarantined.size() >= GameState.quarantine_capacity()
 		iso.pressed.connect(func():
 			if GameState.isolate_resident(vv):
@@ -978,7 +1012,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 		)
 		row.add_child(iso)
 		var exp := _make_button("퇴출", font_bold, 12)
-		exp.custom_minimum_size = Vector2(56, 28)
+		exp.custom_minimum_size = Vector2(64, 40)
 		exp.pressed.connect(func():
 			GameState.expel_resident(vv)
 			_clear_notifications_for(vv)
@@ -1023,6 +1057,41 @@ func _on_item_selected(idx: int) -> void:
 	item_detail.text = "[" + iname + "] " + info.get("desc", "").split(".")[0] + "."
 	_show_item_popup(iname, info)
 
+var endday_hint: PanelContainer = null
+
+func _on_endday_pressed() -> void:
+	if _day_work_done():
+		if endday_hint != null:
+			endday_hint.visible = false
+		_on_next_visitor(true)
+		return
+	# 미완료 — 사유를 버튼 위에 표시 (모바일은 툴팁이 없으므로)
+	if endday_hint == null:
+		endday_hint = PanelContainer.new()
+		endday_hint.custom_minimum_size = Vector2(280, 0)
+		endday_hint.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		endday_hint.offset_left = -460
+		endday_hint.offset_right = -20
+		endday_hint.offset_top = -170
+		endday_hint.offset_bottom = -86
+		endday_hint.z_index = 20
+		endday_hint.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), Color(0.95, 0.75, 0.45)))
+		var lbl := Label.new()
+		lbl.name = "hint_label"
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.add_theme_font_override("font", font_regular)
+		lbl.add_theme_font_size_override("font_size", 14)
+		lbl.add_theme_color_override("font_color", Color(0.95, 0.85, 0.55))
+		endday_hint.add_child(lbl)
+		add_child(endday_hint)
+	var lbl2: Label = endday_hint.get_node("hint_label")
+	lbl2.text = _endday_tooltip()
+	endday_hint.visible = true
+	get_tree().create_timer(3.5).timeout.connect(func():
+		if endday_hint != null:
+			endday_hint.visible = false
+	)
+
 func _day_work_done() -> bool:
 	# 검문소 일과(방문자 전원 처리) + 미처리 발현 주민 없음
 	if GameState.visitors_done < GameState.visitors_total:
@@ -1061,7 +1130,7 @@ func _refresh_day() -> void:
 		cons_label.visible = false
 	accept_button.disabled = GameState.decision_made or GameState.accepted.size() >= GameState.capacity()
 	quarantine_button.disabled = GameState.decision_made or GameState.quarantined.size() >= GameState.quarantine_capacity()
-	endday_button.disabled = not _day_work_done()
+	endday_button.modulate = Color(1, 1, 1) if _day_work_done() else Color(0.42, 0.45, 0.42)
 	endday_button.tooltip_text = _endday_tooltip()
 	for tb in tool_buttons:
 		tb.disabled = GameState.decision_made or GameState.med_supplies <= 0 or tb.get_meta("tool") in GameState.tools_used
@@ -1104,7 +1173,7 @@ func _build_outbreak_popup() -> void:
 	title.add_theme_color_override("font_color", Color(1.0, 0.75, 0.7))
 	top.add_child(title)
 	var close_btn := _make_button("X 닫기", font_regular, 14)
-	close_btn.custom_minimum_size = Vector2(90, 34)
+	close_btn.custom_minimum_size = Vector2(90, 44)
 	close_btn.pressed.connect(func(): outbreak_popup.visible = false)
 	top.add_child(close_btn)
 	var scroll := ScrollContainer.new()
@@ -1134,7 +1203,7 @@ func _outbreak_row(v: Dictionary, note: String) -> HBoxContainer:
 	row.add_child(info)
 	var vv = v
 	var iso := _make_button("격리", font_bold, 12)
-	iso.custom_minimum_size = Vector2(56, 28)
+	iso.custom_minimum_size = Vector2(64, 40)
 	iso.disabled = GameState.quarantined.size() >= GameState.quarantine_capacity()
 	iso.pressed.connect(func():
 		if GameState.isolate_resident(vv):
@@ -1142,7 +1211,7 @@ func _outbreak_row(v: Dictionary, note: String) -> HBoxContainer:
 	)
 	row.add_child(iso)
 	var exp := _make_button("퇴출", font_bold, 12)
-	exp.custom_minimum_size = Vector2(56, 28)
+	exp.custom_minimum_size = Vector2(64, 40)
 	exp.pressed.connect(func():
 		GameState.expel_resident(vv)
 		_refresh_outbreak_popup()
@@ -1424,13 +1493,30 @@ func _on_notif_toggle() -> void:
 		notif_popup.offset_bottom = 52 + clampf(real_h, 80, 470)
 		notif_popup.visible = false
 	notif_popup.visible = not notif_popup.visible
+	if notif_backdrop != null:
+		notif_backdrop.visible = notif_popup.visible
+		move_child(notif_backdrop, get_child_count() - 2)
+		move_child(notif_popup, get_child_count() - 1)
 	if notif_popup.visible:
 		notif_unread = 0
-		_refresh_notif_button()
-	else:
-		_refresh_notif_button()
+	_refresh_notif_button()
+
+var notif_backdrop: Button = null
 
 func _build_notif_popup() -> void:
+	# 바깥 클릭 닫기용 투명 백드롭 — 팝업 아래 레이어
+	notif_backdrop = Button.new()
+	notif_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	notif_backdrop.flat = true
+	notif_backdrop.modulate.a = 0.0
+	notif_backdrop.visible = false
+	notif_backdrop.z_index = 69
+	notif_backdrop.pressed.connect(func():
+		notif_popup.visible = false
+		notif_backdrop.visible = false
+		_refresh_notif_button()
+	)
+	add_child(notif_backdrop)
 	notif_popup = PanelContainer.new()
 	notif_popup.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	notif_popup.offset_left = -460
@@ -1893,7 +1979,7 @@ func _process(delta: float) -> void:
 		_on_send("어디서 오셨나요?")
 	if "--testaccept" in OS.get_cmdline_args():
 		await get_tree().create_timer(1.0).timeout
-		_on_decision("accept")
+		accept_button.grab_focus()
 	if "--testitem" in OS.get_cmdline_args():
 		await get_tree().create_timer(1.0).timeout
 		if GameState.visitor.get("items", []).size() > 0:
@@ -2028,7 +2114,7 @@ func _build_save_popup() -> void:
 	title.add_theme_color_override("font_color", Color(0.7, 1.0, 0.75))
 	top.add_child(title)
 	var close_btn := _make_button("X 닫기", font_regular, 14)
-	close_btn.custom_minimum_size = Vector2(90, 34)
+	close_btn.custom_minimum_size = Vector2(90, 44)
 	close_btn.pressed.connect(func(): save_popup.visible = false)
 	top.add_child(close_btn)
 	var note := Label.new()
