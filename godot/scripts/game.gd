@@ -541,6 +541,7 @@ func _set_base_view(on: bool) -> void:
 	if on:
 		_refresh_base_view()
 	base_view.visible = on
+	endday_button.visible = on
 	back_button.text = "타이틀로" if on else "돌아가기"
 
 func _build_base_view() -> void:
