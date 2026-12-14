@@ -8,3 +8,5 @@ shot-*.png
 
 # 웹 빌드 산출물 — gh-pages 브랜치에만 둠
 docs/
+__pycache__/
+*.pyc
