@@ -905,7 +905,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 	minfo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	minfo.add_theme_font_override("font", font_regular)
 	minfo.add_theme_font_size_override("font_size", 14)
-	minfo.add_theme_color_override("font_color", Color(0.65, 0.95, 0.75))
+	minfo.add_theme_color_override("font_color", Color(0.8, 0.9, 0.8))
 	mrow.add_child(minfo)
 	for v in source:
 		var row := HBoxContainer.new()
