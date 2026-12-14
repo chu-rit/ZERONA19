@@ -43,6 +43,8 @@ var notif_unread := 0
 var endday_button: Button
 var save_popup: PanelContainer
 var ck_closed: Control
+var dis_title: Label
+var items_title: Label
 var save_list: VBoxContainer
 var tool_buttons: Array[Button] = []
 var res_labels := {}
@@ -217,7 +219,7 @@ func _ready() -> void:
 	add_child(endday_button)
 
 	# 왼쪽 모니터 화면: img(114,250)-(282,378) -> game(135.7,290.5)-(335.7,442.9)
-	var dis_title := Label.new()
+	dis_title = Label.new()
 	dis_title.text = "- 공개 질병 정보 -"
 	dis_title.position = Vector2(145.7, 300.5)
 	dis_title.size = Vector2(180, 16)
@@ -235,7 +237,7 @@ func _ready() -> void:
 	add_child(disease_info)
 
 	# 오른쪽 모니터 화면: img(1077,250)-(1245,378) -> game(1282.1,290.5)-(1482.1,442.9)
-	var items_title := Label.new()
+	items_title = Label.new()
 	items_title.text = "- 소지품 -"
 	items_title.position = Vector2(1292.1, 300.5)
 	items_title.size = Vector2(180, 16)
@@ -1283,14 +1285,6 @@ func _build_ck_closed() -> void:
 	ck_closed.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ck_closed.z_index = 5
 	ck_closed.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# 모니터 3개만 소등
-	for r in [Rect2(135.7, 290.5, 200, 152.4), Rect2(1282.1, 290.5, 200, 152.4), Rect2(486.9, 134.5, 610.7, 444.1)]:
-		var scr := ColorRect.new()
-		scr.color = Color(0.008, 0.012, 0.01, 1.0)
-		scr.position = r.position
-		scr.size = r.size
-		scr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		ck_closed.add_child(scr)
 	var exit_btn := _make_button("◀ 나가기", font_bold, 18)
 	exit_btn.custom_minimum_size = Vector2(220, 60)
 	exit_btn.position = Vector2(1360, 824)
@@ -1306,6 +1300,14 @@ func _show_ck_closed() -> void:
 	accept_button.visible = false
 	quarantine_button.visible = false
 	expel_button.visible = false
+	portrait.visible = false
+	osd_right.visible = false
+	dis_title.visible = false
+	disease_info.visible = false
+	items_title.visible = false
+	item_detail.visible = false
+	for slot in item_slots:
+		slot.visible = false
 
 func _hide_ck_closed() -> void:
 	if ck_closed != null:
@@ -1313,6 +1315,12 @@ func _hide_ck_closed() -> void:
 	accept_button.visible = true
 	quarantine_button.visible = true
 	expel_button.visible = true
+	portrait.visible = true
+	osd_right.visible = true
+	dis_title.visible = true
+	disease_info.visible = true
+	items_title.visible = true
+	item_detail.visible = true
 
 func _show_next_button(day_over: bool) -> void:
 	accept_button.disabled = true
