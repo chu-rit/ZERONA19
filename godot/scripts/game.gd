@@ -3,6 +3,13 @@ extends Control
 const UI_BG: Color = Color(0.051, 0.07, 0.078)      # #0d1214
 const UI_BORDER: Color = Color(0.349, 0.42, 0.38)    # #596b61
 
+# 날짜 넘김 연출 팔레트 (밤 → 터미널 → 새벽)
+const DAY_NIGHT_COLOR: Color = Color(0.02, 0.03, 0.09)    # 깊은 밤 남색
+const DAY_DAWN_COLOR: Color = Color(0.95, 0.62, 0.30)     # 여명 앰버
+const DAY_TERM_DIM: Color = Color(0.45, 0.62, 0.50)       # 터미널 보조 문자
+const DAY_TERM_TEXT: Color = Color(1.00, 0.78, 0.42)      # 터미널 주 문자
+const DAY_DAWN_TEXT: Color = Color(1.00, 0.88, 0.60)      # 새벽 강조 문자
+
 var font_regular: FontFile
 var font_bold: FontFile
 var font_large: FontFile
@@ -434,6 +441,9 @@ func _make_panel(alpha: float = 0.85) -> PanelContainer:
 	return panel
 
 func _unhandled_input(event: InputEvent) -> void:
+	# 날짜 넘김 연출 중에는 키 입력도 받지 않는다
+	if day_overlay != null and day_overlay.visible:
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
 			_on_save_menu()
@@ -1592,6 +1602,180 @@ func _show_victory() -> void:
 
 var fade_rect: ColorRect = null
 
+# ── 날짜 넘김 연출: 밤 → 중앙 터미널 DAY 표시 → 새벽 ─────────────────────────
+var day_overlay: Control = null
+var day_night_rect: ColorRect = null
+var day_dawn_rect: ColorRect = null
+var day_terminal_box: VBoxContainer = null
+var day_terminal_label: Label = null
+var day_label_pulse: Tween = null
+
+func _ensure_day_overlay() -> void:
+	if day_overlay != null and is_instance_valid(day_overlay):
+		return
+	day_overlay = Control.new()
+	day_overlay.name = "dayOverlay"
+	day_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	day_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	day_overlay.z_index = 120
+	day_overlay.visible = false
+	add_child(day_overlay)
+
+	# 밤 색조 레이어
+	day_night_rect = ColorRect.new()
+	day_night_rect.color = Color(DAY_NIGHT_COLOR.r, DAY_NIGHT_COLOR.g, DAY_NIGHT_COLOR.b, 0.0)
+	day_night_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	day_night_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	day_overlay.add_child(day_night_rect)
+
+	# 새벽빛 레이어 (어둠이 걷힐 때 위에 얹히는 따뜻한 틴트)
+	day_dawn_rect = ColorRect.new()
+	day_dawn_rect.color = Color(DAY_DAWN_COLOR.r, DAY_DAWN_COLOR.g, DAY_DAWN_COLOR.b, 0.0)
+	day_dawn_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	day_dawn_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	day_overlay.add_child(day_dawn_rect)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	day_overlay.add_child(center)
+
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override("panel", _pixel_style(UI_BG, UI_BORDER))
+	center.add_child(panel)
+
+	day_terminal_box = VBoxContainer.new()
+	day_terminal_box.add_theme_constant_override("separation", 6)
+	day_terminal_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(day_terminal_box)
+
+	var day_terminal_tag := Label.new()
+	day_terminal_tag.text = "검문소 시스템  //  일차 갱신"
+	day_terminal_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	day_terminal_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	day_terminal_tag.add_theme_font_override("font", font_regular)
+	day_terminal_tag.add_theme_font_size_override("font_size", 15)
+	day_terminal_tag.add_theme_color_override("font_color", DAY_TERM_DIM)
+	day_terminal_box.add_child(day_terminal_tag)
+
+	day_terminal_label = Label.new()
+	day_terminal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	day_terminal_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	day_terminal_label.add_theme_font_override("font", font_large)
+	day_terminal_label.add_theme_font_size_override("font_size", 46)
+	day_terminal_label.add_theme_color_override("font_color", DAY_TERM_TEXT)
+	day_terminal_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	day_terminal_box.add_child(day_terminal_label)
+
+func _reset_day_overlay() -> void:
+	if day_overlay == null or not is_instance_valid(day_overlay):
+		return
+	day_overlay.visible = false
+	day_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	day_night_rect.color.a = 0.0
+	day_dawn_rect.color.a = 0.0
+	day_terminal_box.modulate.a = 0.0
+	day_terminal_label.visible_characters = -1
+
+# 하루 넘김 연출 전체 (약 1.4초) — 호출측에서 await로 기다린다
+func _play_day_transition() -> void:
+	_ensure_day_overlay()
+	var prev_day: int = GameState.day
+	var route_text := "DAY %d  →  DAY %d" % [prev_day, prev_day + 1]
+
+	day_overlay.visible = true
+	day_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	# GUI 픽킹은 트리 순서를 따르므로 입력을 막으려면 항상 맨 위(마지막 자식)로
+	move_child(day_overlay, get_child_count() - 1)
+	day_night_rect.color.a = 0.0
+	day_dawn_rect.color.a = 0.0
+	day_terminal_box.modulate.a = 0.0
+	day_terminal_label.text = route_text
+	day_terminal_label.add_theme_color_override("font_color", DAY_TERM_TEXT)
+	day_terminal_label.visible_characters = 0
+
+	# 1) 밤 색조가 스르륵 짙어지며 암전
+	var t_night := create_tween()
+	t_night.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	t_night.tween_property(day_night_rect, "color:a", 1.0, 0.28)
+	await t_night.finished
+
+	# 2) 중앙 터미널에 DAY 표시 — 타자기처럼 한 글자씩
+	var t_term := create_tween()
+	t_term.set_parallel(true)
+	t_term.tween_property(day_terminal_box, "modulate:a", 1.0, 0.10)
+	t_term.tween_method(
+		func(n: float) -> void: day_terminal_label.visible_characters = int(n),
+		0.0, float(route_text.length()), 0.30)
+	await t_term.finished
+	day_terminal_label.visible_characters = -1
+	await get_tree().create_timer(0.26).timeout
+
+	# 3) 암전 상태에서 실제로 날짜를 넘긴다
+	GameState.start_next_day()
+
+	# 승리 — 연출을 걷고 승리 화면으로 (기존 분기 유지)
+	if GameState.cure_progress >= 100.0:
+		var t_win := create_tween()
+		t_win.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		t_win.tween_property(day_night_rect, "color:a", 0.0, 0.22)
+		await t_win.finished
+		_reset_day_overlay()
+		_show_victory()
+		return
+
+	day_terminal_label.text = "DAY %d" % GameState.day
+	day_terminal_label.add_theme_color_override("font_color", DAY_DAWN_TEXT)
+	day_terminal_label.visible_characters = -1
+
+	accept_button.disabled = false
+	expel_button.disabled = false
+	quarantine_button.disabled = false
+	for child in chat_log.get_children():
+		child.queue_free()
+	_load_visitor()
+	_announce_day()
+	if GameState.newly_manifested.size() > 0:
+		_show_outbreak_popup()
+	_show_opening()
+
+	# 4) 어둠이 따뜻한 새벽빛으로 걷히고, 상단 날짜 라벨을 잠깐 강조
+	move_child(day_overlay, get_child_count() - 1)
+	var t_dawn := create_tween()
+	t_dawn.set_parallel(true)
+	t_dawn.tween_property(day_night_rect, "color:a", 0.0, 0.46).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	t_dawn.tween_property(day_terminal_box, "modulate:a", 0.0, 0.22)
+	var t_glow := create_tween()
+	t_glow.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	t_glow.tween_property(day_dawn_rect, "color:a", 0.26, 0.18)
+	t_glow.tween_property(day_dawn_rect, "color:a", 0.0, 0.32)
+	_pulse_day_label()
+	await t_dawn.finished
+	await t_glow.finished
+	_reset_day_overlay()
+
+# 상단 HUD 날짜 라벨: 잠깐 확대 + 새벽색 반짝임
+func _pulse_day_label() -> void:
+	if day_label == null:
+		return
+	var base: Color = Color(0.85, 0.95, 0.8)
+	day_label.pivot_offset = day_label.size * 0.5
+	day_label.scale = Vector2.ONE
+	day_label.add_theme_color_override("font_color", base)
+	if day_label_pulse != null and day_label_pulse.is_valid():
+		day_label_pulse.kill()
+	day_label_pulse = create_tween()
+	day_label_pulse.tween_property(day_label, "scale", Vector2(1.12, 1.12), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	day_label_pulse.tween_property(day_label, "scale", Vector2.ONE, 0.36).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	var t_color := create_tween()
+	t_color.tween_method(
+		func(c: Color) -> void: day_label.add_theme_color_override("font_color", c),
+		base, DAY_DAWN_TEXT, 0.16)
+	t_color.tween_method(
+		func(c: Color) -> void: day_label.add_theme_color_override("font_color", c),
+		DAY_DAWN_TEXT, base, 0.36)
+
 func _ensure_fade_rect() -> void:
 	if fade_rect != null:
 		return
@@ -1611,27 +1795,21 @@ func _on_next_visitor(day_over: bool = false) -> void:
 		_show_game_over()
 		return
 	_hide_ck_closed()
+	# 하루 종료 — 밤→터미널→새벽 연출 (방문자 전환은 기존처럼 빠르게)
+	if day_over:
+		await _play_day_transition()
+		return
 	_ensure_fade_rect()
 	var t := create_tween()
 	t.tween_property(fade_rect, "color:a", 1.0, 0.18)
 	await t.finished
-	if day_over:
-		GameState.start_next_day()
-		if GameState.cure_progress >= 100.0:
-			_show_victory()
-			return
-	else:
-		GameState.start_new_visitor()
+	GameState.start_new_visitor()
 	accept_button.disabled = false
 	expel_button.disabled = false
 	quarantine_button.disabled = false
 	for child in chat_log.get_children():
 		child.queue_free()
 	_load_visitor()
-	if day_over:
-		_announce_day()
-		if GameState.newly_manifested.size() > 0:
-			_show_outbreak_popup()
 	_show_opening()
 	var t2 := create_tween()
 	t2.tween_property(fade_rect, "color:a", 0.0, 0.35)
