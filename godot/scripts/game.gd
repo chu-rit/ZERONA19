@@ -1324,7 +1324,7 @@ func _add_system_log(text: String, color: Color) -> void:
 	await get_tree().process_frame
 	chat_scroll.scroll_vertical = chat_scroll.get_v_scroll_bar().max_value
 	# 알림 기록 — 드롭다운이 닫혀 있으면 미확인 카운트 증가
-	if text.begins_with("— ") or text in notifications.map(func(n): return n.text):
+	if text.begins_with("— ") or notifications.any(func(n): return n.text == text and n.day == GameState.day):
 		return
 	notifications.append({"day": GameState.day, "text": text, "color": color})
 	if notifications.size() > 60:
@@ -1333,7 +1333,7 @@ func _add_system_log(text: String, color: Color) -> void:
 		notif_unread += 1
 		_refresh_notif_button()
 	# 알림 기록 — 드롭다운이 닫혀 있으면 미확인 카운트 증가
-	if text.begins_with("— ") or text in notifications.map(func(n): return n.text):
+	if text.begins_with("— ") or notifications.any(func(n): return n.text == text and n.day == GameState.day):
 		return
 	notifications.append({"day": GameState.day, "text": text, "color": color})
 	if notifications.size() > 60:
