@@ -888,7 +888,11 @@ func _build_diff_card(lv: int) -> Button:
 	b.add_theme_stylebox_override("hover", _settings_button_style(Color(0.13, 0.19, 0.15, 0.95), tone))
 	b.add_theme_stylebox_override("pressed", _settings_button_style(Color(0.09, 0.14, 0.11, 0.95), tone))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	b.pressed.connect(_on_difficulty_picked.bind(lv))
+	var locked: bool = lv > GameState.max_unlocked
+	if locked:
+		b.disabled = true
+	else:
+		b.pressed.connect(_on_difficulty_picked.bind(lv))
 
 	var img := TextureRect.new()
 	var tex_path := "res://assets/title/diff-%d.png" % lv
@@ -934,6 +938,34 @@ func _build_diff_card(lv: int) -> Button:
 	desc.add_theme_color_override("font_color", COL_SET_TEXT)
 	desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(desc)
+	if locked:
+		# 잠금: 카드 전체를 어둡게 눌러 비주얼로 닫힌 느낌
+		var veil := ColorRect.new()
+		veil.color = Color(0.01, 0.015, 0.012, 0.72)
+		veil.position = Vector2(4, 4)
+		veil.size = Vector2(272, 660)
+		veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(veil)
+		var lock_label := Label.new()
+		lock_label.text = "잠금"
+		lock_label.position = Vector2(0, 180)
+		lock_label.size = Vector2(280, 40)
+		lock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lock_label.add_theme_font_override("font", menu_font)
+		lock_label.add_theme_font_size_override("font_size", 30)
+		lock_label.add_theme_color_override("font_color", Color(0.6, 0.65, 0.6))
+		lock_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(lock_label)
+		var hint := Label.new()
+		hint.text = "%d단계 클리어 시 해금" % (lv - 1)
+		hint.position = Vector2(0, 224)
+		hint.size = Vector2(280, 24)
+		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		hint.add_theme_font_override("font", settings_small_font)
+		hint.add_theme_font_size_override("font_size", 13)
+		hint.add_theme_color_override("font_color", Color(0.5, 0.55, 0.5))
+		hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(hint)
 	return b
 
 func _close_difficulty() -> void:

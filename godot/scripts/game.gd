@@ -1111,6 +1111,49 @@ func _show_game_over() -> void:
 	)
 	vb.add_child(retry)
 
+func _show_victory() -> void:
+	GameState.record_clear()
+	var overlay := ColorRect.new()
+	overlay.color = Color(0.02, 0.04, 0.03, 0.97)
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.z_index = 100
+	add_child(overlay)
+	var vb := VBoxContainer.new()
+	vb.set_anchors_preset(Control.PRESET_CENTER)
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 30)
+	overlay.add_child(vb)
+	vb.position = Vector2(400, 300)
+	vb.size = Vector2(800, 300)
+	var title := Label.new()
+	title.text = "치료제 개발 완료"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_override("font", font_large)
+	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_color_override("font_color", Color(0.55, 0.95, 0.6))
+	vb.add_child(title)
+	var unlock_text := ""
+	if GameState.difficulty < 5:
+		unlock_text = "
+난이도 %d. %s 해금 — 타이틀에서 선택할 수 있습니다" % [GameState.difficulty + 1, GameState.DIFFICULTIES[GameState.difficulty + 1].dname]
+	var body := Label.new()
+	body.text = "%d일 만에 치료제가 완성되었습니다.\n벙커의 생존자들은 치료제를 들고 바깥 세상으로 나갑니다.\n\n난이도: %s   수용자 %d명%s" % [
+		GameState.day, GameState.diff().dname, GameState.accepted.size(), unlock_text]
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_theme_font_override("font", font_regular)
+	body.add_theme_font_size_override("font_size", 18)
+	body.add_theme_color_override("font_color", Color(0.8, 0.85, 0.78))
+	vb.add_child(body)
+	var retry := _make_button("타이틀로", font_bold, 17)
+	retry.custom_minimum_size = Vector2(220, 52)
+	retry.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	retry.pressed.connect(func():
+		GameState.start_new_game()
+		get_tree().change_scene_to_file("res://scenes/title.tscn")
+	)
+	vb.add_child(retry)
+
 var fade_rect: ColorRect = null
 
 func _ensure_fade_rect() -> void:
@@ -1137,6 +1180,9 @@ func _on_next_visitor(day_over: bool = false) -> void:
 	await t.finished
 	if day_over:
 		GameState.start_next_day()
+		if GameState.cure_progress >= 100.0:
+			_show_victory()
+			return
 	else:
 		GameState.start_new_visitor()
 	accept_button.disabled = false

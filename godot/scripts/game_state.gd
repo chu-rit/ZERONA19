@@ -51,6 +51,17 @@ func doctor_rate() -> float:
 func nurse_rate() -> float:
 	return doctor_rate() * 0.3
 
+# 난이도 해금 진행 — 클리어할 때마다 다음 단계 오픈
+var max_unlocked := 1
+
+func record_clear() -> int:
+	# 새로 해금된 난이도를 반환, 없으면 0
+	if difficulty >= max_unlocked and max_unlocked < 5:
+		max_unlocked = min(5, difficulty + 1)
+		save_settings()
+		return max_unlocked
+	return 0
+
 var bgm_volume := 0.8
 var sfx_volume := 0.8
 var fullscreen := false
@@ -64,6 +75,7 @@ func save_settings() -> void:
 	cfg.set_value("audio", "sfx", sfx_volume)
 	cfg.set_value("video", "fullscreen", fullscreen)
 	cfg.set_value("game", "language", language)
+	cfg.set_value("progress", "max_unlocked", max_unlocked)
 	cfg.save(SETTINGS_PATH)
 
 func load_settings() -> void:
@@ -74,6 +86,7 @@ func load_settings() -> void:
 	sfx_volume = cfg.get_value("audio", "sfx", 0.8)
 	fullscreen = cfg.get_value("video", "fullscreen", false)
 	language = cfg.get_value("game", "language", "ko")
+	max_unlocked = int(cfg.get_value("progress", "max_unlocked", 1))
 
 var _http: HTTPRequest
 var _pending_callback: Callable
