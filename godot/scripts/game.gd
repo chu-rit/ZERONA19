@@ -752,7 +752,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 	var summary: Label = bunker_summaries[mode]
 	if mode == "residents":
 		summary.text = "벙커 Lv.%d   수용자 %d/%d명" % [
-			GameState.bunker_level, GameState.accepted.size(), GameState.capacity(),
+			GameState.bunker_level, GameState.accepted.size() + 1, GameState.capacity() + 1,
 		]
 	else:
 		summary.text = "격리시설 Lv.%d   격리 %d/%d명" % [
