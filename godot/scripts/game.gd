@@ -1312,7 +1312,6 @@ func _show_ck_closed() -> void:
 	for child in chat_log.get_children():
 		child.queue_free()
 	_add_system_log("— 오늘의 방문자 심사가 모두 끝났습니다 —", Color(0.95, 0.85, 0.4))
-	_add_system_log("나가기를 눌러 기지로 돌아가세요.", Color(0.8, 0.95, 0.8))
 	portrait.visible = false
 	osd_right.visible = false
 	dis_title.visible = false
