@@ -891,6 +891,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 				exp.custom_minimum_size = Vector2(56, 28)
 				exp.pressed.connect(func():
 					GameState.expel_from_quarantine(vv)
+					_clear_notifications_for(vv)
 					_refresh_bunker_popup("quarantine")
 				)
 				row.add_child(exp)
@@ -928,6 +929,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 		iso.disabled = GameState.quarantined.size() >= GameState.quarantine_capacity()
 		iso.pressed.connect(func():
 			if GameState.isolate_resident(vv):
+				_clear_notifications_for(vv)
 				_refresh_bunker_popup("residents")
 		)
 		row.add_child(iso)
@@ -935,6 +937,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 		exp.custom_minimum_size = Vector2(56, 28)
 		exp.pressed.connect(func():
 			GameState.expel_resident(vv)
+			_clear_notifications_for(vv)
 			_refresh_bunker_popup("residents")
 		)
 		row.add_child(exp)
@@ -1438,6 +1441,15 @@ func _refresh_notif_popup() -> void:
 		item.add_theme_font_size_override("font_size", 15)
 		item.add_theme_color_override("font_color", Color(0.85, 0.92, 0.85))
 		cv.add_child(item)
+
+func _clear_notifications_for(v: Dictionary) -> void:
+	# 주민을 격리/퇴출로 처리하면 그 주민의 증상 알림은 자동 소멸
+	var before: int = notifications.size()
+	notifications = notifications.filter(func(n): return not (String(n.text).contains(v.name) and "증상" in String(n.text)))
+	if notifications.size() != before:
+		_refresh_notif_button()
+		if notif_popup != null and notif_popup.visible:
+			_refresh_notif_popup()
 
 func _add_system_log(text: String, color: Color, in_chat: bool = true) -> void:
 	if in_chat:
