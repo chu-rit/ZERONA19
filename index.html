@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ko">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<title>ZERONA-19</title>
+		<style>
+@font-face {
+	font-family: 'Galmuri';
+	src: url('Galmuri11.ttf') format('truetype');
+	font-display: swap;
+}
+
+html, body, #canvas {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+body {
+	color: white;
+	background-color: black;
+	overflow: hidden;
+	touch-action: none;
+	font-family: 'Galmuri', monospace;
+}
+
+#canvas {
+	display: block;
+}
+
+#canvas:focus {
+	outline: none;
+}
+
+#status {
+	position: absolute;
+	inset: 0;
+	background-color: #0d1214;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	visibility: hidden;
+	z-index: 10;
+}
+
+/* CRT 스캔라인 + 비네트 */
+#status::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	background: repeating-linear-gradient(0deg, rgba(0,0,0,.28) 0 1px, transparent 1px 3px);
+	z-index: 2;
+}
+#status::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55) 100%);
+	z-index: 2;
+}
+
+.boot {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 18px;
+	z-index: 3;
+}
+
+.boot-title {
+	font-size: 44px;
+	letter-spacing: 6px;
+	color: #c8ffbe;
+	text-shadow: 0 0 12px rgba(120, 255, 140, .45), 0 0 2px rgba(120, 255, 140, .8);
+}
+
+.boot-sub {
+	font-size: 14px;
+	color: #6da886;
+	letter-spacing: 1px;
+}
+
+.boot-sub::after {
+	content: "▮";
+	margin-left: 4px;
+	animation: blink 1s steps(1) infinite;
+}
+
+@keyframes blink {
+	50% { opacity: 0; }
+}
+
+.bar-wrap {
+	width: min(480px, 70vw);
+	height: 22px;
+	border: 2px solid #596b61;
+	background: #101a15;
+	padding: 3px;
+	box-sizing: border-box;
+}
+
+.bar-fill {
+	height: 100%;
+	width: 0%;
+	background: linear-gradient(180deg, #9fe8a4 0%, #57c46a 45%, #35924a 100%);
+	box-shadow: 0 0 8px rgba(110, 255, 140, .35);
+	transition: width .15s linear;
+}
+
+/* 픽셀 블록 분할 */
+.bar-segments {
+	position: absolute;
+	inset: 3px;
+	pointer-events: none;
+	background: repeating-linear-gradient(90deg, transparent 0 14px, rgba(13,18,20,.85) 14px 16px);
+}
+
+.bar-holder {
+	position: relative;
+}
+
+.bar-pct {
+	font-size: 13px;
+	color: #91d6a5;
+	min-height: 16px;
+	text-align: center;
+}
+
+#status-notice {
+	display: none;
+	position: absolute;
+	bottom: 8%;
+	background-color: #2b1518;
+	border: 2px solid #9b3943;
+	color: #e8c8c8;
+	font-size: 14px;
+	line-height: 1.4;
+	margin: 0 2rem;
+	padding: 1rem;
+	text-align: center;
+	z-index: 5;
+	white-space: pre-line;
+}
+		</style>
+		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+		<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+	</head>
+	<body>
+		<canvas id="canvas">
+			Your browser does not support the canvas tag.
+		</canvas>
+
+		<noscript>
+			JavaScript가 필요합니다.
+		</noscript>
+
+		<div id="status">
+			<div class="boot">
+				<div class="boot-title">ZERONA-19</div>
+				<div class="bar-holder">
+					<div class="bar-wrap">
+						<div class="bar-fill" id="bar-fill"></div>
+					</div>
+					<div class="bar-segments"></div>
+				</div>
+				<div class="bar-pct" id="bar-pct"></div>
+				<div class="boot-sub">벙커 시스템 부팅 중</div>
+			</div>
+			<div id="status-notice"></div>
+		</div>
+
+		<script src="index.js"></script>
+		<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":58072088,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_THREADS_ENABLED = false;
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const statusOverlay = document.getElementById('status');
+	const statusNotice = document.getElementById('status-notice');
+	const barFill = document.getElementById('bar-fill');
+	const barPct = document.getElementById('bar-pct');
+
+	let initializing = true;
+	let statusMode = '';
+
+	function setStatusMode(mode) {
+		if (statusMode === mode || !initializing) {
+			return;
+		}
+		if (mode === 'hidden') {
+			statusOverlay.remove();
+			initializing = false;
+			return;
+		}
+		statusOverlay.style.visibility = 'visible';
+		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
+		statusMode = mode;
+	}
+
+	function setStatusNotice(text) {
+		while (statusNotice.lastChild) {
+			statusNotice.removeChild(statusNotice.lastChild);
+		}
+		const lines = text.split('\n');
+		lines.forEach((line) => {
+			statusNotice.appendChild(document.createTextNode(line));
+			statusNotice.appendChild(document.createElement('br'));
+		});
+	}
+
+	function displayFailureNotice(err) {
+		console.error(err);
+		if (err instanceof Error) {
+			setStatusNotice(err.message);
+		} else if (typeof err === 'string') {
+			setStatusNotice(err);
+		} else {
+			setStatusNotice('알 수 없는 오류가 발생했습니다.');
+		}
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (missing.length !== 0) {
+		const missingMsg = '오류\n브라우저가 다음 기능을 지원하지 않습니다:\n';
+		displayFailureNotice(missingMsg + missing.join('\n'));
+	} else {
+		setStatusMode('progress');
+		engine.startGame({
+			'onProgress': function (current, total) {
+				if (current > 0 && total > 0) {
+					const pct = Math.round((current / total) * 100);
+					barFill.style.width = pct + '%';
+					barPct.textContent = pct + '%';
+				} else {
+					barFill.style.width = '100%';
+					barPct.textContent = '';
+				}
+			},
+		}).then(() => {
+			setStatusMode('hidden');
+		}, displayFailureNotice);
+	}
+}());
+		</script>
+	</body>
+</html>
+
