@@ -70,6 +70,7 @@ func _ready() -> void:
 	bg.texture = load("res://assets/ui/checkpoint-bg.png")
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.25)
