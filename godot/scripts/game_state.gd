@@ -741,7 +741,7 @@ func start_next_day() -> void:
 	if d_meds != 0:
 		parts.append("의료물품 " + ("+" if d_meds > 0 else "") + str(d_meds))
 	if d_cure > 0.05:
-		parts.append("치료제 +" + str(roundi(d_cure)) + "%")
+		parts.append("치료제 +" + ("%.1f" % d_cure) + "%")
 	last_day_report = " ".join(parts) if not parts.is_empty() else "변동 없음"
 
 func complete_visitor() -> bool:
