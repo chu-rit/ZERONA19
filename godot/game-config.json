@@ -30,7 +30,22 @@
       "infected": 0.35,
       "symptomaticWhenNotInfected": 0.15,
       "knowsInfection": 0.4,
-      "liesAboutJob": 0.15
+      "liesAboutJob": 0.15,
+      "commonIllness": {
+        "cough": 0.35,
+        "fatigue": 0.3,
+        "fever": 0.25,
+        "sweating": 0.2,
+        "jointPain": 0.12,
+        "vomiting": 0.1,
+        "eyeRedness": 0.1,
+        "rash": 0.08,
+        "breathingDifficulty": 0.08,
+        "dehydration": 0.08,
+        "nosebleed": 0.06,
+        "tremor": 0.05,
+        "confusion": 0.03
+      }
     },
     "symptoms": {
       "fever": {
@@ -303,12 +318,10 @@
         },
         "testFalseNegativeDays": 1,
         "symptomaticWhenInfected": 0.6,
-        "symptomChances": {
-          "fever": 1.0,
-          "cough": 0.7,
-          "breathingDifficulty": 0.35,
-          "fatigue": 0.5
-        }
+        "signatures": [
+          "fever",
+          "sweating"
+        ]
       },
       {
         "id": "respiratory-b",
@@ -320,12 +333,10 @@
         },
         "testFalseNegativeDays": 2,
         "symptomaticWhenInfected": 0.75,
-        "symptomChances": {
-          "fever": 0.8,
-          "cough": 1.0,
-          "breathingDifficulty": 0.5,
-          "eyeRedness": 0.3
-        }
+        "signatures": [
+          "cough",
+          "breathingDifficulty"
+        ]
       },
       {
         "id": "silent-c",
@@ -337,12 +348,10 @@
         },
         "testFalseNegativeDays": 3,
         "symptomaticWhenInfected": 0.4,
-        "symptomChances": {
-          "fever": 0.9,
-          "cough": 0.25,
-          "breathingDifficulty": 0.2,
-          "fatigue": 0.6
-        }
+        "signatures": [
+          "fatigue",
+          "fever"
+        ]
       },
       {
         "id": "blood-d",
@@ -354,13 +363,10 @@
         },
         "testFalseNegativeDays": 1,
         "symptomaticWhenInfected": 0.7,
-        "symptomChances": {
-          "nosebleed": 0.6,
-          "rash": 0.5,
-          "fever": 0.9,
-          "fatigue": 0.4,
-          "jointPain": 0.35
-        }
+        "signatures": [
+          "nosebleed",
+          "jointPain"
+        ]
       },
       {
         "id": "water-e",
@@ -372,13 +378,10 @@
         },
         "testFalseNegativeDays": 1,
         "symptomaticWhenInfected": 0.85,
-        "symptomChances": {
-          "vomiting": 0.7,
-          "dehydration": 0.6,
-          "fever": 0.75,
-          "fatigue": 0.7,
-          "sweating": 0.4
-        }
+        "signatures": [
+          "vomiting",
+          "dehydration"
+        ]
       },
       {
         "id": "neuro-f",
@@ -390,13 +393,10 @@
         },
         "testFalseNegativeDays": 3,
         "symptomaticWhenInfected": 0.65,
-        "symptomChances": {
-          "tremor": 0.6,
-          "confusion": 0.45,
-          "sweating": 0.7,
-          "fever": 0.5,
-          "eyeRedness": 0.35
-        }
+        "signatures": [
+          "tremor",
+          "confusion"
+        ]
       },
       {
         "id": "dermal-g",
@@ -408,12 +408,10 @@
         },
         "testFalseNegativeDays": 1,
         "symptomaticWhenInfected": 0.9,
-        "symptomChances": {
-          "rash": 1.0,
-          "eyeRedness": 0.6,
-          "fever": 0.7,
-          "jointPain": 0.3
-        }
+        "signatures": [
+          "rash",
+          "eyeRedness"
+        ]
       }
     ]
   },

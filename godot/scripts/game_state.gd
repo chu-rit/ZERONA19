@@ -42,6 +42,20 @@ const DIFFICULTIES := {
 func diff() -> Dictionary:
 	return DIFFICULTIES[difficulty]
 
+# 난이도별 대표증상 발현율 [A, B] — 높을수록 증상이 잘 드러나 추론이 쉬워짐
+const SIGNATURE_RATES := {
+	1: [1.0, 0.8], 2: [0.9, 0.65], 3: [0.8, 0.5], 4: [0.75, 0.45], 5: [0.7, 0.4],
+}
+
+func _set_disease(v: Dictionary) -> void:
+	disease = v.duplicate(true)
+	var rates: Array = SIGNATURE_RATES.get(difficulty, [0.8, 0.5])
+	# config에는 시그니처 2개만 정의 — 실제 발현율은 난이도로 계산해 주입
+	var sc := {}
+	sc[v.signatures[0]] = rates[0]
+	sc[v.signatures[1]] = rates[1]
+	disease["symptomChances"] = sc
+
 func deadline_days() -> int:
 	return int(diff().deadline)
 
@@ -165,8 +179,9 @@ func create_visitor() -> Dictionary:
 	var sym_infected: float = disease.symptomaticWhenInfected if diff().asymptomatic else 1.0
 	var symptomatic_chance: float = sym_infected if infected else chances.symptomaticWhenNotInfected
 	if rng.randf() < symptomatic_chance:
-		for id in disease.symptomChances:
-			if rng.randf() < disease.symptomChances[id]:
+		var table: Dictionary = disease.symptomChances if infected else chances.commonIllness
+		for id in table:
+			if rng.randf() < table[id]:
 				symptoms.append(id)
 	if infected and symptoms.is_empty() and not diff().asymptomatic:
 		symptoms.append(pick(disease.symptomChances.keys()))
@@ -761,7 +776,7 @@ func complete_visitor() -> bool:
 
 func start_new_game() -> void:
 	var candidates: Array = config.disease.variants.filter(func(v): return v != disease)
-	disease = pick(candidates if candidates.size() > 0 else config.disease.variants)
+	_set_disease(pick(candidates if candidates.size() > 0 else config.disease.variants))
 	day = 0
 	name_bag = visitor_config.names_male + visitor_config.names_female
 	name_bag.shuffle()
@@ -873,7 +888,7 @@ func load_slot(n: int) -> bool:
 	var did: String = data.get("disease_id", "")
 	for v in config.disease.variants:
 		if v.id == did:
-			disease = v
+			_set_disease(v)
 	day = int(data.day)
 	visitors_done = int(data.visitors_done)
 	visitors_total = int(data.visitors_total)
