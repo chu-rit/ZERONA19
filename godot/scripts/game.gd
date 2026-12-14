@@ -1288,27 +1288,35 @@ func _refresh_notif_popup() -> void:
 		empty.add_theme_color_override("font_color", Color(0.5, 0.55, 0.5))
 		notif_list.add_child(empty)
 		return
-	# 편지지 스타일 — 일차는 흐리게, 내용은 밝게, 각 행 밑에 줄
-	for i in range(notifications.size() - 1, -1, -1):
-		var n: Dictionary = notifications[i]
+	# 편지지 스타일 — 고정 높이 행 + 줄은 내용 유무와 무관하게 꽉 채움
+	const ROW_H := 36
+	const MIN_ROWS := 11
+	var total := maxi(notifications.size(), MIN_ROWS)
+	for idx in range(total):
 		var row := HBoxContainer.new()
+		row.custom_minimum_size = Vector2(0, ROW_H)
 		row.add_theme_constant_override("separation", 10)
 		notif_list.add_child(row)
-		var daytag := Label.new()
-		daytag.text = "%d일차" % n.day
-		daytag.custom_minimum_size = Vector2(52, 0)
-		daytag.add_theme_font_override("font", font_regular)
-		daytag.add_theme_font_size_override("font_size", 14)
-		daytag.add_theme_color_override("font_color", Color(0.45, 0.55, 0.45))
-		row.add_child(daytag)
-		var item := Label.new()
-		item.text = n.text
-		item.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		item.add_theme_font_override("font", font_regular)
-		item.add_theme_font_size_override("font_size", 16)
-		item.add_theme_color_override("font_color", n.color)
-		row.add_child(item)
+		var ni: int = notifications.size() - 1 - idx
+		if ni >= 0:
+			var n: Dictionary = notifications[ni]
+			var daytag := Label.new()
+			daytag.text = "%d일차" % n.day
+			daytag.custom_minimum_size = Vector2(52, 0)
+			daytag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			daytag.add_theme_font_override("font", font_regular)
+			daytag.add_theme_font_size_override("font_size", 14)
+			daytag.add_theme_color_override("font_color", Color(0.45, 0.55, 0.45))
+			row.add_child(daytag)
+			var item := Label.new()
+			item.text = n.text
+			item.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			item.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			item.add_theme_font_override("font", font_regular)
+			item.add_theme_font_size_override("font_size", 16)
+			item.add_theme_color_override("font_color", n.color)
+			row.add_child(item)
 		var rule := ColorRect.new()
 		rule.color = Color(0.4, 0.55, 0.45, 0.35)
 		rule.custom_minimum_size = Vector2(0, 1)
@@ -1597,6 +1605,9 @@ func _process(delta: float) -> void:
 	if "--testnotif" in OS.get_cmdline_args() and not _autochat_sent:
 		_autochat_sent = true
 		await get_tree().create_timer(1.5).timeout
+		notifications.append({"day": 2, "text": "벙커 확장 공사 완료 — 수용 용량이 17명으로 늘었습니다.", "color": Color(0.5, 0.9, 0.95)})
+		notifications.append({"day": 2, "text": "격리 B실: 김철수에게 증상이 나타났습니다 (발열)", "color": Color(0.95, 0.55, 0.5)})
+		notifications.append({"day": 3, "text": "식량 부족으로 수용자 1명이 아사했습니다.", "color": Color(0.95, 0.5, 0.45)})
 		_on_notif_toggle()
 	if "--shot" in OS.get_cmdline_args():
 		_shot_elapsed += delta
