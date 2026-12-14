@@ -426,6 +426,22 @@ func _ready() -> void:
 	timer.timeout.connect(_check_llm_status)
 	add_child(timer)
 
+func _zebra_row(list: VBoxContainer) -> HBoxContainer:
+	# 행마다 교대 배경 — 버튼이 어느 행 소속인지 구분되게
+	var wrap := PanelContainer.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(1, 1, 1, 0.055) if list.get_child_count() % 2 == 0 else Color(1, 1, 1, 0.0)
+	st.content_margin_left = 6
+	st.content_margin_right = 6
+	st.content_margin_top = 2
+	st.content_margin_bottom = 2
+	wrap.add_theme_stylebox_override("panel", st)
+	list.add_child(wrap)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	wrap.add_child(row)
+	return row
+
 func _make_panel(alpha: float = 0.85) -> PanelContainer:
 	var panel := PanelContainer.new()
 	var style := StyleBoxFlat.new()
@@ -866,9 +882,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 			head.add_theme_color_override("font_color", Color(0.95, 0.85, 0.55))
 			list.add_child(head)
 			for v in occ:
-				var row := HBoxContainer.new()
-				row.add_theme_constant_override("separation", 8)
-				list.add_child(row)
+				var row := _zebra_row(list)
 				var info := Label.new()
 				var status := ""
 				var status_color := Color(0.6, 0.7, 0.6)
@@ -907,9 +921,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 				row.add_child(exp)
 		return
 	# 관리자(플레이어)도 생존자 — 수용자와 같은 형식, 버튼만 없음 (높이는 스페이서로 맞춤)
-	var mrow := HBoxContainer.new()
-	mrow.add_theme_constant_override("separation", 8)
-	list.add_child(mrow)
+	var mrow := _zebra_row(list)
 	var minfo := Label.new()
 	minfo.text = "정상인   35세   벙커 관리자"
 	minfo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -921,9 +933,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 	mspacer.custom_minimum_size = Vector2(120, 28)
 	mrow.add_child(mspacer)
 	for v in source:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
-		list.add_child(row)
+		var row := _zebra_row(list)
 		var info := Label.new()
 		var tag := ""
 		var tag_color := Color(0.8, 0.9, 0.8)
