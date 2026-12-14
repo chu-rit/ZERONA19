@@ -848,6 +848,9 @@ func save_slot(n: int) -> void:
 	DirAccess.make_dir_recursive_absolute("user://saves")
 	var data := day_snapshot.duplicate(true)
 	data["saved_at"] = Time.get_datetime_string_from_system()
+	# 아침 정산 결과물 — 이어하기 때 알림 배치를 그대로 복원하려고 보존
+	data["day_report_lines"] = day_report.duplicate()
+	data["last_day_report_text"] = last_day_report
 	var f := FileAccess.open(_slot_path(n), FileAccess.WRITE)
 	f.store_string(JSON.stringify(data))
 	f.close()
@@ -908,6 +911,9 @@ func load_slot(n: int) -> bool:
 	tools_used = []
 	decision_made = false
 	day_report = []
+	for line in data.get("day_report_lines", []):
+		day_report.append(line)
+	last_day_report = data.get("last_day_report_text", "")
 	newly_manifested = []
 	for uid in data.get("newly_manifested_uids", []):
 		for r in accepted:

@@ -2190,6 +2190,19 @@ func _process(delta: float) -> void:
 		notifications.append({"day": 2, "text": "격리 B실: 김철수에게 증상이 나타났습니다 (발열)", "color": C_RED_SOFT, "cat": "중요"})
 		notifications.append({"day": 3, "text": "식량 부족으로 수용자 1명이 아사했습니다.", "color": C_RED, "cat": "경고"})
 		_on_notif_toggle()
+	if "--testqout" in OS.get_cmdline_args() and not _autochat_sent:
+		_autochat_sent = true
+		await get_tree().create_timer(1.5).timeout
+		# 감염자를 격리하고 하루를 넘겨 격리실 발현 알림이 오는지 재현
+		GameState.visitor["infected"] = true
+		GameState.visitor["infected_days"] = 0
+		GameState.visitor["incubation_total"] = 1
+		GameState.visitor["symptoms"] = []
+		GameState.quarantine_visitor(0)
+		GameState.start_next_day()
+		_announce_day()
+		if notif_popup == null or not notif_popup.visible:
+			_on_notif_toggle()
 	if "--testreport" in OS.get_cmdline_args() and not _autochat_sent:
 		_autochat_sent = true
 		await get_tree().create_timer(1.5).timeout
