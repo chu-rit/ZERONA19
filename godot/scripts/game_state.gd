@@ -24,7 +24,7 @@ var sfx_saved_volume := 0.5
 const DIFFICULTIES := {
 	1: {"dname": "이지", "deadline": 30, "asymptomatic": false, "false_negative": false,
 		"curve": [0.30, 0.45, 0.55], "spread": 0.33,
-		"food": 12, "ingredients": 6, "meds": 14, "quar_cost": 1.0},
+		"food": 20, "ingredients": 5, "meds": 14, "quar_cost": 1.0},
 	2: {"dname": "노멀", "deadline": 45, "asymptomatic": true, "false_negative": false,
 		"curve": [0.30, 0.45, 0.55], "spread": 0.40,
 		"food": 12, "ingredients": 6, "meds": 14, "quar_cost": 0.6},
@@ -521,7 +521,7 @@ func expel_resident(v: Dictionary) -> void:
 	accepted.erase(v)
 
 func capacity() -> int:
-	return 12 + 5 * (bunker_level - 1)
+	return 15 + 8 * (bunker_level - 1)
 
 func upgrade_requirement(target: String = "bunker") -> int:
 	return 3 * (bunker_level if target == "bunker" else quarantine_level)
