@@ -1290,7 +1290,7 @@ func _build_ck_closed() -> void:
 	ck_closed.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var exit_btn := _make_button("나가기", font_bold, 18)
 	exit_btn.icon = load("res://assets/icons/exit.png")
-	exit_btn.expand_icon = true
+	exit_btn.add_theme_constant_override("h_separation", 6)
 	exit_btn.custom_minimum_size = Vector2(220, 60)
 	exit_btn.position = Vector2(1360, 824)
 	exit_btn.pressed.connect(func(): _set_base_view(true))
