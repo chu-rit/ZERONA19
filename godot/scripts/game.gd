@@ -961,6 +961,7 @@ func _refresh_day() -> void:
 		tb.disabled = GameState.decision_made or GameState.med_supplies <= 0 or tb.get_meta("tool") in GameState.tools_used
 
 func _announce_day() -> void:
+	notifications.clear()
 	_add_system_log("— %d일차 —" % GameState.day, Color(0.95, 0.85, 0.4))
 	if GameState.starved_today > 0:
 		_add_system_log("식량 부족으로 수용자 %d명이 아사했습니다." % GameState.starved_today, Color(0.95, 0.5, 0.45))
@@ -1307,12 +1308,6 @@ func _refresh_notif_popup() -> void:
 		var cv := VBoxContainer.new()
 		cv.add_theme_constant_override("separation", 2)
 		card.add_child(cv)
-		var daytag := Label.new()
-		daytag.text = "%d일차" % n.day
-		daytag.add_theme_font_override("font", font_regular)
-		daytag.add_theme_font_size_override("font_size", 12)
-		daytag.add_theme_color_override("font_color", Color(0.45, 0.55, 0.45))
-		cv.add_child(daytag)
 		var item := Label.new()
 		item.text = n.text
 		item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
