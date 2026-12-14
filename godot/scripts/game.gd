@@ -1293,17 +1293,20 @@ func _refresh_notif_popup() -> void:
 	const MIN_ROWS := 11
 	var total := maxi(notifications.size(), MIN_ROWS)
 	for idx in range(total):
+		var rowm := MarginContainer.new()
+		rowm.custom_minimum_size = Vector2(0, ROW_H)
+		rowm.add_theme_constant_override("margin_top", 12)
+		rowm.add_theme_constant_override("margin_bottom", 0)
+		notif_list.add_child(rowm)
 		var row := HBoxContainer.new()
-		row.custom_minimum_size = Vector2(0, ROW_H)
 		row.add_theme_constant_override("separation", 10)
-		notif_list.add_child(row)
+		rowm.add_child(row)
 		var ni: int = notifications.size() - 1 - idx
 		if ni >= 0:
 			var n: Dictionary = notifications[ni]
 			var daytag := Label.new()
 			daytag.text = "%d일차" % n.day
 			daytag.custom_minimum_size = Vector2(52, 0)
-			daytag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			daytag.add_theme_font_override("font", font_regular)
 			daytag.add_theme_font_size_override("font_size", 14)
 			daytag.add_theme_color_override("font_color", Color(0.45, 0.55, 0.45))
@@ -1311,7 +1314,6 @@ func _refresh_notif_popup() -> void:
 			var item := Label.new()
 			item.text = n.text
 			item.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			item.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			item.add_theme_font_override("font", font_regular)
 			item.add_theme_font_size_override("font_size", 16)
