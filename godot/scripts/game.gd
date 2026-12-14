@@ -896,17 +896,20 @@ func _refresh_bunker_popup(mode: String) -> void:
 				)
 				row.add_child(exp)
 		return
-	# 관리자(플레이어)도 생존자 — 목록 맨 위에 고정 표시, 격리/퇴출 대상 아님
+	# 관리자(플레이어)도 생존자 — 수용자와 같은 형식, 버튼만 없음 (높이는 스페이서로 맞춤)
 	var mrow := HBoxContainer.new()
 	mrow.add_theme_constant_override("separation", 8)
 	list.add_child(mrow)
 	var minfo := Label.new()
-	minfo.text = "벙커 관리자   35세   관리자   [본인]"
+	minfo.text = "김민재   35세   벙커 관리자"
 	minfo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	minfo.add_theme_font_override("font", font_regular)
 	minfo.add_theme_font_size_override("font_size", 14)
 	minfo.add_theme_color_override("font_color", Color(0.8, 0.9, 0.8))
 	mrow.add_child(minfo)
+	var mspacer := Control.new()
+	mspacer.custom_minimum_size = Vector2(120, 28)
+	mrow.add_child(mspacer)
 	for v in source:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
