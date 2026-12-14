@@ -1183,6 +1183,9 @@ func _add_bubble(text: String, is_player: bool) -> void:
 	label.add_theme_color_override("font_color", Color(0.88, 0.95, 0.88) if is_player else Color(0.85, 0.87, 0.82))
 	panel.add_child(label)
 	row.add_child(panel)
+	var rpad := Control.new()
+	rpad.custom_minimum_size = Vector2(14, 0)
+	row.add_child(rpad)
 	await get_tree().process_frame
 	chat_scroll.scroll_vertical = chat_scroll.get_v_scroll_bar().max_value
 
@@ -1304,15 +1307,8 @@ func _show_ck_closed() -> void:
 	expel_button.visible = false
 	for child in chat_log.get_children():
 		child.queue_free()
-	var notice := Label.new()
-	notice.text = "오늘의 방문자 심사가 모두 끝났습니다.
-나가기를 눌러 기지로 돌아가세요."
-	notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	notice.add_theme_font_override("font", font_regular)
-	notice.add_theme_font_size_override("font_size", 16)
-	notice.add_theme_color_override("font_color", Color(0.55, 0.95, 0.6))
-	notice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	chat_log.add_child(notice)
+	_add_system_log("— 오늘의 방문자 심사가 모두 끝났습니다 —", Color(0.95, 0.85, 0.4))
+	_add_system_log("나가기를 눌러 기지로 돌아가세요.", Color(0.8, 0.95, 0.8))
 	portrait.visible = false
 	osd_right.visible = false
 	dis_title.visible = false
@@ -1465,6 +1461,9 @@ func _add_system_log(text: String, color: Color) -> void:
 	label.add_theme_color_override("font_color", color)
 	panel.add_child(label)
 	row.add_child(panel)
+	var rpad := Control.new()
+	rpad.custom_minimum_size = Vector2(14, 0)
+	row.add_child(rpad)
 	await get_tree().process_frame
 	chat_scroll.scroll_vertical = chat_scroll.get_v_scroll_bar().max_value
 	# 알림 기록 — 드롭다운이 닫혀 있으면 미확인 카운트 증가
