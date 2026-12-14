@@ -31,7 +31,6 @@ var llm_button: Button
 var back_button: Button
 var day_label: Label
 var upgrade_button: Button
-var bunker_button: Button
 var bunker_popup: PanelContainer
 var bunker_list: VBoxContainer
 var bunker_summary: Label
@@ -84,14 +83,6 @@ func _ready() -> void:
 	util_row.alignment = BoxContainer.ALIGNMENT_END
 	add_child(util_row)
 	util_row.z_index = 15
-	var base_button := _make_button("기지", font_bold, 13)
-	base_button.custom_minimum_size = Vector2(80, 36)
-	base_button.pressed.connect(func(): _set_base_view(true))
-	util_row.add_child(base_button)
-	bunker_button = _make_button("벙커 정보", font_bold, 13)
-	bunker_button.custom_minimum_size = Vector2(110, 36)
-	bunker_button.pressed.connect(_on_bunker_info)
-	util_row.add_child(bunker_button)
 	llm_button = _make_button("서버", font_bold, 13)
 	llm_button.custom_minimum_size = Vector2(120, 36)
 	llm_button.pressed.connect(_on_llm_toggle)
@@ -103,7 +94,12 @@ func _ready() -> void:
 	util_row.add_child(save_button)
 	back_button = _make_button("돌아가기", font_bold, 13)
 	back_button.custom_minimum_size = Vector2(110, 36)
-	back_button.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/title.tscn"))
+	back_button.pressed.connect(func():
+		if base_view != null and base_view.visible:
+			get_tree().change_scene_to_file("res://scenes/title.tscn")
+		else:
+			_set_base_view(true)
+	)
 	util_row.add_child(back_button)
 
 	# 상단 좌측: 벙커 상태 패널 (콘솔 스타일)
