@@ -1309,6 +1309,11 @@ func _build_ck_closed() -> void:
 func _show_ck_closed() -> void:
 	if ck_closed == null:
 		_build_ck_closed()
+	# 방문자 전원 처리 완료 — 도착 알림은 자동 소멸
+	notifications = notifications.filter(func(n): return not ("생존자가 찾아왔습니다" in String(n.text)))
+	_refresh_notif_button()
+	if notif_popup != null and notif_popup.visible:
+		_refresh_notif_popup()
 	ck_closed.visible = true
 	accept_button.visible = false
 	quarantine_button.visible = false
