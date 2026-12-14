@@ -546,6 +546,10 @@ func _set_base_view(on: bool) -> void:
 		_refresh_base_view()
 	base_view.visible = on
 	endday_button.visible = on
+	# 검문 종료 오버레이(나가기 버튼)는 검문소 화면 전용 — 기지 뷰에서는 숨긴다
+	# (일정 마치기 버튼과 같은 자리·같은 크기라 남겨 두면 클릭을 가로챈다)
+	if ck_closed != null:
+		ck_closed.visible = not on and GameState.visitors_done >= GameState.visitors_total
 	back_button.text = "타이틀로" if on else "돌아가기"
 
 func _build_base_view() -> void:
