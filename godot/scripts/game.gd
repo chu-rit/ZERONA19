@@ -4,6 +4,44 @@ const UI_BG: Color = Color(0.051, 0.07, 0.078)      # #0d1214
 const UI_BORDER: Color = Color(0.349, 0.42, 0.38)    # #596b61
 
 # 날짜 넘김 연출 팔레트 (밤 → 터미널 → 새벽)
+# ── UI 팔레트: 게임 전체의 색은 여기서만 정의한다 ──
+const C_TEXT: Color = Color(0.55, 0.95, 0.6)       # 인광 녹색 본문
+const C_TEXT_BRIGHT: Color = Color(0.7, 1.0, 0.75)  # 강조 인광
+const C_TEXT_SOFT: Color = Color(0.8, 0.9, 0.8)     # 덜 강한 본문
+const C_DIM: Color = Color(0.5, 0.55, 0.5)          # 보조/안내 (배경 대비 5.4:1)
+const C_RED: Color = Color(0.95, 0.5, 0.45)         # 경고·위험
+const C_RED_SOFT: Color = Color(0.95, 0.55, 0.5)    # 경고 연한 변형
+const C_YELLOW: Color = Color(0.95, 0.85, 0.55)     # 시스템·주의
+const C_AMBER: Color = Color(0.95, 0.75, 0.45)      # 힌트·강조
+const C_CYAN: Color = Color(0.5, 0.9, 0.95)         # 정보
+const C_CYAN_SOFT: Color = Color(0.55, 0.85, 0.95)  # 정보 연한 변형
+const C_BLUE: Color = Color(0.6, 0.85, 0.95)        # 링크성 정보
+const C_BORDER: Color = Color(0.5, 0.7, 0.55)       # 판넬 테두리
+
+# ── 폰트 크기 스케일 ──
+const FONT_XS := 12     # 모니터 보조 정보
+const FONT_SM := 13     # 리스트·보조
+const FONT_MD := 14     # 본문
+const FONT_LG := 15     # 버튼·UI 레이블
+const FONT_NOTIF := 17  # 알림 카드
+const FONT_TITLE := 22  # 팝업·창 제목
+const FONT_INPUT := 20  # 채팅 입력
+const FONT_BIG := 34    # 대제목
+const FONT_CUTSCENE := 46  # 하루 넘김 연출
+
+# ── 레이어 규약: 배경 < 기지UI < 팝업 < 드롭다운 < 연출. 피킹은 z-index가 아니라 트리 순서를 따르므로
+#    전체화면 배경 노드는 반드시 mouse_filter = IGNORE ──
+const Z_BASE := 5        # 기지 뷰 컨테이너
+const Z_BASE_UI := 10    # 기지 위 버튼류
+const Z_FLOAT := 15      # 떠 있는 조작 버튼
+const Z_HINT := 20       # 일시 힌트 팝업
+const Z_POPUP := 50      # 일반 팝업창
+const Z_POPUP_TOP := 60  # 최상단 팝업 (세이브 등)
+const Z_DROPDOWN_BACK := 69  # 알림 드롭다운 백드롭
+const Z_DROPDOWN := 70   # 알림 드롭다운
+const Z_OVERLAY := 100   # 페이드·전체화면 오버레이
+const Z_CUTSCENE := 120  # 하루 넘김 연출
+
 const DAY_NIGHT_COLOR: Color = Color(0.02, 0.03, 0.09)    # 깊은 밤 남색
 const DAY_DAWN_COLOR: Color = Color(0.95, 0.62, 0.30)     # 여명 앰버
 const DAY_TERM_DIM: Color = Color(0.45, 0.62, 0.50)       # 터미널 보조 문자
@@ -97,7 +135,7 @@ func _ready() -> void:
 	var header := PanelContainer.new()
 	header.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	header.custom_minimum_size = Vector2(0, 46)
-	header.z_index = 15
+	header.z_index = Z_FLOAT
 	header.name = "header"
 	header.add_theme_stylebox_override("panel", _pixel_style(Color(0.07, 0.09, 0.09, 0.95), Color(0.4, 0.5, 0.42)))
 	add_child(header)
@@ -108,14 +146,14 @@ func _ready() -> void:
 	# 일차 + 기한
 	day_label = Label.new()
 	day_label.add_theme_font_override("font", font_large)
-	day_label.add_theme_font_size_override("font_size", 19)
+	day_label.add_theme_font_size_override("font_size", FONT_INPUT)
 	day_label.add_theme_color_override("font_color", Color(0.85, 0.95, 0.8))
 	day_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hb.add_child(day_label)
 	deadline_label = Label.new()
 	deadline_label.add_theme_font_override("font", font_bold)
-	deadline_label.add_theme_font_size_override("font_size", 15)
-	deadline_label.add_theme_color_override("font_color", Color(0.95, 0.75, 0.45))
+	deadline_label.add_theme_font_size_override("font_size", FONT_LG)
+	deadline_label.add_theme_color_override("font_color", C_AMBER)
 	deadline_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hb.add_child(deadline_label)
 
@@ -144,7 +182,7 @@ func _ready() -> void:
 		var val := Label.new()
 		val.tooltip_text = res_tips[key]
 		val.add_theme_font_override("font", font_regular)
-		val.add_theme_font_size_override("font_size", 15)
+		val.add_theme_font_size_override("font_size", FONT_LG)
 		val.add_theme_color_override("font_color", Color(0.7, 0.95, 0.75))
 		pair.add_child(val)
 		res_labels[key] = val
@@ -178,16 +216,16 @@ func _ready() -> void:
 	hb.add_child(cure_bar)
 	res_labels["res-cure"] = Label.new()
 	res_labels["res-cure"].add_theme_font_override("font", font_regular)
-	res_labels["res-cure"].add_theme_font_size_override("font_size", 14)
-	res_labels["res-cure"].add_theme_color_override("font_color", Color(0.55, 0.85, 0.95))
+	res_labels["res-cure"].add_theme_font_size_override("font_size", FONT_MD)
+	res_labels["res-cure"].add_theme_color_override("font_color", C_CYAN_SOFT)
 	res_labels["res-cure"].size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hb.add_child(res_labels["res-cure"])
 
 	# 공사 진행 (활성시만 표시)
 	cons_label = Label.new()
 	cons_label.add_theme_font_override("font", font_regular)
-	cons_label.add_theme_font_size_override("font_size", 13)
-	cons_label.add_theme_color_override("font_color", Color(0.5, 0.9, 0.95))
+	cons_label.add_theme_font_size_override("font_size", FONT_SM)
+	cons_label.add_theme_color_override("font_color", C_CYAN)
 	cons_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hb.add_child(cons_label)
 
@@ -229,7 +267,7 @@ func _ready() -> void:
 	endday_button.offset_right = -20
 	endday_button.offset_top = -76
 	endday_button.offset_bottom = -16
-	endday_button.z_index = 15
+	endday_button.z_index = Z_FLOAT
 	endday_button.name = "endday_button"
 	endday_button.pressed.connect(_on_endday_pressed)
 	add_child(endday_button)
@@ -240,7 +278,7 @@ func _ready() -> void:
 	dis_title.position = Vector2(145.7, 300.5)
 	dis_title.size = Vector2(180, 16)
 	dis_title.add_theme_font_override("font", font_bold)
-	dis_title.add_theme_font_size_override("font_size", 13)
+	dis_title.add_theme_font_size_override("font_size", FONT_SM)
 	dis_title.add_theme_color_override("font_color", Color(0.95, 0.8, 0.45))
 	add_child(dis_title)
 	disease_info = Label.new()
@@ -248,8 +286,8 @@ func _ready() -> void:
 	disease_info.size = Vector2(180, 114)
 	disease_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	disease_info.add_theme_font_override("font", font_regular)
-	disease_info.add_theme_font_size_override("font_size", 12)
-	disease_info.add_theme_color_override("font_color", Color(0.55, 0.95, 0.6))
+	disease_info.add_theme_font_size_override("font_size", FONT_XS)
+	disease_info.add_theme_color_override("font_color", C_TEXT)
 	add_child(disease_info)
 
 	# 오른쪽 모니터 화면: img(1077,250)-(1245,378) -> game(1282.1,290.5)-(1482.1,442.9)
@@ -258,8 +296,8 @@ func _ready() -> void:
 	items_title.position = Vector2(1292.1, 300.5)
 	items_title.size = Vector2(180, 16)
 	items_title.add_theme_font_override("font", font_bold)
-	items_title.add_theme_font_size_override("font_size", 13)
-	items_title.add_theme_color_override("font_color", Color(0.6, 0.85, 0.95))
+	items_title.add_theme_font_size_override("font_size", FONT_SM)
+	items_title.add_theme_color_override("font_color", C_BLUE)
 	add_child(items_title)
 	# 소지품 아이콘 슬롯 3개 + 선택 상세
 	for i in range(3):
@@ -278,8 +316,8 @@ func _ready() -> void:
 	item_detail.size = Vector2(184, 58)
 	item_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	item_detail.add_theme_font_override("font", font_regular)
-	item_detail.add_theme_font_size_override("font_size", 11)
-	item_detail.add_theme_color_override("font_color", Color(0.55, 0.95, 0.6))
+	item_detail.add_theme_font_size_override("font_size", FONT_XS)
+	item_detail.add_theme_color_override("font_color", C_TEXT)
 	add_child(item_detail)
 
 	# 중앙 모니터 화면: img(409,119)-(922,492) -> game(486.9,134.5)-(1097.6,578.6)
@@ -300,9 +338,9 @@ func _ready() -> void:
 	osd_right.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	osd_right.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	osd_right.add_theme_font_override("font", font_regular)
-	osd_right.add_theme_font_size_override("font_size", 13)
+	osd_right.add_theme_font_size_override("font_size", FONT_SM)
 	osd_right.add_theme_constant_override("line_spacing", 8)
-	osd_right.add_theme_color_override("font_color", Color(0.55, 0.95, 0.6))
+	osd_right.add_theme_color_override("font_color", C_TEXT)
 	add_child(osd_right)
 
 
@@ -329,7 +367,7 @@ func _ready() -> void:
 	thinking_label = Label.new()
 	thinking_label.text = ""
 	thinking_label.add_theme_font_override("font", font_regular)
-	thinking_label.add_theme_font_size_override("font_size", 14)
+	thinking_label.add_theme_font_size_override("font_size", FONT_MD)
 	thinking_label.add_theme_color_override("font_color", Color(0.5, 0.6, 0.5))
 	bottom_box.add_child(thinking_label)
 
@@ -341,13 +379,13 @@ func _ready() -> void:
 	input.custom_minimum_size = Vector2(0, 48)
 	input.placeholder_text = "생존자에게 질문..."
 	input.add_theme_font_override("font", font_large)
-	input.add_theme_font_size_override("font_size", 20)
+	input.add_theme_font_size_override("font_size", FONT_INPUT)
 	input.add_theme_stylebox_override("normal", _input_style(UI_BG, UI_BORDER))
 	input.add_theme_stylebox_override("focus", _input_style(Color(0.07, 0.1, 0.09, 0.95), Color(0.55, 0.7, 0.58)))
 	input.add_theme_stylebox_override("read_only", _input_style(Color(0.04, 0.05, 0.06, 0.9), Color(0.24, 0.28, 0.25)))
 	input.add_theme_color_override("font_color", Color(0.88, 0.95, 0.88))
 	input.add_theme_color_override("font_placeholder_color", Color(0.45, 0.52, 0.46))
-	input.add_theme_color_override("caret_color", Color(0.55, 0.95, 0.6))
+	input.add_theme_color_override("caret_color", C_TEXT)
 	input.text_submitted.connect(_on_send)
 	input_row.add_child(input)
 	send_button = _make_button("전송", font_bold, 17)
@@ -356,7 +394,7 @@ func _ready() -> void:
 	accept_button = _make_button("수용", font_bold, 17)
 	accept_button.position = Vector2(1160, 820)
 	accept_button.custom_minimum_size = Vector2(130, 56)
-	accept_button.add_theme_color_override("font_color", Color(0.55, 0.95, 0.6))
+	accept_button.add_theme_color_override("font_color", C_TEXT)
 	accept_button.pressed.connect(func(): _on_decision("accept"))
 	add_child(accept_button)
 	quarantine_button = _make_button("격리", font_bold, 17)
@@ -368,7 +406,7 @@ func _ready() -> void:
 	expel_button = _make_button("퇴출", font_bold, 17)
 	expel_button.position = Vector2(1448, 820)
 	expel_button.custom_minimum_size = Vector2(130, 56)
-	expel_button.add_theme_color_override("font_color", Color(0.95, 0.55, 0.5))
+	expel_button.add_theme_color_override("font_color", C_RED_SOFT)
 	expel_button.pressed.connect(func(): _on_decision("expel"))
 	add_child(expel_button)
 
@@ -383,8 +421,8 @@ func _ready() -> void:
 	var tools_title := Label.new()
 	tools_title.text = "- 진단 도구 -   사용 시 의료물품 1 소모"
 	tools_title.add_theme_font_override("font", font_bold)
-	tools_title.add_theme_font_size_override("font_size", 13)
-	tools_title.add_theme_color_override("font_color", Color(0.6, 0.85, 0.95))
+	tools_title.add_theme_font_size_override("font_size", FONT_SM)
+	tools_title.add_theme_color_override("font_color", C_BLUE)
 	tv.add_child(tools_title)
 	var tools_row := HBoxContainer.new()
 	tools_row.add_theme_constant_override("separation", 8)
@@ -396,7 +434,7 @@ func _ready() -> void:
 		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tb.icon = load("res://assets/icons/%s.png" % tool_defs[i][2])
 		tb.expand_icon = true
-		tb.add_theme_color_override("font_color", Color(0.6, 0.85, 0.95))
+		tb.add_theme_color_override("font_color", C_BLUE)
 		var tid: String = tool_defs[i][0]
 		tb.set_meta("tool", tid)
 		tb.pressed.connect(func(): _on_measure(tid))
@@ -582,8 +620,8 @@ func _build_item_popup() -> void:
 	item_popup.position = Vector2(480, 180)
 	item_popup.size = Vector2(640, 480)
 	item_popup.visible = false
-	item_popup.z_index = 50
-	item_popup.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), Color(0.5, 0.7, 0.55)))
+	item_popup.z_index = Z_POPUP
+	item_popup.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), C_BORDER))
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 14)
 	item_popup.add_child(vb)
@@ -592,8 +630,8 @@ func _build_item_popup() -> void:
 	item_popup_title = Label.new()
 	item_popup_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	item_popup_title.add_theme_font_override("font", font_bold)
-	item_popup_title.add_theme_font_size_override("font_size", 22)
-	item_popup_title.add_theme_color_override("font_color", Color(0.7, 1.0, 0.75))
+	item_popup_title.add_theme_font_size_override("font_size", FONT_TITLE)
+	item_popup_title.add_theme_color_override("font_color", C_TEXT_BRIGHT)
 	top.add_child(item_popup_title)
 	var close_btn := _make_button("X 닫기", font_regular, 14)
 	close_btn.custom_minimum_size = Vector2(90, 44)
@@ -610,7 +648,7 @@ func _build_item_popup() -> void:
 	item_popup_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	item_popup_desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	item_popup_desc.add_theme_font_override("font", font_regular)
-	item_popup_desc.add_theme_font_size_override("font_size", 16)
+	item_popup_desc.add_theme_font_size_override("font_size", FONT_LG)
 	item_popup_desc.add_theme_color_override("font_color", Color(0.75, 0.95, 0.7))
 	vb.add_child(item_popup_desc)
 	add_child(item_popup)
@@ -631,7 +669,7 @@ func _set_base_view(on: bool) -> void:
 func _build_base_view() -> void:
 	base_view = Control.new()
 	base_view.set_anchors_preset(Control.PRESET_FULL_RECT)
-	base_view.z_index = 10
+	base_view.z_index = Z_BASE_UI
 	base_view.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(base_view)
 	# GUI picking은 z_index가 아니라 트리 순서를 따름 — 상단 UI를 기지 뷰 위로 올림
@@ -735,7 +773,7 @@ func _make_building_tag(center: Vector2, text := "") -> Label:
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	tag.add_theme_font_override("font", font_bold)
-	tag.add_theme_font_size_override("font_size", 15)
+	tag.add_theme_font_size_override("font_size", FONT_LG)
 	tag.add_theme_color_override("font_color", Color(0.75, 1.0, 0.8))
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plate.add_child(tag)
@@ -778,8 +816,8 @@ func _build_bunker_popup(mode: String) -> void:
 	popup.position = Vector2(480, 150)
 	popup.size = Vector2(640, 560)
 	popup.visible = false
-	popup.z_index = 50
-	popup.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), Color(0.5, 0.7, 0.55)))
+	popup.z_index = Z_POPUP
+	popup.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), C_BORDER))
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 10)
 	popup.add_child(vb)
@@ -789,8 +827,8 @@ func _build_bunker_popup(mode: String) -> void:
 	title.text = "숙소" if mode == "residents" else "격리실"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_override("font", font_bold)
-	title.add_theme_font_size_override("font_size", 22)
-	title.add_theme_color_override("font_color", Color(0.7, 1.0, 0.75))
+	title.add_theme_font_size_override("font_size", FONT_TITLE)
+	title.add_theme_color_override("font_color", C_TEXT_BRIGHT)
 	top.add_child(title)
 	var close_btn := _make_button("X 닫기", font_regular, 14)
 	close_btn.custom_minimum_size = Vector2(90, 44)
@@ -799,8 +837,8 @@ func _build_bunker_popup(mode: String) -> void:
 	var summary := Label.new()
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	summary.add_theme_font_override("font", font_regular)
-	summary.add_theme_font_size_override("font_size", 15)
-	summary.add_theme_color_override("font_color", Color(0.55, 0.85, 0.95))
+	summary.add_theme_font_size_override("font_size", FONT_LG)
+	summary.add_theme_color_override("font_color", C_CYAN_SOFT)
 	var summary_wrap := MarginContainer.new()
 	summary_wrap.add_theme_constant_override("margin_left", 6)
 	summary_wrap.add_child(summary)
@@ -845,15 +883,15 @@ func _refresh_bunker_popup(mode: String) -> void:
 		var maxed := Label.new()
 		maxed.text = "최대 레벨입니다."
 		maxed.add_theme_font_override("font", font_regular)
-		maxed.add_theme_font_size_override("font_size", 13)
-		maxed.add_theme_color_override("font_color", Color(0.5, 0.55, 0.5))
+		maxed.add_theme_font_size_override("font_size", FONT_SM)
+		maxed.add_theme_color_override("font_color", C_DIM)
 		cons.add_child(maxed)
 	elif GameState.construction_active and GameState.construction_target == target:
 		var prog := Label.new()
 		prog.text = "확장 공사 진행 중  %d/%d" % [GameState.construction_progress, GameState.construction_cost(target)]
 		prog.add_theme_font_override("font", font_regular)
-		prog.add_theme_font_size_override("font_size", 14)
-		prog.add_theme_color_override("font_color", Color(0.5, 0.9, 0.95))
+		prog.add_theme_font_size_override("font_size", FONT_MD)
+		prog.add_theme_color_override("font_color", C_CYAN)
 		cons.add_child(prog)
 		var lrow := HBoxContainer.new()
 		lrow.add_theme_constant_override("separation", 8)
@@ -862,8 +900,8 @@ func _refresh_bunker_popup(mode: String) -> void:
 		linfo.text = "노동자 배정: %d명 (총 %d명)" % [GameState.construction_laborers, GameState.laborer_count()]
 		linfo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		linfo.add_theme_font_override("font", font_regular)
-		linfo.add_theme_font_size_override("font_size", 13)
-		linfo.add_theme_color_override("font_color", Color(0.8, 0.9, 0.8))
+		linfo.add_theme_font_size_override("font_size", FONT_SM)
+		linfo.add_theme_color_override("font_color", C_TEXT_SOFT)
 		lrow.add_child(linfo)
 		var minus := _make_button("-", font_bold, 13)
 		minus.custom_minimum_size = Vector2(40, 40)
@@ -885,8 +923,8 @@ func _refresh_bunker_popup(mode: String) -> void:
 		var busy := Label.new()
 		busy.text = "다른 건물의 공사가 진행 중입니다."
 		busy.add_theme_font_override("font", font_regular)
-		busy.add_theme_font_size_override("font_size", 13)
-		busy.add_theme_color_override("font_color", Color(0.5, 0.55, 0.5))
+		busy.add_theme_font_size_override("font_size", FONT_SM)
+		busy.add_theme_color_override("font_color", C_DIM)
 		cons.add_child(busy)
 	else:
 		var up := _make_button("확장 공사 시작  Lv.%d→%d   (기술자 %d/%d · 공사 %d)" % [lvl, lvl + 1, GameState.tech_count(), GameState.upgrade_requirement(target), GameState.construction_cost(target)], font_bold, 13)
@@ -912,8 +950,8 @@ func _refresh_bunker_popup(mode: String) -> void:
 		var jobs_label := Label.new()
 		jobs_label.text = ", ".join(parts)
 		jobs_label.add_theme_font_override("font", font_regular)
-		jobs_label.add_theme_font_size_override("font_size", 13)
-		jobs_label.add_theme_color_override("font_color", Color(0.55, 0.85, 0.95))
+		jobs_label.add_theme_font_size_override("font_size", FONT_SM)
+		jobs_label.add_theme_color_override("font_color", C_CYAN_SOFT)
 		var jobs_wrap := MarginContainer.new()
 		jobs_wrap.add_theme_constant_override("margin_left", 6)
 		jobs_wrap.add_child(jobs_label)
@@ -922,8 +960,8 @@ func _refresh_bunker_popup(mode: String) -> void:
 		var empty := Label.new()
 		empty.text = "아직 수용한 생존자가 없습니다." if mode == "residents" else "격리된 생존자가 없습니다."
 		empty.add_theme_font_override("font", font_regular)
-		empty.add_theme_font_size_override("font_size", 15)
-		empty.add_theme_color_override("font_color", Color(0.5, 0.55, 0.5))
+		empty.add_theme_font_size_override("font_size", FONT_LG)
+		empty.add_theme_color_override("font_color", C_DIM)
 		list.add_child(empty)
 		return
 	if mode == "quarantine":
@@ -933,8 +971,8 @@ func _refresh_bunker_popup(mode: String) -> void:
 			var head := Label.new()
 			head.text = "— %s실   %d/2 —" % [room_names[i], occ.size()]
 			head.add_theme_font_override("font", font_bold)
-			head.add_theme_font_size_override("font_size", 14)
-			head.add_theme_color_override("font_color", Color(0.95, 0.85, 0.55))
+			head.add_theme_font_size_override("font_size", FONT_MD)
+			head.add_theme_color_override("font_color", C_YELLOW)
 			list.add_child(head)
 			for v in occ:
 				var row := _zebra_row(list)
@@ -943,18 +981,18 @@ func _refresh_bunker_popup(mode: String) -> void:
 				var status_color := Color(0.6, 0.7, 0.6)
 				if v.get("manifested", false):
 					status = "증상 발현"
-					status_color = Color(0.95, 0.5, 0.45)
+					status_color = C_RED
 				else:
 					var observed: int = GameState.day - v.get("qday", GameState.day)
 					if observed > int(GameState.disease.incubationDays.max):
 						status = "관찰 완료"
-						status_color = Color(0.55, 0.95, 0.6)
+						status_color = C_TEXT
 					else:
 						status = "관찰 %d일차" % observed
 				info.text = "   %s   %d세   %s   [%s]" % [v.name, v.age, v.job, status]
 				info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				info.add_theme_font_override("font", font_regular)
-				info.add_theme_font_size_override("font_size", 14)
+				info.add_theme_font_size_override("font_size", FONT_MD)
 				info.add_theme_color_override("font_color", status_color)
 				row.add_child(info)
 				var acc := _make_button("수용", font_bold, 12)
@@ -981,8 +1019,8 @@ func _refresh_bunker_popup(mode: String) -> void:
 	minfo.text = "정상인   35세   벙커 관리자"
 	minfo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	minfo.add_theme_font_override("font", font_regular)
-	minfo.add_theme_font_size_override("font_size", 14)
-	minfo.add_theme_color_override("font_color", Color(0.8, 0.9, 0.8))
+	minfo.add_theme_font_size_override("font_size", FONT_MD)
+	minfo.add_theme_color_override("font_color", C_TEXT_SOFT)
 	mrow.add_child(minfo)
 	var mspacer := Control.new()
 	mspacer.custom_minimum_size = Vector2(120, 40)
@@ -991,14 +1029,14 @@ func _refresh_bunker_popup(mode: String) -> void:
 		var row := _zebra_row(list)
 		var info := Label.new()
 		var tag := ""
-		var tag_color := Color(0.8, 0.9, 0.8)
+		var tag_color := C_TEXT_SOFT
 		if v.get("manifested", false):
 			tag = "   [증상 발현]"
-			tag_color = Color(0.95, 0.5, 0.45)
+			tag_color = C_RED
 		info.text = "%s   %d세   %s%s" % [v.name, v.age, v.job, tag]
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.add_theme_font_override("font", font_regular)
-		info.add_theme_font_size_override("font_size", 14)
+		info.add_theme_font_size_override("font_size", FONT_MD)
 		info.add_theme_color_override("font_color", tag_color)
 		row.add_child(info)
 		var vv = v
@@ -1074,14 +1112,14 @@ func _on_endday_pressed() -> void:
 		endday_hint.offset_right = -20
 		endday_hint.offset_top = -170
 		endday_hint.offset_bottom = -86
-		endday_hint.z_index = 20
-		endday_hint.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), Color(0.95, 0.75, 0.45)))
+		endday_hint.z_index = Z_HINT
+		endday_hint.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), C_AMBER))
 		var lbl := Label.new()
 		lbl.name = "hint_label"
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lbl.add_theme_font_override("font", font_regular)
-		lbl.add_theme_font_size_override("font_size", 14)
-		lbl.add_theme_color_override("font_color", Color(0.95, 0.85, 0.55))
+		lbl.add_theme_font_size_override("font_size", FONT_MD)
+		lbl.add_theme_color_override("font_color", C_YELLOW)
 		endday_hint.add_child(lbl)
 		add_child(endday_hint)
 	var lbl2: Label = endday_hint.get_node("hint_label")
@@ -1116,7 +1154,7 @@ func _refresh_day() -> void:
 	day_label.text = "%d일차  ·  생존자 %d/%d" % [GameState.day, mini(GameState.visitors_done + 1, GameState.visitors_total), GameState.visitors_total]
 	var left := maxi(0, GameState.deadline_days() - GameState.day)
 	deadline_label.text = "D-%d" % left
-	deadline_label.add_theme_color_override("font_color", Color(0.95, 0.45, 0.4) if left <= 20 else Color(0.95, 0.75, 0.45))
+	deadline_label.add_theme_color_override("font_color", Color(0.95, 0.45, 0.4) if left <= 20 else C_AMBER)
 	cure_bar.value = GameState.cure_progress
 	res_labels["res-cure"].text = "%.1f%%" % GameState.cure_progress
 	res_labels["res-food"].text = str(GameState.food)
@@ -1140,11 +1178,11 @@ func _announce_day() -> void:
 	_refresh_notif_button()
 	_add_system_log("— %d일차 —" % GameState.day, Color(0.95, 0.85, 0.4))
 	if GameState.starved_today > 0:
-		_add_system_log("식량 부족으로 수용자 %d명이 아사했습니다." % GameState.starved_today, Color(0.95, 0.5, 0.45), false)
+		_add_system_log("식량 부족으로 수용자 %d명이 아사했습니다." % GameState.starved_today, C_RED, false)
 	if GameState.bunker_upgraded_today:
-		_add_system_log("벙커 확장 공사 완료 — 수용 용량이 %d명으로 늘었습니다." % GameState.capacity(), Color(0.5, 0.9, 0.95), false)
+		_add_system_log("벙커 확장 공사 완료 — 수용 용량이 %d명으로 늘었습니다." % GameState.capacity(), C_CYAN, false)
 	for line in GameState.day_report:
-		_add_system_log(line, Color(0.95, 0.55, 0.5) if "증상" in line else Color(0.95, 0.75, 0.5), false)
+		_add_system_log(line, C_RED_SOFT if "증상" in line else Color(0.95, 0.75, 0.5), false)
 	_add_system_log("오늘은 %d명의 생존자가 찾아왔습니다." % GameState.visitors_total, Color(0.8, 0.95, 0.8))
 
 var outbreak_popup: PanelContainer = null
@@ -1158,7 +1196,7 @@ func _build_outbreak_popup() -> void:
 	outbreak_popup.position = Vector2(430, 110)
 	outbreak_popup.size = Vector2(700, 640)
 	outbreak_popup.visible = false
-	outbreak_popup.z_index = 60
+	outbreak_popup.z_index = Z_POPUP_TOP
 	outbreak_popup.add_theme_stylebox_override("panel", _pixel_style(Color(0.1, 0.08, 0.08, 0.97), Color(0.85, 0.45, 0.4)))
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 10)
@@ -1169,7 +1207,7 @@ func _build_outbreak_popup() -> void:
 	title.text = "감염 발생 — 접촉자를 어떻게 할까요?"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_override("font", font_bold)
-	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_font_size_override("font_size", FONT_INPUT)
 	title.add_theme_color_override("font_color", Color(1.0, 0.75, 0.7))
 	top.add_child(title)
 	var close_btn := _make_button("X 닫기", font_regular, 14)
@@ -1191,14 +1229,14 @@ func _outbreak_row(v: Dictionary, note: String) -> HBoxContainer:
 	row.add_theme_constant_override("separation", 8)
 	var info := Label.new()
 	var tag := ""
-	var tag_color := Color(0.8, 0.9, 0.8)
+	var tag_color := C_TEXT_SOFT
 	if v.get("manifested", false):
 		tag = "증상 발현"
-		tag_color = Color(0.95, 0.5, 0.45)
+		tag_color = C_RED
 	info.text = "%s   %d세   %s%s%s" % [v.name, v.age, v.job, "   [" + tag + "]" if tag != "" else "", "   — " + note if note != "" else ""]
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.add_theme_font_override("font", font_regular)
-	info.add_theme_font_size_override("font_size", 14)
+	info.add_theme_font_size_override("font_size", FONT_MD)
 	info.add_theme_color_override("font_color", tag_color)
 	row.add_child(info)
 	var vv = v
@@ -1232,7 +1270,7 @@ func _refresh_outbreak_popup() -> void:
 		head.text = "%s — 벙커 수용 이후 총 %d명의 접촉자를 추려냈습니다." % [m.name, contacts.size()]
 		head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		head.add_theme_font_override("font", font_bold)
-		head.add_theme_font_size_override("font_size", 15)
+		head.add_theme_font_size_override("font_size", FONT_LG)
 		head.add_theme_color_override("font_color", Color(1.0, 0.8, 0.6))
 		outbreak_list.add_child(head)
 		outbreak_list.add_child(_outbreak_row(m, "발현자"))
@@ -1369,7 +1407,7 @@ func _build_room_picker() -> void:
 	room_popup = PanelContainer.new()
 	room_popup.position = Vector2(1200, 640)
 	room_popup.custom_minimum_size = Vector2(380, 0)
-	room_popup.z_index = 50
+	room_popup.z_index = Z_POPUP
 	room_popup.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), Color(0.7, 0.65, 0.4)))
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 8)
@@ -1378,8 +1416,8 @@ func _build_room_picker() -> void:
 	title.text = "어느 격리실로 보낼까?"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_override("font", font_bold)
-	title.add_theme_font_size_override("font_size", 15)
-	title.add_theme_color_override("font_color", Color(0.95, 0.85, 0.55))
+	title.add_theme_font_size_override("font_size", FONT_LG)
+	title.add_theme_color_override("font_color", C_YELLOW)
 	vb.add_child(title)
 	var room_names := ["A", "B", "C", "D", "E", "F"]
 	for i in range(GameState.qroom_count()):
@@ -1407,7 +1445,7 @@ func _on_room_chosen(idx: int) -> void:
 func _build_ck_closed() -> void:
 	ck_closed = Control.new()
 	ck_closed.set_anchors_preset(Control.PRESET_FULL_RECT)
-	ck_closed.z_index = 5
+	ck_closed.z_index = Z_BASE
 	ck_closed.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var exit_btn := _make_button("나가기", font_bold, 18)
 	exit_btn.icon = load("res://assets/icons/exit.png")
@@ -1510,7 +1548,7 @@ func _build_notif_popup() -> void:
 	notif_backdrop.flat = true
 	notif_backdrop.modulate.a = 0.0
 	notif_backdrop.visible = false
-	notif_backdrop.z_index = 69
+	notif_backdrop.z_index = Z_DROPDOWN_BACK
 	notif_backdrop.pressed.connect(func():
 		notif_popup.visible = false
 		notif_backdrop.visible = false
@@ -1524,8 +1562,8 @@ func _build_notif_popup() -> void:
 	notif_popup.offset_top = 52
 	notif_popup.offset_bottom = 520
 	notif_popup.visible = false
-	notif_popup.z_index = 70
-	notif_popup.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), Color(0.5, 0.7, 0.55)))
+	notif_popup.z_index = Z_DROPDOWN
+	notif_popup.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), C_BORDER))
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 8)
 	notif_popup.add_child(vb)
@@ -1546,8 +1584,8 @@ func _refresh_notif_popup() -> void:
 		var empty := Label.new()
 		empty.text = "아직 알림이 없습니다."
 		empty.add_theme_font_override("font", font_regular)
-		empty.add_theme_font_size_override("font_size", 14)
-		empty.add_theme_color_override("font_color", Color(0.5, 0.55, 0.5))
+		empty.add_theme_font_size_override("font_size", FONT_MD)
+		empty.add_theme_color_override("font_color", C_DIM)
 		notif_list.add_child(empty)
 		return
 	# 모바일 알림 스타일 — 알림당 둥근 카드 하나
@@ -1573,7 +1611,7 @@ func _refresh_notif_popup() -> void:
 		item.text = n.text
 		item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		item.add_theme_font_override("font", font_regular)
-		item.add_theme_font_size_override("font_size", 15)
+		item.add_theme_font_size_override("font_size", FONT_LG)
 		item.add_theme_color_override("font_color", Color(0.85, 0.92, 0.85))
 		cv.add_child(item)
 
@@ -1609,7 +1647,7 @@ func _add_system_log(text: String, color: Color, in_chat: bool = true) -> void:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.add_theme_font_override("font", font_large)
-		label.add_theme_font_size_override("font_size", 17)
+		label.add_theme_font_size_override("font_size", FONT_NOTIF)
 		label.add_theme_color_override("font_color", color)
 		panel.add_child(label)
 		row.add_child(panel)
@@ -1641,7 +1679,7 @@ func _show_game_over() -> void:
 	var overlay := ColorRect.new()
 	overlay.color = Color(0, 0, 0, 0.92)
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	overlay.z_index = 100
+	overlay.z_index = Z_OVERLAY
 	add_child(overlay)
 	var vb := VBoxContainer.new()
 	vb.set_anchors_preset(Control.PRESET_CENTER)
@@ -1654,7 +1692,7 @@ func _show_game_over() -> void:
 	title.text = "%d일이 지났습니다" % GameState.deadline_days()
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_override("font", font_large)
-	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_font_size_override("font_size", FONT_BIG)
 	title.add_theme_color_override("font_color", Color(0.95, 0.4, 0.35))
 	vb.add_child(title)
 	var body := Label.new()
@@ -1679,7 +1717,7 @@ func _show_victory() -> void:
 	var overlay := ColorRect.new()
 	overlay.color = Color(0.02, 0.04, 0.03, 0.97)
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	overlay.z_index = 100
+	overlay.z_index = Z_OVERLAY
 	add_child(overlay)
 	var vb := VBoxContainer.new()
 	vb.set_anchors_preset(Control.PRESET_CENTER)
@@ -1692,8 +1730,8 @@ func _show_victory() -> void:
 	title.text = "치료제 개발 완료"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_override("font", font_large)
-	title.add_theme_font_size_override("font_size", 34)
-	title.add_theme_color_override("font_color", Color(0.55, 0.95, 0.6))
+	title.add_theme_font_size_override("font_size", FONT_BIG)
+	title.add_theme_color_override("font_color", C_TEXT)
 	vb.add_child(title)
 	var unlock_text := ""
 	if GameState.difficulty < 5:
@@ -1735,7 +1773,7 @@ func _ensure_day_overlay() -> void:
 	day_overlay.name = "dayOverlay"
 	day_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	day_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	day_overlay.z_index = 120
+	day_overlay.z_index = Z_CUTSCENE
 	day_overlay.visible = false
 	add_child(day_overlay)
 
@@ -1773,7 +1811,7 @@ func _ensure_day_overlay() -> void:
 	day_terminal_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	day_terminal_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	day_terminal_tag.add_theme_font_override("font", font_regular)
-	day_terminal_tag.add_theme_font_size_override("font_size", 15)
+	day_terminal_tag.add_theme_font_size_override("font_size", FONT_LG)
 	day_terminal_tag.add_theme_color_override("font_color", DAY_TERM_DIM)
 	day_terminal_box.add_child(day_terminal_tag)
 
@@ -1781,7 +1819,7 @@ func _ensure_day_overlay() -> void:
 	day_terminal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	day_terminal_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	day_terminal_label.add_theme_font_override("font", font_large)
-	day_terminal_label.add_theme_font_size_override("font_size", 46)
+	day_terminal_label.add_theme_font_size_override("font_size", FONT_CUTSCENE)
 	day_terminal_label.add_theme_color_override("font_color", DAY_TERM_TEXT)
 	day_terminal_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
 	day_terminal_box.add_child(day_terminal_label)
@@ -1913,12 +1951,12 @@ func _ensure_fade_rect() -> void:
 	fade_rect.color = Color(0, 0, 0, 0)
 	fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	fade_rect.z_index = 100
+	fade_rect.z_index = Z_OVERLAY
 	add_child(fade_rect)
 
 func _on_next_visitor(day_over: bool = false) -> void:
 	if day_over and GameState.accepted.any(func(v): return v.get("manifested", false)):
-		_add_system_log("증상이 발현한 주민을 방치한 채 하루를 끝낼 수 없습니다 — 격리하거나 퇴출시키세요.", Color(0.95, 0.55, 0.5))
+		_add_system_log("증상이 발현한 주민을 방치한 채 하루를 끝낼 수 없습니다 — 격리하거나 퇴출시키세요.", C_RED_SOFT)
 		_show_outbreak_popup()
 		return
 	if day_over and GameState.day >= GameState.deadline_days():
@@ -2064,9 +2102,9 @@ func _process(delta: float) -> void:
 	if "--testnotif" in OS.get_cmdline_args() and not _autochat_sent:
 		_autochat_sent = true
 		await get_tree().create_timer(1.5).timeout
-		notifications.append({"day": 2, "text": "벙커 확장 공사 완료 — 수용 용량이 17명으로 늘었습니다.", "color": Color(0.5, 0.9, 0.95)})
-		notifications.append({"day": 2, "text": "격리 B실: 김철수에게 증상이 나타났습니다 (발열)", "color": Color(0.95, 0.55, 0.5)})
-		notifications.append({"day": 3, "text": "식량 부족으로 수용자 1명이 아사했습니다.", "color": Color(0.95, 0.5, 0.45)})
+		notifications.append({"day": 2, "text": "벙커 확장 공사 완료 — 수용 용량이 17명으로 늘었습니다.", "color": C_CYAN})
+		notifications.append({"day": 2, "text": "격리 B실: 김철수에게 증상이 나타났습니다 (발열)", "color": C_RED_SOFT})
+		notifications.append({"day": 3, "text": "식량 부족으로 수용자 1명이 아사했습니다.", "color": C_RED})
 		_on_notif_toggle()
 	if "--shot" in OS.get_cmdline_args():
 		_shot_elapsed += delta
@@ -2099,8 +2137,8 @@ func _build_save_popup() -> void:
 	save_popup.position = Vector2(480, 100)
 	save_popup.size = Vector2(640, 640)
 	save_popup.visible = false
-	save_popup.z_index = 60
-	save_popup.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), Color(0.5, 0.7, 0.55)))
+	save_popup.z_index = Z_POPUP_TOP
+	save_popup.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), C_BORDER))
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 8)
 	save_popup.add_child(vb)
@@ -2110,8 +2148,8 @@ func _build_save_popup() -> void:
 	title.text = "저장 / 불러오기"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_override("font", font_bold)
-	title.add_theme_font_size_override("font_size", 22)
-	title.add_theme_color_override("font_color", Color(0.7, 1.0, 0.75))
+	title.add_theme_font_size_override("font_size", FONT_TITLE)
+	title.add_theme_color_override("font_color", C_TEXT_BRIGHT)
 	top.add_child(title)
 	var close_btn := _make_button("X 닫기", font_regular, 14)
 	close_btn.custom_minimum_size = Vector2(90, 44)
@@ -2121,8 +2159,8 @@ func _build_save_popup() -> void:
 	note.text = "저장은 항상 그날 시작 시점의 상태로 기록됩니다. 슬롯 1은 매일 자동으로 덮어씌워집니다."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_font_override("font", font_regular)
-	note.add_theme_font_size_override("font_size", 13)
-	note.add_theme_color_override("font_color", Color(0.55, 0.85, 0.95))
+	note.add_theme_font_size_override("font_size", FONT_SM)
+	note.add_theme_color_override("font_color", C_CYAN_SOFT)
 	vb.add_child(note)
 	var sep := ColorRect.new()
 	sep.color = Color(0.35, 0.42, 0.38, 0.6)
@@ -2153,15 +2191,15 @@ func _refresh_save_popup() -> void:
 			head += " [자동]"
 		if data.is_empty():
 			info.text = "%s   — 비어 있음 —" % head
-			info.add_theme_color_override("font_color", Color(0.5, 0.55, 0.5))
+			info.add_theme_color_override("font_color", C_DIM)
 		else:
 			var dname: String = GameState.DIFFICULTIES[int(data.get("difficulty", 1))].dname
 			var when: String = str(data.get("saved_at", "")).substr(5, 11).replace("T", " ")
 			info.text = "%s   %d일차 · %s · %s" % [head, int(data.get("day", 0)), dname, when]
-			info.add_theme_color_override("font_color", Color(0.75, 0.95, 0.7) if n > 1 else Color(0.95, 0.85, 0.55))
+			info.add_theme_color_override("font_color", Color(0.75, 0.95, 0.7) if n > 1 else C_YELLOW)
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.add_theme_font_override("font", font_regular)
-		info.add_theme_font_size_override("font_size", 15)
+		info.add_theme_font_size_override("font_size", FONT_LG)
 		row.add_child(info)
 		if n > 1:
 			var sbtn := _make_button("저장" if data.is_empty() else "덮어쓰기", font_regular, 13)
