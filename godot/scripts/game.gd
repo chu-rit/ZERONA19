@@ -1300,8 +1300,6 @@ func _portrait_with_symptoms(base_path: String, symptoms: Array) -> String:
 		suffix = "fever"
 	elif "sweating" in symptoms:
 		suffix = "sweat"
-	elif "tremor" in symptoms:
-		suffix = "tremor"
 	elif "fatigue" in symptoms or "dehydration" in symptoms:
 		suffix = "pale"
 	if suffix == "":
