@@ -972,6 +972,20 @@ func _day_work_done() -> bool:
 		return false
 	return not GameState.accepted.any(func(v): return v.get("manifested", false))
 
+func _endday_tooltip() -> String:
+	if _day_work_done():
+		return "오늘의 일정을 마치고 다음 날로 넘어갑니다"
+	var todo: Array = []
+	var left: int = GameState.visitors_total - GameState.visitors_done
+	if left > 0:
+		todo.append("생존자 심사 %d명 남음" % left)
+	var manifested: int = GameState.accepted.filter(func(v): return v.get("manifested", false)).size()
+	if manifested > 0:
+		todo.append("증상 발현 주민 %d명 격리·퇴출 필요" % manifested)
+	return "아직 할 일:
+• " + "
+• ".join(todo)
+
 func _refresh_day() -> void:
 	day_label.text = "%d일차  ·  생존자 %d/%d" % [GameState.day, mini(GameState.visitors_done + 1, GameState.visitors_total), GameState.visitors_total]
 	var left := maxi(0, GameState.deadline_days() - GameState.day)
@@ -991,6 +1005,7 @@ func _refresh_day() -> void:
 	accept_button.disabled = GameState.decision_made or GameState.accepted.size() >= GameState.capacity()
 	quarantine_button.disabled = GameState.decision_made or GameState.quarantined.size() >= GameState.quarantine_capacity()
 	endday_button.disabled = not _day_work_done()
+	endday_button.tooltip_text = _endday_tooltip()
 	for tb in tool_buttons:
 		tb.disabled = GameState.decision_made or GameState.med_supplies <= 0 or tb.get_meta("tool") in GameState.tools_used
 
@@ -1290,6 +1305,13 @@ func _on_notif_toggle() -> void:
 		_build_notif_popup()
 	if not notif_popup.visible:
 		_refresh_notif_popup()
+		# 레이아웃 완료 후 실제 렌더링 높이로 스냅 (자동줄바꿈 라벨은 사전 측정 불가)
+		notif_popup.visible = true
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var real_h: float = notif_list.size.y + 24
+		notif_popup.offset_bottom = 52 + clampf(real_h, 80, 470)
+		notif_popup.visible = false
 	notif_popup.visible = not notif_popup.visible
 	if notif_popup.visible:
 		notif_unread = 0
