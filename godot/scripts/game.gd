@@ -40,6 +40,7 @@ var notif_popup: PanelContainer = null
 var notif_list: VBoxContainer = null
 var notifications: Array = []
 var notif_unread := 0
+var endday_button: Button
 var save_popup: PanelContainer
 var save_list: VBoxContainer
 var tool_buttons: Array[Button] = []
@@ -201,6 +202,18 @@ func _ready() -> void:
 			_set_base_view(true)
 	)
 	hb.add_child(back_button)
+
+	# 우측 아래: 일정 마치기 — 일거리 전부 처리 시에만 활성화
+	endday_button = _make_button("일정 마치기", font_bold, 16)
+	endday_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	endday_button.offset_left = -240
+	endday_button.offset_right = -20
+	endday_button.offset_top = -76
+	endday_button.offset_bottom = -16
+	endday_button.z_index = 15
+	endday_button.name = "endday_button"
+	endday_button.pressed.connect(func(): _on_next_visitor(true))
+	add_child(endday_button)
 
 	# 왼쪽 모니터 화면: img(114,250)-(282,378) -> game(135.7,290.5)-(335.7,442.9)
 	var dis_title := Label.new()
@@ -538,6 +551,7 @@ func _build_base_view() -> void:
 	add_child(base_view)
 	# GUI picking은 z_index가 아니라 트리 순서를 따름 — 상단 UI를 기지 뷰 위로 올림
 	move_child(get_node("header"), -1)
+	move_child(get_node("endday_button"), -1)
 	var bg := TextureRect.new()
 	bg.texture = load("res://assets/base/base-bg-empty.png")
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -615,19 +629,32 @@ func _build_base_view() -> void:
 	gate_hit.mouse_exited.connect(func(): _hover_building(base_gate, false))
 
 func _make_building_tag(center: Vector2, text := "") -> Label:
+	# 어두운 배경판 위 밝은 인광 텍스트 — 야간 배경에서도 확 띄게
+	var plate := PanelContainer.new()
+	plate.size = Vector2(150, 30)
+	plate.position = center - Vector2(75, 0)
+	var ps := StyleBoxFlat.new()
+	ps.bg_color = Color(0.04, 0.06, 0.05, 0.88)
+	ps.border_color = Color(0.55, 0.8, 0.6)
+	ps.set_border_width_all(1)
+	ps.set_corner_radius_all(5)
+	ps.content_margin_left = 4
+	ps.content_margin_right = 4
+	ps.content_margin_top = 2
+	ps.content_margin_bottom = 2
+	plate.add_theme_stylebox_override("panel", ps)
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	base_view.add_child(plate)
 	var tag := Label.new()
 	tag.text = text
-	tag.size = Vector2(160, 24)
-	tag.position = center - Vector2(80, 0)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	tag.add_theme_font_override("font", font_bold)
-	tag.add_theme_font_size_override("font_size", 14)
-	tag.add_theme_color_override("font_color", Color(0.92, 0.88, 0.75))
-	tag.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
-	tag.add_theme_constant_override("shadow_offset_x", 2)
-	tag.add_theme_constant_override("shadow_offset_y", 2)
+	tag.add_theme_font_size_override("font_size", 15)
+	tag.add_theme_color_override("font_color", Color(0.75, 1.0, 0.8))
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	base_view.add_child(tag)
+	plate.add_child(tag)
+	tag.set_meta("plate", plate)
 	return tag
 
 func _hover_building(sprite: TextureRect, on: bool) -> void:
@@ -939,6 +966,12 @@ func _on_item_selected(idx: int) -> void:
 	item_detail.text = "[" + iname + "] " + info.get("desc", "").split(".")[0] + "."
 	_show_item_popup(iname, info)
 
+func _day_work_done() -> bool:
+	# 검문소 일과(방문자 전원 처리) + 미처리 발현 주민 없음
+	if GameState.visitors_done < GameState.visitors_total:
+		return false
+	return not GameState.accepted.any(func(v): return v.get("manifested", false))
+
 func _refresh_day() -> void:
 	day_label.text = "%d일차  ·  생존자 %d/%d" % [GameState.day, mini(GameState.visitors_done + 1, GameState.visitors_total), GameState.visitors_total]
 	var left := maxi(0, GameState.deadline_days() - GameState.day)
@@ -957,11 +990,13 @@ func _refresh_day() -> void:
 		cons_label.visible = false
 	accept_button.disabled = GameState.decision_made or GameState.accepted.size() >= GameState.capacity()
 	quarantine_button.disabled = GameState.decision_made or GameState.quarantined.size() >= GameState.quarantine_capacity()
+	endday_button.disabled = not _day_work_done()
 	for tb in tool_buttons:
 		tb.disabled = GameState.decision_made or GameState.med_supplies <= 0 or tb.get_meta("tool") in GameState.tools_used
 
 func _announce_day() -> void:
 	notifications.clear()
+	_refresh_notif_button()
 	_add_system_log("— %d일차 —" % GameState.day, Color(0.95, 0.85, 0.4))
 	if GameState.starved_today > 0:
 		_add_system_log("식량 부족으로 수용자 %d명이 아사했습니다." % GameState.starved_today, Color(0.95, 0.5, 0.45))
@@ -1229,6 +1264,9 @@ func _show_next_button(day_over: bool) -> void:
 	accept_button.disabled = true
 	expel_button.disabled = true
 	quarantine_button.disabled = true
+	_refresh_day()
+	if day_over:
+		return
 	var btn_row := HBoxContainer.new()
 	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	btn_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1243,7 +1281,9 @@ func _show_next_button(day_over: bool) -> void:
 func _refresh_notif_button() -> void:
 	if notif_button == null:
 		return
-	notif_button.text = "알림 (%d)" % notif_unread if notif_unread > 0 else "알림"
+	notif_button.text = "알림 %d" % notifications.size() if notifications.size() > 0 else "알림"
+	if notif_unread > 0:
+		notif_button.text += " · 새 %d" % notif_unread
 
 func _on_notif_toggle() -> void:
 	if notif_popup == null:
@@ -1253,6 +1293,8 @@ func _on_notif_toggle() -> void:
 	notif_popup.visible = not notif_popup.visible
 	if notif_popup.visible:
 		notif_unread = 0
+		_refresh_notif_button()
+	else:
 		_refresh_notif_button()
 
 func _build_notif_popup() -> void:
