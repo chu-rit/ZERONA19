@@ -1878,6 +1878,7 @@ func _reset_day_overlay() -> void:
 	day_black_rect.color.a = 0.0
 	day_text.text = ""
 	day_cursor.modulate.a = 1.0
+	day_line.modulate.a = 1.0
 
 # 타자 효과음 — 소리가 겹쳐도 끊기지 않게 플레이어 3개를 돌려 쓴다
 func _ensure_day_typer() -> void:
@@ -1926,6 +1927,7 @@ func _play_day_transition(first_day: bool = false) -> void:
 
 	day_text.text = ""
 	day_cursor.modulate.a = 1.0
+	day_line.modulate.a = 1.0
 	_layout_day_line()
 
 	# 1) 완전 검은 화면으로 — 새 게임 1일차는 이미 검정 위에서 시작한다
@@ -1987,6 +1989,10 @@ func _play_day_transition(first_day: bool = false) -> void:
 	# 새로 뜬 팝업이 연출 위로 올라오지 않게 다시 최상단으로
 	move_child(day_overlay, get_child_count() - 1)
 	_pulse_day_label()
+	# 문구는 밝아지기 시작하며 빠르게 사라진다 — 끝까지 남기지 않음
+	day_line.modulate.a = 1.0
+	var t_text := create_tween()
+	t_text.tween_property(day_line, "modulate:a", 0.0, 0.25)
 	var t_out := create_tween()
 	t_out.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	t_out.tween_property(day_black_rect, "color:a", 0.0, DAY_FADE_OUT)
