@@ -877,7 +877,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 	var summary: Label = bunker_summaries[mode]
 	if mode == "residents":
 		summary.text = "벙커 Lv.%d   수용자 %d/%d명" % [
-			GameState.bunker_level, GameState.accepted.size() + 1, GameState.capacity() + 1,
+			GameState.bunker_level, GameState.accepted.size() + 1, GameState.capacity(),
 		]
 	else:
 		summary.text = "격리시설 Lv.%d   격리 %d/%d명" % [
@@ -1006,7 +1006,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 				row.add_child(info)
 				var acc := _make_button("수용", font_bold, 12)
 				acc.custom_minimum_size = Vector2(64, 40)
-				acc.disabled = GameState.accepted.size() >= GameState.capacity()
+				acc.disabled = GameState.accepted.size() >= GameState.resident_capacity()
 				var vv = v
 				acc.pressed.connect(func():
 					if GameState.release_from_quarantine(vv):
@@ -1175,7 +1175,7 @@ func _refresh_day() -> void:
 		cons_label.visible = true
 	else:
 		cons_label.visible = false
-	accept_button.disabled = GameState.decision_made or GameState.accepted.size() >= GameState.capacity()
+	accept_button.disabled = GameState.decision_made or GameState.accepted.size() >= GameState.resident_capacity()
 	quarantine_button.disabled = GameState.decision_made or GameState.quarantined.size() >= GameState.quarantine_capacity()
 	endday_button.modulate = Color(1, 1, 1) if _day_work_done() else Color(0.42, 0.45, 0.42)
 	endday_button.tooltip_text = _endday_tooltip()
@@ -1185,7 +1185,7 @@ func _refresh_day() -> void:
 func _announce_day() -> void:
 	notifications.clear()
 	if GameState.last_day_report != "":
-		notifications.append({"day": GameState.day, "text": "자원 보고 — " + GameState.last_day_report, "color": C_TEXT_SOFT})
+		notifications.append({"day": GameState.day, "text": "자원 보고 — " + GameState.last_day_report, "color": C_TEXT_SOFT, "cat": "정보"})
 	_refresh_notif_button()
 	_add_system_log("— %d일차 —" % GameState.day, Color(0.95, 0.85, 0.4))
 	if GameState.starved_today > 0:
@@ -1527,7 +1527,8 @@ func _show_next_button(day_over: bool) -> void:
 func _refresh_notif_button() -> void:
 	if notif_button == null:
 		return
-	notif_button.text = "알림 %d" % notifications.size() if notifications.size() > 0 else "알림"
+	var important := notifications.filter(func(n): return n.get("cat", "정보") == "중요").size()
+	notif_button.text = "알림 %d" % important if important > 0 else "알림"
 
 func _on_notif_toggle() -> void:
 	if notif_popup == null:
@@ -1649,6 +1650,14 @@ func _refresh_notif_popup() -> void:
 		var cv := VBoxContainer.new()
 		cv.add_theme_constant_override("separation", 2)
 		card.add_child(cv)
+		var cat: String = n.get("cat", "정보")
+		if cat != "정보":
+			var tag := Label.new()
+			tag.text = cat
+			tag.add_theme_font_override("font", font_bold)
+			tag.add_theme_font_size_override("font_size", FONT_XS)
+			tag.add_theme_color_override("font_color", C_RED_SOFT if cat == "중요" else C_AMBER)
+			cv.add_child(tag)
 		var item := Label.new()
 		item.text = n.text
 		item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1701,16 +1710,13 @@ func _add_system_log(text: String, color: Color, in_chat: bool = true) -> void:
 	# 알림 기록 — 드롭다운이 닫혀 있으면 미확인 카운트 증가
 	if text.begins_with("— ") or notifications.any(func(n): return n.text == text and n.day == GameState.day):
 		return
-	notifications.append({"day": GameState.day, "text": text, "color": color})
-	if notifications.size() > 60:
-		notifications.pop_front()
-	if notif_popup == null or not notif_popup.visible:
-		notif_unread += 1
-		_refresh_notif_button()
-	# 알림 기록 — 드롭다운이 닫혀 있으면 미확인 카운트 증가
-	if text.begins_with("— ") or notifications.any(func(n): return n.text == text and n.day == GameState.day):
-		return
-	notifications.append({"day": GameState.day, "text": text, "color": color})
+	# 카테고리: 증상 발현은 격리/퇴출 행동이 필요하니 중요, 아사는 경고, 나머지는 정보
+	var cat := "정보"
+	if "증상" in text:
+		cat = "중요"
+	elif "아사" in text:
+		cat = "경고"
+	notifications.append({"day": GameState.day, "text": text, "color": color, "cat": cat})
 	if notifications.size() > 60:
 		notifications.pop_front()
 	if notif_popup == null or not notif_popup.visible:
@@ -2180,9 +2186,9 @@ func _process(delta: float) -> void:
 	if "--testnotif" in OS.get_cmdline_args() and not _autochat_sent:
 		_autochat_sent = true
 		await get_tree().create_timer(1.5).timeout
-		notifications.append({"day": 2, "text": "벙커 확장 공사 완료 — 수용 용량이 17명으로 늘었습니다.", "color": C_CYAN})
-		notifications.append({"day": 2, "text": "격리 B실: 김철수에게 증상이 나타났습니다 (발열)", "color": C_RED_SOFT})
-		notifications.append({"day": 3, "text": "식량 부족으로 수용자 1명이 아사했습니다.", "color": C_RED})
+		notifications.append({"day": 2, "text": "벙커 확장 공사 완료 — 수용 용량이 17명으로 늘었습니다.", "color": C_CYAN, "cat": "정보"})
+		notifications.append({"day": 2, "text": "격리 B실: 김철수에게 증상이 나타났습니다 (발열)", "color": C_RED_SOFT, "cat": "중요"})
+		notifications.append({"day": 3, "text": "식량 부족으로 수용자 1명이 아사했습니다.", "color": C_RED, "cat": "경고"})
 		_on_notif_toggle()
 	if "--testreport" in OS.get_cmdline_args() and not _autochat_sent:
 		_autochat_sent = true

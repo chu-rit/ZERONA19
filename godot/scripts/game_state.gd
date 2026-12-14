@@ -483,7 +483,7 @@ func roll_incubation() -> int:
 	return rng.randi_range(int(disease.incubationDays.min), int(disease.incubationDays.max))
 
 func release_from_quarantine(v: Dictionary) -> bool:
-	if accepted.size() >= capacity():
+	if accepted.size() >= resident_capacity():
 		return false
 	quarantined.erase(v)
 	accepted.append(v)
@@ -521,7 +521,12 @@ func expel_resident(v: Dictionary) -> void:
 	accepted.erase(v)
 
 func capacity() -> int:
+	# 관리자(플레이어) 자리를 포함한 총 수용 규모
 	return 15 + 8 * (bunker_level - 1)
+
+func resident_capacity() -> int:
+	# 관리자 몫 1자리를 뺀 실제 수용자 한도
+	return capacity() - 1
 
 func upgrade_requirement(target: String = "bunker") -> int:
 	return 3 * (bunker_level if target == "bunker" else quarantine_level)
