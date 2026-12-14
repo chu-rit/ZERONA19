@@ -608,8 +608,15 @@ const INSPECT_PHRASES := {
 	"confusion": "눈빛이 흐리고 멍하다",
 }
 
+# 어제 하루의 자원 변동 — game 씬이 알림으로 올림 (1일차는 없음)
+var last_day_report := ""
+
 func start_next_day() -> void:
 	day += 1
+	var prev_food := food
+	var prev_ing := ingredients
+	var prev_meds := med_supplies
+	var prev_cure := cure_progress
 	bunker_upgraded_today = false
 	quarantine_upgraded_today = false
 	cure_progress = minf(100.0, cure_progress + doctor_rate() * doctor_count() + nurse_rate() * nurse_count())
@@ -722,6 +729,20 @@ func start_next_day() -> void:
 	start_new_visitor()
 	_capture_snapshot()
 	save_slot(1) # 슬롯1 = 자동 저장, 매일 시작 시 덮어씀
+	var d_food: int = food - prev_food
+	var d_ing: int = ingredients - prev_ing
+	var d_meds: int = med_supplies - prev_meds
+	var d_cure: float = cure_progress - prev_cure
+	var parts: Array = []
+	if d_food != 0:
+		parts.append("식량 " + ("+" if d_food > 0 else "") + str(d_food))
+	if d_ing != 0:
+		parts.append("식자재 " + ("+" if d_ing > 0 else "") + str(d_ing))
+	if d_meds != 0:
+		parts.append("의료물품 " + ("+" if d_meds > 0 else "") + str(d_meds))
+	if d_cure > 0.05:
+		parts.append("치료제 +" + str(roundi(d_cure)) + "%")
+	last_day_report = " ".join(parts) if not parts.is_empty() else "변동 없음"
 
 func complete_visitor() -> bool:
 	visitors_done += 1

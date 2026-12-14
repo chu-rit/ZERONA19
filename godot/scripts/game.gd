@@ -1184,6 +1184,8 @@ func _refresh_day() -> void:
 
 func _announce_day() -> void:
 	notifications.clear()
+	if GameState.day > 1 and GameState.last_day_report != "":
+		notifications.append({"day": GameState.day, "text": "자원 보고 — " + GameState.last_day_report, "color": C_TEXT_SOFT})
 	_refresh_notif_button()
 	_add_system_log("— %d일차 —" % GameState.day, Color(0.95, 0.85, 0.4))
 	if GameState.starved_today > 0:
@@ -2182,6 +2184,14 @@ func _process(delta: float) -> void:
 		notifications.append({"day": 2, "text": "격리 B실: 김철수에게 증상이 나타났습니다 (발열)", "color": C_RED_SOFT})
 		notifications.append({"day": 3, "text": "식량 부족으로 수용자 1명이 아사했습니다.", "color": C_RED})
 		_on_notif_toggle()
+	if "--testreport" in OS.get_cmdline_args() and not _autochat_sent:
+		_autochat_sent = true
+		await get_tree().create_timer(1.5).timeout
+		# 1일차 마감 후 2일차 알림 상태를 그대로 재현 — 연출 없이 로직만
+		GameState.start_next_day()
+		_announce_day()
+		if notif_popup == null or not notif_popup.visible:
+			_on_notif_toggle()
 	if "--testnotifempty" in OS.get_cmdline_args() and not _autochat_sent:
 		_autochat_sent = true
 		await get_tree().create_timer(1.5).timeout
