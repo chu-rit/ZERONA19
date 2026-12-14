@@ -10,6 +10,9 @@ const MENU_ITEMS: Array[String] = ["새 게임", "이어하기", "설정", "종�
 const MENU_TOP: float = 612.0
 const MENU_WIDTH: float = 276.0
 const MENU_ROW_HEIGHT: float = 62.0
+const CHEV_WIDTH: float = 29.0
+const CHEV_HEIGHT: float = 24.0
+const CHEV_MARGIN: float = 30.0
 const FRAME_SIZE: Vector2 = Vector2(276.0, 109.0)
 const COLOR_SELECTED: Color = Color(0.95, 0.92, 0.80)
 const COLOR_UNSELECTED: Color = Color(0.76, 0.80, 0.76, 0.90)
@@ -17,7 +20,7 @@ const COLOR_UNSELECTED: Color = Color(0.76, 0.80, 0.76, 0.90)
 var bg: TextureRect
 var logo: TextureRect
 var menu_root: Control
-var selector_frame: TextureRect
+var selector_markers: Array = []  # [왼쪽, 오른쪽] 꺾쇠
 var menu_buttons: Array[Button] = []
 var menu_font: Font
 var selected_index := 0
@@ -103,15 +106,19 @@ func _ready() -> void:
 	menu_root.modulate.a = 0.0
 	add_child(menu_root)
 
-	selector_frame = TextureRect.new()
-	selector_frame.texture = load("res://assets/ui/menu-frame.png")
-	selector_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	selector_frame.stretch_mode = TextureRect.STRETCH_SCALE
-	selector_frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	selector_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	selector_frame.size = FRAME_SIZE
-	selector_frame.position = Vector2(0.0, _frame_y(selected_index))
-	menu_root.add_child(selector_frame)
+	var chev_tex: Texture2D = load("res://assets/ui/menu-chevron.png")
+	for side in range(2):
+		var marker := TextureRect.new()
+		marker.texture = chev_tex
+		marker.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		marker.stretch_mode = TextureRect.STRETCH_SCALE
+		marker.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		marker.flip_h = side == 1
+		marker.size = Vector2(CHEV_WIDTH, CHEV_HEIGHT)
+		marker.position = Vector2(_marker_x(side), _marker_y(selected_index))
+		menu_root.add_child(marker)
+		selector_markers.append(marker)
 
 	var empty_box := StyleBoxEmpty.new()
 	for i in range(MENU_ITEMS.size()):
@@ -135,7 +142,8 @@ func _ready() -> void:
 		row.pressed.connect(_on_row_pressed.bind(i))
 		menu_root.add_child(row)
 		menu_buttons.append(row)
-	menu_root.move_child(selector_frame, menu_root.get_child_count() - 1)
+	for marker in selector_markers:
+		menu_root.move_child(marker, menu_root.get_child_count() - 1)
 	_refresh_menu()
 
 	status_label = Label.new()
@@ -273,6 +281,10 @@ var _autostart_done := false
 func _process(delta: float) -> void:
 	_shot_elapsed += delta
 	_screenshot_check(delta)
+	if not selector_markers.is_empty():
+		var pulse := 0.72 + 0.28 * sin(Time.get_ticks_msec() / 1000.0 * 3.5)
+		for marker in selector_markers:
+			marker.modulate.a = pulse
 	if "--autostart" in OS.get_cmdline_args() and not _autostart_done and _shot_elapsed > 1.0:
 		_autostart_done = true
 		_on_start_pressed()
@@ -743,11 +755,13 @@ func _apply_fullscreen() -> void:
 func _row_y(index: int) -> float:
 	return float(index) * MENU_ROW_HEIGHT
 
-func _frame_y(index: int) -> float:
-	# shortcut: 프레임 이미지의 텍스트 구멍이 캔버스 중심보다 아래라 2.5px 보정 — 이미지 재생성 시 제거
-	# 맨 위(새 게임)는 위에 겹치는 행이 없어 낮아 보이는 착시라 추가 보정
-	var extra := 2.5 if index == 0 else 0.0
-	return _row_y(index) + (MENU_ROW_HEIGHT - FRAME_SIZE.y) / 2.0 - 2.5 - extra
+func _marker_y(index: int) -> float:
+	return _row_y(index) + (MENU_ROW_HEIGHT - CHEV_HEIGHT) / 2.0
+
+func _marker_x(side: int) -> float:
+	if side == 0:
+		return CHEV_MARGIN
+	return MENU_WIDTH - CHEV_MARGIN - CHEV_WIDTH
 
 func _menu_input_allowed() -> bool:
 	return menu_root != null and menu_root.visible and not playing_door and glitch_timer < 0.0 and (settings_panel == null or not settings_panel.visible) and (diff_panel == null or not diff_panel.visible)
@@ -766,17 +780,20 @@ func _refresh_menu() -> void:
 func _set_selected(index: int, animate: bool = true) -> void:
 	selected_index = index
 	_refresh_menu()
-	if selector_frame == null:
+	if selector_markers.is_empty():
 		return
-	var target_y: float = _frame_y(index)
+	var target_y: float = _marker_y(index)
 	if selector_tween != null and selector_tween.is_valid():
 		selector_tween.kill()
 	if not animate:
-		selector_frame.position.y = target_y
+		for marker in selector_markers:
+			marker.position.y = target_y
 		return
 	selector_tween = create_tween()
 	selector_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	selector_tween.tween_property(selector_frame, "position:y", target_y, 0.14)
+	selector_tween.set_parallel(true)
+	for marker in selector_markers:
+		selector_tween.tween_property(marker, "position:y", target_y, 0.14)
 
 func _show_status(text: String) -> void:
 	if status_label == null:
