@@ -1258,12 +1258,6 @@ func _build_notif_popup() -> void:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 8)
 	notif_popup.add_child(vb)
-	var title := Label.new()
-	title.text = "알림"
-	title.add_theme_font_override("font", font_bold)
-	title.add_theme_font_size_override("font_size", 18)
-	title.add_theme_color_override("font_color", Color(0.7, 1.0, 0.75))
-	vb.add_child(title)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
