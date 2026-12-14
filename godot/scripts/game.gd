@@ -1679,6 +1679,13 @@ func _on_save_menu() -> void:
 		_build_save_popup()
 	if not save_popup.visible:
 		_refresh_save_popup()
+		# 레이아웃 후 실제 높이로 스냅 — 10슬롯에 딱 맞게
+		save_popup.visible = true
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var chrome := 108.0  # 제목+안내문+구분선+여백
+		save_popup.size.y = save_list.size.y + chrome
+		save_popup.visible = false
 	save_popup.visible = not save_popup.visible
 	if save_popup.visible and input != null and input.has_focus():
 		input.release_focus()
