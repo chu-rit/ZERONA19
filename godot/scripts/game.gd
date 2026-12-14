@@ -50,6 +50,8 @@ var base_view: Control
 var base_dorm: TextureRect
 var base_quar: TextureRect
 var base_gate: TextureRect
+var base_dorm_tag: Label
+var base_quar_tag: Label
 var llm_probe: HTTPRequest
 
 func _ready() -> void:
@@ -588,6 +590,9 @@ func _build_base_view() -> void:
 	base_gate.position = Vector2(0, 535.6)
 	base_gate.size = Vector2(401.9, 364.4)
 	base_view.add_child(base_gate)
+	base_dorm_tag = _make_building_tag(Vector2(450, 470))
+	base_quar_tag = _make_building_tag(Vector2(1150, 480))
+	_make_building_tag(Vector2(160, 866), "검문소")
 	# 클릭 영역: 숙소 → 수용자 탭, 격리실 → 격리 탭
 	var dorm_hit := Button.new()
 	dorm_hit.flat = true
@@ -627,6 +632,22 @@ func _build_base_view() -> void:
 	gate_hit.mouse_entered.connect(func(): _hover_building(base_gate, true))
 	gate_hit.mouse_exited.connect(func(): _hover_building(base_gate, false))
 
+func _make_building_tag(center: Vector2, text := "") -> Label:
+	var tag := Label.new()
+	tag.text = text
+	tag.size = Vector2(160, 24)
+	tag.position = center - Vector2(80, 0)
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag.add_theme_font_override("font", font_bold)
+	tag.add_theme_font_size_override("font_size", 14)
+	tag.add_theme_color_override("font_color", Color(0.92, 0.88, 0.75))
+	tag.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	tag.add_theme_constant_override("shadow_offset_x", 2)
+	tag.add_theme_constant_override("shadow_offset_y", 2)
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	base_view.add_child(tag)
+	return tag
+
 func _hover_building(sprite: TextureRect, on: bool) -> void:
 	var tw := create_tween()
 	var target := Color(1.3, 1.3, 1.25) if on else Color.WHITE
@@ -648,6 +669,8 @@ func _refresh_base_view() -> void:
 	var qh: float = base_quar.texture.get_height() * ratio_q
 	base_quar.size = Vector2(quar_w, qh)
 	base_quar.position = Vector2(1150 - quar_w / 2.0, 465 - qh)
+	base_dorm_tag.text = "숙소 Lv.%d" % GameState.bunker_level
+	base_quar_tag.text = "격리실 Lv.%d" % GameState.quarantine_level
 
 func _on_bunker_info() -> void:
 	if bunker_popup == null:
