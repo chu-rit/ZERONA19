@@ -1291,9 +1291,14 @@ func _refresh_notif_popup() -> void:
 		item.text = "%d일차  %s" % [n.day, n.text]
 		item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		item.add_theme_font_override("font", font_regular)
-		item.add_theme_font_size_override("font_size", 13)
+		item.add_theme_font_size_override("font_size", 16)
 		item.add_theme_color_override("font_color", n.color)
 		notif_list.add_child(item)
+		if i > 0:
+			var sep := ColorRect.new()
+			sep.color = Color(0.35, 0.42, 0.38, 0.45)
+			sep.custom_minimum_size = Vector2(0, 1)
+			notif_list.add_child(sep)
 
 func _add_system_log(text: String, color: Color) -> void:
 	var row := HBoxContainer.new()
