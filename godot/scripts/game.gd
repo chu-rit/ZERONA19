@@ -31,11 +31,9 @@ var llm_button: Button
 var back_button: Button
 var day_label: Label
 var upgrade_button: Button
-var bunker_popup: PanelContainer
-var bunker_list: VBoxContainer
-var bunker_summary: Label
-var bunker_tab := "residents"
-var bunker_tab_buttons := {}
+var bunker_popups := {}
+var bunker_lists := {}
+var bunker_summaries := {}
 var save_popup: PanelContainer
 var save_list: VBoxContainer
 var laborer_minus: Button
@@ -81,6 +79,7 @@ func _ready() -> void:
 	util_row.offset_bottom = 50
 	util_row.custom_minimum_size = Vector2(478, 36)
 	util_row.alignment = BoxContainer.ALIGNMENT_END
+	util_row.name = "util_row"
 	add_child(util_row)
 	util_row.z_index = 15
 	llm_button = _make_button("서버", font_bold, 13)
@@ -107,6 +106,7 @@ func _ready() -> void:
 	status.position = Vector2(14, 60)
 	status.custom_minimum_size = Vector2(452, 0)
 	status.z_index = 15
+	status.name = "status_panel"
 	add_child(status)
 	var sv := VBoxContainer.new()
 	sv.add_theme_constant_override("separation", 8)
@@ -411,7 +411,7 @@ func _ready() -> void:
 	var skip_base := false
 	for arg in OS.get_cmdline_args():
 		if arg.begins_with("--test") or arg == "--autochat":
-			if arg != "--testbase":
+			if arg != "--testbase" and arg != "--testhover":
 				skip_base = true
 	if skip_base:
 		_build_base_view()
@@ -543,6 +543,7 @@ func _set_base_view(on: bool) -> void:
 	if on:
 		_refresh_base_view()
 	base_view.visible = on
+	back_button.text = "타이틀로" if on else "돌아가기"
 
 func _build_base_view() -> void:
 	base_view = Control.new()
@@ -550,6 +551,9 @@ func _build_base_view() -> void:
 	base_view.z_index = 10
 	base_view.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(base_view)
+	# GUI picking은 z_index가 아니라 트리 순서를 따름 — 상단 UI를 기지 뷰 위로 올림
+	move_child(get_node("util_row"), -1)
+	move_child(get_node("status_panel"), -1)
 	var bg := TextureRect.new()
 	bg.texture = load("res://assets/base/base-bg-empty.png")
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -597,8 +601,7 @@ func _build_base_view() -> void:
 	dorm_hit.modulate.a = 0.0
 	dorm_hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	dorm_hit.pressed.connect(func():
-		bunker_tab = "residents"
-		_on_bunker_info()
+		_on_bunker_info("residents")
 	)
 	dorm_hit.mouse_entered.connect(func(): _hover_building(base_dorm, true))
 	dorm_hit.mouse_exited.connect(func(): _hover_building(base_dorm, false))
@@ -610,8 +613,7 @@ func _build_base_view() -> void:
 	quar_hit.modulate.a = 0.0
 	quar_hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	quar_hit.pressed.connect(func():
-		bunker_tab = "quarantine"
-		_on_bunker_info()
+		_on_bunker_info("quarantine")
 	)
 	quar_hit.mouse_entered.connect(func(): _hover_building(base_quar, true))
 	quar_hit.mouse_exited.connect(func(): _hover_building(base_quar, false))
@@ -668,26 +670,27 @@ func _refresh_base_view() -> void:
 	base_dorm_tag.text = "숙소 Lv.%d" % GameState.bunker_level
 	base_quar_tag.text = "격리실 Lv.%d" % GameState.quarantine_level
 
-func _on_bunker_info() -> void:
-	if bunker_popup == null:
-		_build_bunker_popup()
-	_refresh_bunker_popup()
-	bunker_popup.visible = not bunker_popup.visible
+func _on_bunker_info(mode: String) -> void:
+	if not bunker_popups.has(mode):
+		_build_bunker_popup(mode)
+	_refresh_bunker_popup(mode)
+	var pop: PanelContainer = bunker_popups[mode]
+	pop.visible = not pop.visible
 
-func _build_bunker_popup() -> void:
-	bunker_popup = PanelContainer.new()
-	bunker_popup.position = Vector2(480, 150)
-	bunker_popup.size = Vector2(640, 560)
-	bunker_popup.visible = false
-	bunker_popup.z_index = 50
-	bunker_popup.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), Color(0.5, 0.7, 0.55)))
+func _build_bunker_popup(mode: String) -> void:
+	var popup := PanelContainer.new()
+	popup.position = Vector2(480, 150)
+	popup.size = Vector2(640, 560)
+	popup.visible = false
+	popup.z_index = 50
+	popup.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), Color(0.5, 0.7, 0.55)))
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 10)
-	bunker_popup.add_child(vb)
+	popup.add_child(vb)
 	var top := HBoxContainer.new()
 	vb.add_child(top)
 	var title := Label.new()
-	title.text = "벙커 정보"
+	title.text = "숙소" if mode == "residents" else "격리실"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_override("font", font_bold)
 	title.add_theme_font_size_override("font_size", 22)
@@ -695,28 +698,15 @@ func _build_bunker_popup() -> void:
 	top.add_child(title)
 	var close_btn := _make_button("X 닫기", font_regular, 14)
 	close_btn.custom_minimum_size = Vector2(90, 34)
-	close_btn.pressed.connect(func(): bunker_popup.visible = false)
+	close_btn.pressed.connect(func(): popup.visible = false)
 	top.add_child(close_btn)
-	bunker_summary = Label.new()
-	bunker_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	bunker_summary.add_theme_font_override("font", font_regular)
-	bunker_summary.add_theme_font_size_override("font_size", 15)
-	bunker_summary.add_theme_color_override("font_color", Color(0.55, 0.85, 0.95))
-	vb.add_child(bunker_summary)
-	var tab_row := HBoxContainer.new()
-	tab_row.add_theme_constant_override("separation", 6)
-	vb.add_child(tab_row)
-	for t in [["residents", "수용자"], ["quarantine", "격리"]]:
-		var btn := _make_button(t[1], font_bold, 14)
-		btn.custom_minimum_size = Vector2(0, 36)
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var tid: String = t[0]
-		btn.pressed.connect(func():
-			bunker_tab = tid
-			_refresh_bunker_popup()
-		)
-		tab_row.add_child(btn)
-		bunker_tab_buttons[tid] = btn
+	var summary := Label.new()
+	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	summary.add_theme_font_override("font", font_regular)
+	summary.add_theme_font_size_override("font_size", 15)
+	summary.add_theme_color_override("font_color", Color(0.55, 0.85, 0.95))
+	vb.add_child(summary)
+	bunker_summaries[mode] = summary
 	var sep := ColorRect.new()
 	sep.color = Color(0.35, 0.42, 0.38, 0.6)
 	sep.custom_minimum_size = Vector2(0, 1)
@@ -725,24 +715,29 @@ func _build_bunker_popup() -> void:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	vb.add_child(scroll)
-	bunker_list = VBoxContainer.new()
-	bunker_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bunker_list.add_theme_constant_override("separation", 4)
-	scroll.add_child(bunker_list)
-	add_child(bunker_popup)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 4)
+	scroll.add_child(list)
+	bunker_lists[mode] = list
+	add_child(popup)
+	bunker_popups[mode] = popup
 
-func _refresh_bunker_popup() -> void:
-	bunker_summary.text = "벙커 Lv.%d   수용자 %d/%d명      격리시설 Lv.%d   격리 %d/%d명" % [
-		GameState.bunker_level, GameState.accepted.size(), GameState.capacity(),
-		GameState.quarantine_level, GameState.quarantined.size(), GameState.quarantine_capacity(),
-	]
-	for tid in bunker_tab_buttons:
-		bunker_tab_buttons[tid].disabled = tid == bunker_tab
-	for child in bunker_list.get_children():
+func _refresh_bunker_popup(mode: String) -> void:
+	var summary: Label = bunker_summaries[mode]
+	if mode == "residents":
+		summary.text = "벙커 Lv.%d   수용자 %d/%d명" % [
+			GameState.bunker_level, GameState.accepted.size(), GameState.capacity(),
+		]
+	else:
+		summary.text = "격리시설 Lv.%d   격리 %d/%d명" % [
+			GameState.quarantine_level, GameState.quarantined.size(), GameState.quarantine_capacity(),
+		]
+	var list: VBoxContainer = bunker_lists[mode]
+	for child in list.get_children():
 		child.queue_free()
-	var source: Array = GameState.accepted if bunker_tab == "residents" else GameState.quarantined
-	var empty_text := "아직 수용한 생존자가 없습니다." if bunker_tab == "residents" else "격리된 생존자가 없습니다."
-	if bunker_tab == "residents" and not source.is_empty():
+	var source: Array = GameState.accepted if mode == "residents" else GameState.quarantined
+	if mode == "residents" and not source.is_empty():
 		var counts := {}
 		for v in source:
 			counts[v.job] = counts.get(v.job, 0) + 1
@@ -754,16 +749,16 @@ func _refresh_bunker_popup() -> void:
 		jobs_label.add_theme_font_override("font", font_regular)
 		jobs_label.add_theme_font_size_override("font_size", 13)
 		jobs_label.add_theme_color_override("font_color", Color(0.55, 0.85, 0.95))
-		bunker_list.add_child(jobs_label)
-	if source.is_empty() and bunker_tab == "residents":
+		list.add_child(jobs_label)
+	if source.is_empty():
 		var empty := Label.new()
-		empty.text = empty_text
+		empty.text = "아직 수용한 생존자가 없습니다." if mode == "residents" else "격리된 생존자가 없습니다."
 		empty.add_theme_font_override("font", font_regular)
 		empty.add_theme_font_size_override("font_size", 15)
 		empty.add_theme_color_override("font_color", Color(0.5, 0.55, 0.5))
-		bunker_list.add_child(empty)
+		list.add_child(empty)
 		return
-	if bunker_tab == "quarantine":
+	if mode == "quarantine":
 		var room_names := ["A", "B", "C", "D", "E", "F"]
 		for i in range(GameState.qroom_count()):
 			var occ: Array = GameState.qroom_occupants(i)
@@ -772,11 +767,11 @@ func _refresh_bunker_popup() -> void:
 			head.add_theme_font_override("font", font_bold)
 			head.add_theme_font_size_override("font_size", 14)
 			head.add_theme_color_override("font_color", Color(0.95, 0.85, 0.55))
-			bunker_list.add_child(head)
+			list.add_child(head)
 			for v in occ:
 				var row := HBoxContainer.new()
 				row.add_theme_constant_override("separation", 8)
-				bunker_list.add_child(row)
+				list.add_child(row)
 				var info := Label.new()
 				var status := ""
 				var status_color := Color(0.6, 0.7, 0.6)
@@ -802,21 +797,21 @@ func _refresh_bunker_popup() -> void:
 				var vv = v
 				acc.pressed.connect(func():
 					if GameState.release_from_quarantine(vv):
-						_refresh_bunker_popup()
+						_refresh_bunker_popup("quarantine")
 				)
 				row.add_child(acc)
 				var exp := _make_button("퇴출", font_bold, 12)
 				exp.custom_minimum_size = Vector2(56, 28)
 				exp.pressed.connect(func():
 					GameState.expel_from_quarantine(vv)
-					_refresh_bunker_popup()
+					_refresh_bunker_popup("quarantine")
 				)
 				row.add_child(exp)
 		return
 	# 관리자(플레이어)도 생존자 — 목록 맨 위에 고정 표시, 격리/퇴출 대상 아님
 	var mrow := HBoxContainer.new()
 	mrow.add_theme_constant_override("separation", 8)
-	bunker_list.add_child(mrow)
+	list.add_child(mrow)
 	var minfo := Label.new()
 	minfo.text = "정상인   —   벙커 관리자   [본인]"
 	minfo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -827,7 +822,7 @@ func _refresh_bunker_popup() -> void:
 	for v in source:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
-		bunker_list.add_child(row)
+		list.add_child(row)
 		var info := Label.new()
 		var tag := ""
 		var tag_color := Color(0.8, 0.9, 0.8)
@@ -846,14 +841,14 @@ func _refresh_bunker_popup() -> void:
 		iso.disabled = GameState.quarantined.size() >= GameState.quarantine_capacity()
 		iso.pressed.connect(func():
 			if GameState.isolate_resident(vv):
-				_refresh_bunker_popup()
+				_refresh_bunker_popup("residents")
 		)
 		row.add_child(iso)
 		var exp := _make_button("퇴출", font_bold, 12)
 		exp.custom_minimum_size = Vector2(56, 28)
 		exp.pressed.connect(func():
 			GameState.expel_resident(vv)
-			_refresh_bunker_popup()
+			_refresh_bunker_popup("residents")
 		)
 		row.add_child(exp)
 
@@ -1397,7 +1392,7 @@ func _process(delta: float) -> void:
 		GameState.start_new_visitor()
 		GameState.judge("accept")
 		GameState.start_new_visitor()
-		_on_bunker_info()
+		_on_bunker_info("residents")
 	if "--testquar" in OS.get_cmdline_args() and not _autochat_sent:
 		_autochat_sent = true
 		await get_tree().create_timer(1.0).timeout
@@ -1405,8 +1400,7 @@ func _process(delta: float) -> void:
 		GameState.start_new_visitor()
 		GameState.quarantine_visitor(1)
 		GameState.start_new_visitor()
-		bunker_tab = "quarantine"
-		_on_bunker_info()
+		_on_bunker_info("quarantine")
 	if "--testfever" in OS.get_cmdline_args() and not _autochat_sent:
 		_autochat_sent = true
 		await get_tree().create_timer(1.0).timeout
@@ -1446,6 +1440,19 @@ func _process(delta: float) -> void:
 		_announce_day()
 		if GameState.newly_manifested.size() > 0:
 			_show_outbreak_popup()
+	if "--testhover" in OS.get_cmdline_args() and not _autochat_sent:
+		_autochat_sent = true
+		await get_tree().create_timer(1.5).timeout
+		Input.warp_mouse(Vector2(1560, 32))
+		await get_tree().create_timer(0.3).timeout
+		var h := get_viewport().gui_get_hovered_control()
+		var path := []
+		while h != null:
+			path.append(h.name if h.name != "" else h.get_class())
+			h = h.get_parent() as Control
+		var f := FileAccess.open("C:/Work/ZERONA19/hover-result.txt", FileAccess.WRITE)
+		f.store_string(" > ".join(path))
+		f.close()
 	if "--shot" in OS.get_cmdline_args():
 		_shot_elapsed += delta
 		var wait := 14.0 if "--autochat" in OS.get_cmdline_args() else 3.0
