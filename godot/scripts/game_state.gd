@@ -123,19 +123,25 @@ func draw_name() -> String:
 
 const JOB_WEIGHTS := {"의사": 12, "간호사": 14, "기술자": 14, "요리사": 17, "농부": 20, "일반 노동자": 23}
 
+const EARLY_DAYS := 5  # 초반 구간 — 부스트 없이 기술자만 살짝 우대
+
 func pick_job() -> String:
 	# 상황 따라 필요 직업의 출현 가중치를 올림 — 감염자면 못 뽑으니 '일단 나타나는' 기회를 보장
 	var weights := JOB_WEIGHTS.duplicate()
-	var mouths: int = accepted.size() + quarantined.size() + 1 # +1: 관리자(플레이어)
-	if food < mouths * 2:
-		weights["요리사"] *= 2.5
-		weights["농부"] *= 2.5
-	if med_supplies < 8:
-		weights["간호사"] *= 2.0
-	# 치료제: day에 비례한 선형 기대치보다 10%p 이상 뒤처지면 의료진 부스트
-	if cure_progress < day * (100.0 / deadline_days()) - 10:
-		weights["의사"] *= 3.0
-		weights["간호사"] *= 1.5
+	if day <= EARLY_DAYS:
+		# 초반: 고무줄 부스트 없음. 기반 공사가 필요한 시기라 기술자만 소폭 우대
+		weights["기술자"] *= 1.8
+	else:
+		var mouths: int = accepted.size() + quarantined.size() + 1 # +1: 관리자(플레이어)
+		if food < mouths * 2:
+			weights["요리사"] *= 2.5
+			weights["농부"] *= 2.5
+		if med_supplies < 8:
+			weights["간호사"] *= 2.0
+		# 치료제: day에 비례한 선형 기대치보다 10%p 이상 뒤처지면 의료진 부스트
+		if cure_progress < day * (100.0 / deadline_days()) - 10:
+			weights["의사"] *= 3.0
+			weights["간호사"] *= 1.5
 	var total := 0.0
 	for j in weights:
 		total += weights[j]
