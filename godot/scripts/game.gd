@@ -583,20 +583,26 @@ func _build_base_view() -> void:
 	dorm_hit.position = Vector2(200, 150)
 	dorm_hit.size = Vector2(500, 330)
 	dorm_hit.modulate.a = 0.0
+	dorm_hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	dorm_hit.pressed.connect(func():
 		bunker_tab = "residents"
 		_on_bunker_info()
 	)
+	dorm_hit.mouse_entered.connect(func(): _hover_building(base_dorm, true))
+	dorm_hit.mouse_exited.connect(func(): _hover_building(base_dorm, false))
 	base_view.add_child(dorm_hit)
 	var quar_hit := Button.new()
 	quar_hit.flat = true
 	quar_hit.position = Vector2(850, 150)
 	quar_hit.size = Vector2(600, 340)
 	quar_hit.modulate.a = 0.0
+	quar_hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	quar_hit.pressed.connect(func():
 		bunker_tab = "quarantine"
 		_on_bunker_info()
 	)
+	quar_hit.mouse_entered.connect(func(): _hover_building(base_quar, true))
+	quar_hit.mouse_exited.connect(func(): _hover_building(base_quar, false))
 	base_view.add_child(quar_hit)
 	# 게이트 클릭 영역 → 검문소로
 	var gate_hit := Button.new()
@@ -604,19 +610,37 @@ func _build_base_view() -> void:
 	gate_hit.position = Vector2(150, 590)
 	gate_hit.size = Vector2(320, 230)
 	gate_hit.modulate.a = 0.0
+	gate_hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	gate_hit.pressed.connect(func(): _set_base_view(false))
 	base_view.add_child(gate_hit)
+	gate_hit.mouse_entered.connect(func(): _hover_gate(true))
+	gate_hit.mouse_exited.connect(func(): _hover_gate(false))
 	# 게이트 안내 라벨 — 맥박
 	var hint := Label.new()
 	hint.text = "▶ 검문소로"
 	hint.position = Vector2(210, 560)
 	hint.size = Vector2(220, 30)
+	hint.pivot_offset = Vector2(60, 15)
 	hint.add_theme_font_override("font", font_bold)
 	hint.add_theme_font_size_override("font_size", 18)
 	hint.add_theme_color_override("font_color", Color(0.85, 0.95, 0.85))
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.name = "gate_hint"
 	base_view.add_child(hint)
+
+func _hover_building(sprite: TextureRect, on: bool) -> void:
+	var tw := create_tween()
+	var target := Color(1.3, 1.3, 1.25) if on else Color.WHITE
+	tw.tween_property(sprite, "modulate", target, 0.15)
+
+func _hover_gate(on: bool) -> void:
+	var hint := base_view.get_node_or_null("gate_hint") as Label
+	if hint == null:
+		return
+	var c := Color(1.0, 1.0, 0.7) if on else Color(0.85, 0.95, 0.85)
+	hint.add_theme_color_override("font_color", c)
+	var tw := create_tween()
+	tw.tween_property(hint, "scale", Vector2(1.15, 1.15) if on else Vector2.ONE, 0.12)
 
 func _refresh_base_view() -> void:
 	var dorm_path := "res://assets/base/keyed/dormitory-lv%d.png" % GameState.bunker_level
