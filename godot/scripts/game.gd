@@ -1448,6 +1448,14 @@ func _on_room_chosen(idx: int) -> void:
 	GameState.decision_made = true
 	var day_over: bool = GameState.complete_visitor()
 	GameState.quarantine_visitor(idx)
+	# 증상 보유자는 격리 즉시 발현 확정이라 밤 정산 보고를 타지 않는다 — 여기서 직접 알림
+	var qv: Dictionary = GameState.quarantined[-1] if not GameState.quarantined.is_empty() else {}
+	if not qv.is_empty() and qv.get("manifested", false) and not qv.get("symptoms", []).is_empty():
+		var room_names := ["A", "B", "C", "D", "E", "F"]
+		var labels: Array = []
+		for id in qv.symptoms:
+			labels.append(GameState.symptom_label(id))
+		_add_system_log("격리 %s실: %s에게 증상이 나타나 있습니다 (%s)" % [room_names[qv.get("qroom", 0)], qv.name, ", ".join(labels)], C_RED_SOFT, false)
 	if day_over:
 		_show_next_button(true)
 	else:
@@ -2190,6 +2198,15 @@ func _process(delta: float) -> void:
 		notifications.append({"day": 2, "text": "격리 B실: 김철수에게 증상이 나타났습니다 (발열)", "color": C_RED_SOFT, "cat": "중요"})
 		notifications.append({"day": 3, "text": "식량 부족으로 수용자 1명이 아사했습니다.", "color": C_RED, "cat": "경고"})
 		_on_notif_toggle()
+	if "--testqsym" in OS.get_cmdline_args() and not _autochat_sent:
+		_autochat_sent = true
+		await get_tree().create_timer(1.5).timeout
+		# 증상 보유 방문자 격리 — 즉시 발현 케이스의 알림 재현
+		GameState.visitor["symptoms"] = ["fever"]
+		_build_room_picker()
+		_on_room_chosen(0)
+		if notif_popup == null or not notif_popup.visible:
+			_on_notif_toggle()
 	if "--testqout" in OS.get_cmdline_args() and not _autochat_sent:
 		_autochat_sent = true
 		await get_tree().create_timer(1.5).timeout
