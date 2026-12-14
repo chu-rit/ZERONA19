@@ -752,7 +752,10 @@ func _build_bunker_popup(mode: String) -> void:
 	summary.add_theme_font_override("font", font_regular)
 	summary.add_theme_font_size_override("font_size", 15)
 	summary.add_theme_color_override("font_color", Color(0.55, 0.85, 0.95))
-	vb.add_child(summary)
+	var summary_wrap := MarginContainer.new()
+	summary_wrap.add_theme_constant_override("margin_left", 6)
+	summary_wrap.add_child(summary)
+	vb.add_child(summary_wrap)
 	bunker_summaries[mode] = summary
 	var cons := VBoxContainer.new()
 	cons.add_theme_constant_override("separation", 6)
@@ -862,7 +865,10 @@ func _refresh_bunker_popup(mode: String) -> void:
 		jobs_label.add_theme_font_override("font", font_regular)
 		jobs_label.add_theme_font_size_override("font_size", 13)
 		jobs_label.add_theme_color_override("font_color", Color(0.55, 0.85, 0.95))
-		list.add_child(jobs_label)
+		var jobs_wrap := MarginContainer.new()
+		jobs_wrap.add_theme_constant_override("margin_left", 6)
+		jobs_wrap.add_child(jobs_label)
+		list.add_child(jobs_wrap)
 	if source.is_empty():
 		var empty := Label.new()
 		empty.text = "아직 수용한 생존자가 없습니다." if mode == "residents" else "격리된 생존자가 없습니다."
