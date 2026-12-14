@@ -450,17 +450,22 @@ void fragment() {
 """
 	return shader
 
-func _pixel_style(bg: Color, border: Color) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = bg
-	style.border_color = border
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(0)
-	style.content_margin_top = 6
-	style.content_margin_bottom = 6
-	style.content_margin_left = 8
-	style.content_margin_right = 8
-	return style
+func _tex_style(path: String, margin: float) -> StyleBoxTexture:
+	var st := StyleBoxTexture.new()
+	st.texture = load(path)
+	st.texture_margin_left = margin
+	st.texture_margin_right = margin
+	st.texture_margin_top = margin * 0.75
+	st.texture_margin_bottom = margin * 0.75
+	st.content_margin_left = 12
+	st.content_margin_right = 12
+	st.content_margin_top = 8
+	st.content_margin_bottom = 8
+	return st
+
+# 생성된 판넬 텍스처로 통일 — 색상 인자는 하위호환용으로만 남김
+func _pixel_style(_bg: Color, _border: Color) -> StyleBoxTexture:
+	return _tex_style("res://assets/ui/panel.png", 24.0)
 
 func _make_button(text: String, font: Font, font_size: int) -> Button:
 	var button := Button.new()
@@ -468,10 +473,10 @@ func _make_button(text: String, font: Font, font_size: int) -> Button:
 	button.custom_minimum_size = Vector2(0, 48)
 	button.add_theme_font_override("font", font)
 	button.add_theme_font_size_override("font_size", font_size)
-	button.add_theme_stylebox_override("normal", _pixel_style(Color(0.1, 0.13, 0.12), Color(0.4, 0.5, 0.42)))
-	button.add_theme_stylebox_override("hover", _pixel_style(Color(0.14, 0.19, 0.16), Color(0.55, 0.7, 0.58)))
-	button.add_theme_stylebox_override("pressed", _pixel_style(Color(0.07, 0.09, 0.08), Color(0.55, 0.7, 0.58)))
-	button.add_theme_stylebox_override("disabled", _pixel_style(Color(0.07, 0.08, 0.08), Color(0.25, 0.3, 0.26)))
+	button.add_theme_stylebox_override("normal", _tex_style("res://assets/ui/btn-normal.png", 16.0))
+	button.add_theme_stylebox_override("hover", _tex_style("res://assets/ui/btn-hover.png", 16.0))
+	button.add_theme_stylebox_override("pressed", _tex_style("res://assets/ui/btn-pressed.png", 16.0))
+	button.add_theme_stylebox_override("disabled", _tex_style("res://assets/ui/btn-disabled.png", 16.0))
 	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	return button
 
