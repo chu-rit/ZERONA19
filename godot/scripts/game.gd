@@ -1582,11 +1582,42 @@ func _refresh_notif_popup() -> void:
 		child.queue_free()
 	if notifications.is_empty():
 		var empty := Label.new()
+		# 빈 상태 — 터미널 수신 대기 느낌의 카드
+		var spacer := Control.new()
+		spacer.custom_minimum_size = Vector2(0, 40)
+		notif_list.add_child(spacer)
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", _pixel_style(Color(0.1, 0.13, 0.12, 0.6), Color(0.35, 0.5, 0.4, 0.7)))
+		var cv := VBoxContainer.new()
+		cv.add_theme_constant_override("separation", 8)
+		card.add_child(cv)
+		var pad_top := Control.new()
+		pad_top.custom_minimum_size = Vector2(0, 6)
+		cv.add_child(pad_top)
+		var head := Label.new()
+		head.text = "— 수신 대기 중 —"
+		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		head.add_theme_font_override("font", font_regular)
+		head.add_theme_font_size_override("font_size", FONT_SM)
+		head.add_theme_color_override("font_color", Color(C_DIM, 0.8))
+		cv.add_child(head)
 		empty.text = "아직 알림이 없습니다."
+		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty.add_theme_font_override("font", font_regular)
-		empty.add_theme_font_size_override("font_size", FONT_MD)
-		empty.add_theme_color_override("font_color", C_DIM)
-		notif_list.add_child(empty)
+		empty.add_theme_font_size_override("font_size", FONT_LG)
+		empty.add_theme_color_override("font_color", C_TEXT_SOFT)
+		cv.add_child(empty)
+		var sub := Label.new()
+		sub.text = "새 보고가 도착하면 여기에 표시됩니다"
+		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sub.add_theme_font_override("font", font_regular)
+		sub.add_theme_font_size_override("font_size", FONT_XS)
+		sub.add_theme_color_override("font_color", Color(C_DIM, 0.75))
+		cv.add_child(sub)
+		var pad_bottom := Control.new()
+		pad_bottom.custom_minimum_size = Vector2(0, 6)
+		cv.add_child(pad_bottom)
+		notif_list.add_child(card)
 		return
 	# 모바일 알림 스타일 — 알림당 둥근 카드 하나
 	for i in range(notifications.size() - 1, -1, -1):
@@ -2106,9 +2137,14 @@ func _process(delta: float) -> void:
 		notifications.append({"day": 2, "text": "격리 B실: 김철수에게 증상이 나타났습니다 (발열)", "color": C_RED_SOFT})
 		notifications.append({"day": 3, "text": "식량 부족으로 수용자 1명이 아사했습니다.", "color": C_RED})
 		_on_notif_toggle()
+	if "--testnotifempty" in OS.get_cmdline_args() and not _autochat_sent:
+		_autochat_sent = true
+		await get_tree().create_timer(1.5).timeout
+		notifications.clear()
+		_on_notif_toggle()
 	if "--shot" in OS.get_cmdline_args():
 		_shot_elapsed += delta
-		var wait := 14.0 if "--autochat" in OS.get_cmdline_args() or "--testclose" in OS.get_cmdline_args() else 3.0
+		var wait := 14.0 if "--autochat" in OS.get_cmdline_args() or "--testclose" in OS.get_cmdline_args() else 7.5  # 1일차 인트로 연출(약 5초)이 끝난 뒤 캡처
 		if _shot_elapsed > wait:
 			var img := get_viewport().get_texture().get_image()
 			img.save_png("C:/Work/ZERONA19/shot-game.png")
