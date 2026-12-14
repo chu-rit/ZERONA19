@@ -1282,14 +1282,8 @@ func _build_ck_closed() -> void:
 	ck_closed = Control.new()
 	ck_closed.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ck_closed.z_index = 5
-	ck_closed.mouse_filter = Control.MOUSE_FILTER_STOP
-	# 전체 어둡게
-	var dim := ColorRect.new()
-	dim.color = Color(0.01, 0.02, 0.02, 0.88)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ck_closed.add_child(dim)
-	# 모니터 3개는 완전히 꺼진 것처럼 opaque 검정
+	ck_closed.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# 모니터 3개만 소등
 	for r in [Rect2(135.7, 290.5, 200, 152.4), Rect2(1282.1, 290.5, 200, 152.4), Rect2(486.9, 134.5, 610.7, 444.1)]:
 		var scr := ColorRect.new()
 		scr.color = Color(0.008, 0.012, 0.01, 1.0)
@@ -1297,18 +1291,9 @@ func _build_ck_closed() -> void:
 		scr.size = r.size
 		scr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		ck_closed.add_child(scr)
-	var msg := Label.new()
-	msg.text = "- 오늘의 검문이 종료되었습니다 -"
-	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	msg.position = Vector2(0, 640)
-	msg.size = Vector2(1600, 40)
-	msg.add_theme_font_override("font", font_bold)
-	msg.add_theme_font_size_override("font_size", 22)
-	msg.add_theme_color_override("font_color", Color(0.55, 0.95, 0.6))
-	ck_closed.add_child(msg)
 	var exit_btn := _make_button("◀ 나가기", font_bold, 18)
 	exit_btn.custom_minimum_size = Vector2(220, 60)
-	exit_btn.position = Vector2(690, 700)
+	exit_btn.position = Vector2(1360, 824)
 	exit_btn.pressed.connect(func(): _set_base_view(true))
 	ck_closed.add_child(exit_btn)
 	ck_closed.visible = false
@@ -1318,10 +1303,16 @@ func _show_ck_closed() -> void:
 	if ck_closed == null:
 		_build_ck_closed()
 	ck_closed.visible = true
+	accept_button.visible = false
+	quarantine_button.visible = false
+	expel_button.visible = false
 
 func _hide_ck_closed() -> void:
 	if ck_closed != null:
 		ck_closed.visible = false
+	accept_button.visible = true
+	quarantine_button.visible = true
+	expel_button.visible = true
 
 func _show_next_button(day_over: bool) -> void:
 	accept_button.disabled = true
