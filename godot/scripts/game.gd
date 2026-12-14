@@ -1288,41 +1288,38 @@ func _refresh_notif_popup() -> void:
 		empty.add_theme_color_override("font_color", Color(0.5, 0.55, 0.5))
 		notif_list.add_child(empty)
 		return
-	# 편지지 스타일 — 고정 높이 행 + 줄은 내용 유무와 무관하게 꽉 채움
-	const ROW_H := 36
-	const MIN_ROWS := 11
-	var total := maxi(notifications.size(), MIN_ROWS)
-	for idx in range(total):
-		var rowm := MarginContainer.new()
-		rowm.custom_minimum_size = Vector2(0, ROW_H)
-		rowm.add_theme_constant_override("margin_top", 12)
-		rowm.add_theme_constant_override("margin_bottom", 0)
-		notif_list.add_child(rowm)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		rowm.add_child(row)
-		var ni: int = notifications.size() - 1 - idx
-		if ni >= 0:
-			var n: Dictionary = notifications[ni]
-			var daytag := Label.new()
-			daytag.text = "%d일차" % n.day
-			daytag.custom_minimum_size = Vector2(52, 0)
-			daytag.add_theme_font_override("font", font_regular)
-			daytag.add_theme_font_size_override("font_size", 14)
-			daytag.add_theme_color_override("font_color", Color(0.45, 0.55, 0.45))
-			row.add_child(daytag)
-			var item := Label.new()
-			item.text = n.text
-			item.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			item.add_theme_font_override("font", font_regular)
-			item.add_theme_font_size_override("font_size", 16)
-			item.add_theme_color_override("font_color", n.color)
-			row.add_child(item)
-		var rule := ColorRect.new()
-		rule.color = Color(0.4, 0.55, 0.45, 0.35)
-		rule.custom_minimum_size = Vector2(0, 1)
-		notif_list.add_child(rule)
+	# 모바일 알림 스타일 — 알림당 둥근 카드 하나
+	for i in range(notifications.size() - 1, -1, -1):
+		var n: Dictionary = notifications[i]
+		var card := PanelContainer.new()
+		var cs := StyleBoxFlat.new()
+		cs.bg_color = Color(0.13, 0.17, 0.15, 1.0)
+		cs.set_corner_radius_all(7)
+		cs.content_margin_left = 12
+		cs.content_margin_right = 12
+		cs.content_margin_top = 9
+		cs.content_margin_bottom = 9
+		# 왼쪽 강조선 — 심각도 색상
+		cs.border_color = n.color
+		cs.border_width_left = 3
+		card.add_theme_stylebox_override("panel", cs)
+		notif_list.add_child(card)
+		var cv := VBoxContainer.new()
+		cv.add_theme_constant_override("separation", 2)
+		card.add_child(cv)
+		var daytag := Label.new()
+		daytag.text = "%d일차" % n.day
+		daytag.add_theme_font_override("font", font_regular)
+		daytag.add_theme_font_size_override("font_size", 12)
+		daytag.add_theme_color_override("font_color", Color(0.45, 0.55, 0.45))
+		cv.add_child(daytag)
+		var item := Label.new()
+		item.text = n.text
+		item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		item.add_theme_font_override("font", font_regular)
+		item.add_theme_font_size_override("font_size", 15)
+		item.add_theme_color_override("font_color", Color(0.85, 0.92, 0.85))
+		cv.add_child(item)
 
 func _add_system_log(text: String, color: Color) -> void:
 	var row := HBoxContainer.new()
