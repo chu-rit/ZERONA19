@@ -1297,8 +1297,6 @@ func _refresh_notif_button() -> void:
 	if notif_button == null:
 		return
 	notif_button.text = "알림 %d" % notifications.size() if notifications.size() > 0 else "알림"
-	if notif_unread > 0:
-		notif_button.text += " · 새 %d" % notif_unread
 
 func _on_notif_toggle() -> void:
 	if notif_popup == null:
