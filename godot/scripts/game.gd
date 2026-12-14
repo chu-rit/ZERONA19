@@ -35,6 +35,11 @@ var bunker_lists := {}
 var bunker_summaries := {}
 var bunker_cons := {}
 var cons_label: Label
+var notif_button: Button
+var notif_popup: PanelContainer = null
+var notif_list: VBoxContainer = null
+var notifications: Array = []
+var notif_unread := 0
 var save_popup: PanelContainer
 var save_list: VBoxContainer
 var tool_buttons: Array[Button] = []
@@ -68,77 +73,36 @@ func _ready() -> void:
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
 
-	# 상단 우측 유틸 버튼 (우상단 고정)
-	var util_row := HBoxContainer.new()
-	util_row.add_theme_constant_override("separation", 6)
-	util_row.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	util_row.offset_left = -492
-	util_row.offset_right = -14
-	util_row.offset_top = 14
-	util_row.offset_bottom = 50
-	util_row.custom_minimum_size = Vector2(478, 36)
-	util_row.alignment = BoxContainer.ALIGNMENT_END
-	util_row.name = "util_row"
-	add_child(util_row)
-	util_row.z_index = 15
-	llm_button = _make_button("서버", font_bold, 13)
-	llm_button.custom_minimum_size = Vector2(120, 36)
-	llm_button.pressed.connect(_on_llm_toggle)
-	if not OS.has_feature("web"):
-		util_row.add_child(llm_button)
-	var save_button := _make_button("세이브", font_bold, 13)
-	save_button.custom_minimum_size = Vector2(90, 36)
-	save_button.pressed.connect(_on_save_menu)
-	util_row.add_child(save_button)
-	back_button = _make_button("돌아가기", font_bold, 13)
-	back_button.custom_minimum_size = Vector2(110, 36)
-	back_button.pressed.connect(func():
-		if base_view != null and base_view.visible:
-			get_tree().change_scene_to_file("res://scenes/title.tscn")
-		else:
-			_set_base_view(true)
-	)
-	util_row.add_child(back_button)
+	# 헤더바: 전폭 상단 바 — 일차/기한/자원/치료제/공사 + 알림 + 유틸 버튼
+	var header := PanelContainer.new()
+	header.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	header.custom_minimum_size = Vector2(0, 46)
+	header.z_index = 15
+	header.name = "header"
+	header.add_theme_stylebox_override("panel", _pixel_style(Color(0.07, 0.09, 0.09, 0.95), Color(0.4, 0.5, 0.42)))
+	add_child(header)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 16)
+	header.add_child(hb)
 
-	# 상단 좌측: 벙커 상태 패널 (콘솔 스타일)
-	var status := _make_panel(0.92)
-	status.position = Vector2(14, 60)
-	status.custom_minimum_size = Vector2(452, 0)
-	status.z_index = 15
-	status.name = "status_panel"
-	add_child(status)
-	var sv := VBoxContainer.new()
-	sv.add_theme_constant_override("separation", 8)
-	status.add_child(sv)
-
-	# 1행: 일차 + 생존자 + 기한
-	var row1 := HBoxContainer.new()
-	row1.add_theme_constant_override("separation", 14)
-	sv.add_child(row1)
+	# 일차 + 기한
 	day_label = Label.new()
 	day_label.add_theme_font_override("font", font_large)
-	day_label.add_theme_font_size_override("font_size", 22)
+	day_label.add_theme_font_size_override("font_size", 19)
 	day_label.add_theme_color_override("font_color", Color(0.85, 0.95, 0.8))
-	row1.add_child(day_label)
-	var rpad := Control.new()
-	rpad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row1.add_child(rpad)
+	day_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hb.add_child(day_label)
 	deadline_label = Label.new()
 	deadline_label.add_theme_font_override("font", font_bold)
 	deadline_label.add_theme_font_size_override("font_size", 15)
 	deadline_label.add_theme_color_override("font_color", Color(0.95, 0.75, 0.45))
-	row1.add_child(deadline_label)
+	deadline_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hb.add_child(deadline_label)
 
-	# 구분선
-	var sep := ColorRect.new()
-	sep.color = Color(0.35, 0.42, 0.38, 0.6)
-	sep.custom_minimum_size = Vector2(0, 1)
-	sv.add_child(sep)
+	var hsep1 := VSeparator.new()
+	hb.add_child(hsep1)
 
-	# 2행: 자원 아이콘 (식량/식재료/의료물품)
-	var res_row := HBoxContainer.new()
-	res_row.add_theme_constant_override("separation", 22)
-	sv.add_child(res_row)
+	# 자원 아이콘 (식량/식재료/의료물품)
 	var res_tips := {
 		"res-food": "식량 — 관리자 포함 1인당 하루 1 소비. 부족하면 주민이 굶어 죽습니다",
 		"res-ingredient": "식재료 — 요리사 1명이 하루 1개를 소비해 식량 4 생산. 농부 1명이 하루 2 생산",
@@ -146,38 +110,40 @@ func _ready() -> void:
 	}
 	for key in ["res-food", "res-ingredient", "res-medsupply"]:
 		var pair := HBoxContainer.new()
-		pair.add_theme_constant_override("separation", 6)
+		pair.add_theme_constant_override("separation", 5)
 		pair.tooltip_text = res_tips[key]
-		res_row.add_child(pair)
+		pair.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hb.add_child(pair)
 		var icon := TextureRect.new()
 		icon.texture = load("res://assets/icons/%s.png" % key)
 		icon.tooltip_text = res_tips[key]
-		icon.custom_minimum_size = Vector2(26, 26)
+		icon.custom_minimum_size = Vector2(22, 22)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		pair.add_child(icon)
 		var val := Label.new()
 		val.tooltip_text = res_tips[key]
 		val.add_theme_font_override("font", font_regular)
-		val.add_theme_font_size_override("font_size", 17)
+		val.add_theme_font_size_override("font_size", 15)
 		val.add_theme_color_override("font_color", Color(0.7, 0.95, 0.75))
 		pair.add_child(val)
 		res_labels[key] = val
 
-	# 3행: 치료제 개발 (아이콘 + 게이지 바)
-	var cure_row := HBoxContainer.new()
-	cure_row.add_theme_constant_override("separation", 6)
-	sv.add_child(cure_row)
+	var hsep2 := VSeparator.new()
+	hb.add_child(hsep2)
+
+	# 치료제 개발 게이지
 	var cure_icon := TextureRect.new()
 	cure_icon.tooltip_text = "치료제 개발 — 의사 1명 +%.1f%%/일, 간호사 1명 +%.1f%%/일. 기한 안에 100%%를 채우는 것이 목표" % [GameState.doctor_rate(), GameState.nurse_rate()]
 	cure_icon.texture = load("res://assets/icons/res-cure.png")
-	cure_icon.custom_minimum_size = Vector2(26, 26)
+	cure_icon.custom_minimum_size = Vector2(22, 22)
 	cure_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	cure_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	cure_row.add_child(cure_icon)
+	cure_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hb.add_child(cure_icon)
 	cure_bar = ProgressBar.new()
 	cure_bar.tooltip_text = cure_icon.tooltip_text
-	cure_bar.custom_minimum_size = Vector2(240, 18)
+	cure_bar.custom_minimum_size = Vector2(130, 14)
 	cure_bar.max_value = 100.0
 	cure_bar.show_percentage = false
 	cure_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -189,19 +155,52 @@ func _ready() -> void:
 	var bar_fill := StyleBoxFlat.new()
 	bar_fill.bg_color = Color(0.3, 0.7, 0.85)
 	cure_bar.add_theme_stylebox_override("fill", bar_fill)
-	cure_row.add_child(cure_bar)
+	hb.add_child(cure_bar)
 	res_labels["res-cure"] = Label.new()
 	res_labels["res-cure"].add_theme_font_override("font", font_regular)
-	res_labels["res-cure"].add_theme_font_size_override("font_size", 15)
+	res_labels["res-cure"].add_theme_font_size_override("font_size", 14)
 	res_labels["res-cure"].add_theme_color_override("font_color", Color(0.55, 0.85, 0.95))
-	cure_row.add_child(res_labels["res-cure"])
+	res_labels["res-cure"].size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hb.add_child(res_labels["res-cure"])
 
-	# 4행: 확장 공사 진행 표시 (조작은 각 건물 창에서)
+	# 공사 진행 (활성시만 표시)
 	cons_label = Label.new()
 	cons_label.add_theme_font_override("font", font_regular)
 	cons_label.add_theme_font_size_override("font_size", 13)
 	cons_label.add_theme_color_override("font_color", Color(0.5, 0.9, 0.95))
-	sv.add_child(cons_label)
+	cons_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hb.add_child(cons_label)
+
+	# 우측: 알림 + 유틸 버튼
+	var hpad := Control.new()
+	hpad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb.add_child(hpad)
+	notif_button = _make_button("알림", font_bold, 13)
+	notif_button.custom_minimum_size = Vector2(90, 34)
+	notif_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	notif_button.pressed.connect(_on_notif_toggle)
+	hb.add_child(notif_button)
+	llm_button = _make_button("서버", font_bold, 13)
+	llm_button.custom_minimum_size = Vector2(110, 34)
+	llm_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	llm_button.pressed.connect(_on_llm_toggle)
+	if not OS.has_feature("web"):
+		hb.add_child(llm_button)
+	var save_button := _make_button("세이브", font_bold, 13)
+	save_button.custom_minimum_size = Vector2(80, 34)
+	save_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	save_button.pressed.connect(_on_save_menu)
+	hb.add_child(save_button)
+	back_button = _make_button("돌아가기", font_bold, 13)
+	back_button.custom_minimum_size = Vector2(100, 34)
+	back_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	back_button.pressed.connect(func():
+		if base_view != null and base_view.visible:
+			get_tree().change_scene_to_file("res://scenes/title.tscn")
+		else:
+			_set_base_view(true)
+	)
+	hb.add_child(back_button)
 
 	# 왼쪽 모니터 화면: img(114,250)-(282,378) -> game(135.7,290.5)-(335.7,442.9)
 	var dis_title := Label.new()
@@ -388,7 +387,7 @@ func _ready() -> void:
 	var skip_base := false
 	for arg in OS.get_cmdline_args():
 		if arg.begins_with("--test") or arg == "--autochat":
-			if arg != "--testbase" and arg != "--testhover":
+			if arg != "--testbase" and arg != "--testhover" and arg != "--testnotif":
 				skip_base = true
 	if skip_base:
 		_build_base_view()
@@ -529,8 +528,7 @@ func _build_base_view() -> void:
 	base_view.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(base_view)
 	# GUI picking은 z_index가 아니라 트리 순서를 따름 — 상단 UI를 기지 뷰 위로 올림
-	move_child(get_node("util_row"), -1)
-	move_child(get_node("status_panel"), -1)
+	move_child(get_node("header"), -1)
 	var bg := TextureRect.new()
 	bg.texture = load("res://assets/base/base-bg-empty.png")
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1232,6 +1230,71 @@ func _show_next_button(day_over: bool) -> void:
 	await get_tree().process_frame
 	chat_scroll.scroll_vertical = chat_scroll.get_v_scroll_bar().max_value
 
+func _refresh_notif_button() -> void:
+	if notif_button == null:
+		return
+	notif_button.text = "알림 (%d)" % notif_unread if notif_unread > 0 else "알림"
+
+func _on_notif_toggle() -> void:
+	if notif_popup == null:
+		_build_notif_popup()
+	if not notif_popup.visible:
+		_refresh_notif_popup()
+	notif_popup.visible = not notif_popup.visible
+	if notif_popup.visible:
+		notif_unread = 0
+		_refresh_notif_button()
+
+func _build_notif_popup() -> void:
+	notif_popup = PanelContainer.new()
+	notif_popup.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	notif_popup.offset_left = -460
+	notif_popup.offset_right = -10
+	notif_popup.offset_top = 52
+	notif_popup.offset_bottom = 520
+	notif_popup.visible = false
+	notif_popup.z_index = 70
+	notif_popup.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), Color(0.5, 0.7, 0.55)))
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	notif_popup.add_child(vb)
+	var title := Label.new()
+	title.text = "알림"
+	title.add_theme_font_override("font", font_bold)
+	title.add_theme_font_size_override("font_size", 18)
+	title.add_theme_color_override("font_color", Color(0.7, 1.0, 0.75))
+	vb.add_child(title)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vb.add_child(scroll)
+	notif_list = VBoxContainer.new()
+	notif_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	notif_list.add_theme_constant_override("separation", 5)
+	scroll.add_child(notif_list)
+	add_child(notif_popup)
+
+func _refresh_notif_popup() -> void:
+	for child in notif_list.get_children():
+		child.queue_free()
+	if notifications.is_empty():
+		var empty := Label.new()
+		empty.text = "아직 알림이 없습니다."
+		empty.add_theme_font_override("font", font_regular)
+		empty.add_theme_font_size_override("font_size", 14)
+		empty.add_theme_color_override("font_color", Color(0.5, 0.55, 0.5))
+		notif_list.add_child(empty)
+		return
+	for i in range(notifications.size() - 1, -1, -1):
+		var n: Dictionary = notifications[i]
+		var item := Label.new()
+		item.text = "%d일차  %s" % [n.day, n.text]
+		item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		item.add_theme_font_override("font", font_regular)
+		item.add_theme_font_size_override("font_size", 13)
+		item.add_theme_color_override("font_color", n.color)
+		notif_list.add_child(item)
+
 func _add_system_log(text: String, color: Color) -> void:
 	var row := HBoxContainer.new()
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1260,6 +1323,24 @@ func _add_system_log(text: String, color: Color) -> void:
 	row.add_child(panel)
 	await get_tree().process_frame
 	chat_scroll.scroll_vertical = chat_scroll.get_v_scroll_bar().max_value
+	# 알림 기록 — 드롭다운이 닫혀 있으면 미확인 카운트 증가
+	if text.begins_with("— ") or text in notifications.map(func(n): return n.text):
+		return
+	notifications.append({"day": GameState.day, "text": text, "color": color})
+	if notifications.size() > 60:
+		notifications.pop_front()
+	if notif_popup == null or not notif_popup.visible:
+		notif_unread += 1
+		_refresh_notif_button()
+	# 알림 기록 — 드롭다운이 닫혀 있으면 미확인 카운트 증가
+	if text.begins_with("— ") or text in notifications.map(func(n): return n.text):
+		return
+	notifications.append({"day": GameState.day, "text": text, "color": color})
+	if notifications.size() > 60:
+		notifications.pop_front()
+	if notif_popup == null or not notif_popup.visible:
+		notif_unread += 1
+		_refresh_notif_button()
 
 func _show_game_over() -> void:
 	var overlay := ColorRect.new()
@@ -1494,6 +1575,10 @@ func _process(delta: float) -> void:
 		var f := FileAccess.open("C:/Work/ZERONA19/hover-result.txt", FileAccess.WRITE)
 		f.store_string(" > ".join(path))
 		f.close()
+	if "--testnotif" in OS.get_cmdline_args() and not _autochat_sent:
+		_autochat_sent = true
+		await get_tree().create_timer(1.5).timeout
+		_on_notif_toggle()
 	if "--shot" in OS.get_cmdline_args():
 		_shot_elapsed += delta
 		var wait := 14.0 if "--autochat" in OS.get_cmdline_args() else 3.0
