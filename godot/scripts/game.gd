@@ -46,6 +46,9 @@ var res_labels := {}
 var deadline_label: Label
 var cure_bar: ProgressBar
 var llm_running := false
+var base_view: Control
+var base_dorm: TextureRect
+var base_quar: TextureRect
 var llm_probe: HTTPRequest
 
 func _ready() -> void:
@@ -77,6 +80,11 @@ func _ready() -> void:
 	util_row.custom_minimum_size = Vector2(478, 36)
 	util_row.alignment = BoxContainer.ALIGNMENT_END
 	add_child(util_row)
+	util_row.z_index = 15
+	var base_button := _make_button("기지", font_bold, 13)
+	base_button.custom_minimum_size = Vector2(80, 36)
+	base_button.pressed.connect(func(): _set_base_view(true))
+	util_row.add_child(base_button)
 	bunker_button = _make_button("벙커 정보", font_bold, 13)
 	bunker_button.custom_minimum_size = Vector2(110, 36)
 	bunker_button.pressed.connect(_on_bunker_info)
@@ -99,6 +107,7 @@ func _ready() -> void:
 	var status := _make_panel(0.92)
 	status.position = Vector2(14, 60)
 	status.custom_minimum_size = Vector2(452, 0)
+	status.z_index = 15
 	add_child(status)
 	var sv := VBoxContainer.new()
 	sv.add_theme_constant_override("separation", 8)
@@ -399,6 +408,18 @@ func _ready() -> void:
 	add_child(llm_probe)
 	llm_probe.request_completed.connect(_on_llm_probe_done)
 	_check_llm_status()
+	# 게임 시작은 기지 뷰에서 — 테스트 훅 사용 시에는 검문소 직행
+	var skip_base := false
+	for arg in OS.get_cmdline_args():
+		if arg.begins_with("--test") or arg == "--autochat":
+			if arg != "--testbase":
+				skip_base = true
+	if skip_base:
+		_build_base_view()
+		_refresh_base_view()
+		base_view.visible = false
+	else:
+		_set_base_view(true)
 	var timer := Timer.new()
 	timer.wait_time = 5.0
 	timer.autostart = true
@@ -516,6 +537,103 @@ func _build_item_popup() -> void:
 	item_popup_desc.add_theme_color_override("font_color", Color(0.75, 0.95, 0.7))
 	vb.add_child(item_popup_desc)
 	add_child(item_popup)
+
+func _set_base_view(on: bool) -> void:
+	if base_view == null:
+		_build_base_view()
+	if on:
+		_refresh_base_view()
+	base_view.visible = on
+
+func _build_base_view() -> void:
+	base_view = Control.new()
+	base_view.set_anchors_preset(Control.PRESET_FULL_RECT)
+	base_view.z_index = 10
+	base_view.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(base_view)
+	var bg := TextureRect.new()
+	bg.texture = load("res://assets/base/base-bg-empty.png")
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	base_view.add_child(bg)
+	# 어둡게 — 검문소와 같은 톤
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.12)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	base_view.add_child(dim)
+	# 건물 스프라이트
+	base_dorm = TextureRect.new()
+	base_dorm.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	base_dorm.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	base_dorm.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	base_dorm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	base_view.add_child(base_dorm)
+	base_quar = TextureRect.new()
+	base_quar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	base_quar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	base_quar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	base_quar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	base_view.add_child(base_quar)
+	# 클릭 영역: 숙소 → 수용자 탭, 격리실 → 격리 탭
+	var dorm_hit := Button.new()
+	dorm_hit.flat = true
+	dorm_hit.position = Vector2(200, 150)
+	dorm_hit.size = Vector2(500, 330)
+	dorm_hit.modulate.a = 0.0
+	dorm_hit.pressed.connect(func():
+		bunker_tab = "residents"
+		_on_bunker_info()
+	)
+	base_view.add_child(dorm_hit)
+	var quar_hit := Button.new()
+	quar_hit.flat = true
+	quar_hit.position = Vector2(850, 150)
+	quar_hit.size = Vector2(600, 340)
+	quar_hit.modulate.a = 0.0
+	quar_hit.pressed.connect(func():
+		bunker_tab = "quarantine"
+		_on_bunker_info()
+	)
+	base_view.add_child(quar_hit)
+	# 게이트 클릭 영역 → 검문소로
+	var gate_hit := Button.new()
+	gate_hit.flat = true
+	gate_hit.position = Vector2(150, 590)
+	gate_hit.size = Vector2(320, 230)
+	gate_hit.modulate.a = 0.0
+	gate_hit.pressed.connect(func(): _set_base_view(false))
+	base_view.add_child(gate_hit)
+	# 게이트 안내 라벨 — 맥박
+	var hint := Label.new()
+	hint.text = "▶ 검문소로"
+	hint.position = Vector2(210, 560)
+	hint.size = Vector2(220, 30)
+	hint.add_theme_font_override("font", font_bold)
+	hint.add_theme_font_size_override("font_size", 18)
+	hint.add_theme_color_override("font_color", Color(0.85, 0.95, 0.85))
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint.name = "gate_hint"
+	base_view.add_child(hint)
+
+func _refresh_base_view() -> void:
+	var dorm_path := "res://assets/base/keyed/dormitory-lv%d.png" % GameState.bunker_level
+	var quar_path := "res://assets/base/keyed/quarantine-lv%d.png" % GameState.quarantine_level
+	base_dorm.texture = load(dorm_path)
+	base_quar.texture = load(quar_path)
+	# 레벨별 크기가 제각각이라 표시 크기 정규화 — 밑변을 부지 기준선에 맞춤
+	var dorm_w := 340.0 + GameState.bunker_level * 30.0
+	var ratio_d: float = dorm_w / base_dorm.texture.get_width()
+	var dh: float = base_dorm.texture.get_height() * ratio_d
+	base_dorm.size = Vector2(dorm_w, dh)
+	base_dorm.position = Vector2(450 - dorm_w / 2.0, 455 - dh)
+	var quar_w := 360.0 + GameState.quarantine_level * 30.0
+	var ratio_q: float = quar_w / base_quar.texture.get_width()
+	var qh: float = base_quar.texture.get_height() * ratio_q
+	base_quar.size = Vector2(quar_w, qh)
+	base_quar.position = Vector2(1150 - quar_w / 2.0, 465 - qh)
 
 func _on_bunker_info() -> void:
 	if bunker_popup == null:
