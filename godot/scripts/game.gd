@@ -1302,6 +1302,17 @@ func _show_ck_closed() -> void:
 	accept_button.visible = false
 	quarantine_button.visible = false
 	expel_button.visible = false
+	for child in chat_log.get_children():
+		child.queue_free()
+	var notice := Label.new()
+	notice.text = "오늘의 방문자 심사가 모두 끝났습니다.
+나가기를 눌러 기지로 돌아가세요."
+	notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	notice.add_theme_font_override("font", font_regular)
+	notice.add_theme_font_size_override("font_size", 16)
+	notice.add_theme_color_override("font_color", Color(0.55, 0.95, 0.6))
+	notice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chat_log.add_child(notice)
 	portrait.visible = false
 	osd_right.visible = false
 	dis_title.visible = false
@@ -1670,7 +1681,7 @@ func _process(delta: float) -> void:
 				break
 			GameState.decision_made = false
 			_on_decision("accept")
-			await get_tree().create_timer(0.1).timeout
+			await get_tree().create_timer(0.6).timeout
 	if "--testsave" in OS.get_cmdline_args() and not _autochat_sent:
 		_autochat_sent = true
 		await get_tree().create_timer(1.0).timeout
@@ -1727,7 +1738,7 @@ func _process(delta: float) -> void:
 		_on_notif_toggle()
 	if "--shot" in OS.get_cmdline_args():
 		_shot_elapsed += delta
-		var wait := 14.0 if "--autochat" in OS.get_cmdline_args() else 3.0
+		var wait := 14.0 if "--autochat" in OS.get_cmdline_args() or "--testclose" in OS.get_cmdline_args() else 3.0
 		if _shot_elapsed > wait:
 			var img := get_viewport().get_texture().get_image()
 			img.save_png("C:/Work/ZERONA19/shot-game.png")
