@@ -626,18 +626,6 @@ func _build_base_view() -> void:
 	base_view.add_child(gate_hit)
 	gate_hit.mouse_entered.connect(func(): _hover_building(base_gate, true))
 	gate_hit.mouse_exited.connect(func(): _hover_building(base_gate, false))
-	# 게이트 안내 라벨 — 맥박
-	var hint := Label.new()
-	hint.text = "▶ 검문소로"
-	hint.position = Vector2(210, 560)
-	hint.size = Vector2(220, 30)
-	hint.pivot_offset = Vector2(60, 15)
-	hint.add_theme_font_override("font", font_bold)
-	hint.add_theme_font_size_override("font_size", 18)
-	hint.add_theme_color_override("font_color", Color(0.85, 0.95, 0.85))
-	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint.name = "gate_hint"
-	base_view.add_child(hint)
 
 func _hover_building(sprite: TextureRect, on: bool) -> void:
 	var tw := create_tween()
