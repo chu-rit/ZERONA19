@@ -1273,7 +1273,7 @@ func _build_notif_popup() -> void:
 	vb.add_child(scroll)
 	notif_list = VBoxContainer.new()
 	notif_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	notif_list.add_theme_constant_override("separation", 5)
+	notif_list.add_theme_constant_override("separation", 8)
 	scroll.add_child(notif_list)
 	add_child(notif_popup)
 
@@ -1288,20 +1288,31 @@ func _refresh_notif_popup() -> void:
 		empty.add_theme_color_override("font_color", Color(0.5, 0.55, 0.5))
 		notif_list.add_child(empty)
 		return
+	# 편지지 스타일 — 일차는 흐리게, 내용은 밝게, 각 행 밑에 줄
 	for i in range(notifications.size() - 1, -1, -1):
 		var n: Dictionary = notifications[i]
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		notif_list.add_child(row)
+		var daytag := Label.new()
+		daytag.text = "%d일차" % n.day
+		daytag.custom_minimum_size = Vector2(52, 0)
+		daytag.add_theme_font_override("font", font_regular)
+		daytag.add_theme_font_size_override("font_size", 14)
+		daytag.add_theme_color_override("font_color", Color(0.45, 0.55, 0.45))
+		row.add_child(daytag)
 		var item := Label.new()
-		item.text = "%d일차  %s" % [n.day, n.text]
+		item.text = n.text
+		item.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		item.add_theme_font_override("font", font_regular)
 		item.add_theme_font_size_override("font_size", 16)
 		item.add_theme_color_override("font_color", n.color)
-		notif_list.add_child(item)
-		if i > 0:
-			var sep := ColorRect.new()
-			sep.color = Color(0.35, 0.42, 0.38, 0.45)
-			sep.custom_minimum_size = Vector2(0, 1)
-			notif_list.add_child(sep)
+		row.add_child(item)
+		var rule := ColorRect.new()
+		rule.color = Color(0.4, 0.55, 0.45, 0.35)
+		rule.custom_minimum_size = Vector2(0, 1)
+		notif_list.add_child(rule)
 
 func _add_system_log(text: String, color: Color) -> void:
 	var row := HBoxContainer.new()
