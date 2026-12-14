@@ -3,7 +3,6 @@ extends Control
 const UI_BG: Color = Color(0.051, 0.07, 0.078)      # #0d1214
 const UI_BORDER: Color = Color(0.349, 0.42, 0.38)    # #596b61
 
-# 날짜 넘김 연출 팔레트 (밤 → 터미널 → 새벽)
 # ── UI 팔레트: 게임 전체의 색은 여기서만 정의한다 ──
 const C_TEXT: Color = Color(0.55, 0.95, 0.6)       # 인광 녹색 본문
 const C_TEXT_BRIGHT: Color = Color(0.7, 1.0, 0.75)  # 강조 인광
@@ -42,17 +41,27 @@ const Z_DROPDOWN := 70   # 알림 드롭다운
 const Z_OVERLAY := 100   # 페이드·전체화면 오버레이
 const Z_CUTSCENE := 120  # 하루 넘김 연출
 
-const DAY_NIGHT_COLOR: Color = Color(0.02, 0.03, 0.09)    # 깊은 밤 남색
-const DAY_DAWN_COLOR: Color = Color(0.95, 0.62, 0.30)     # 여명 앰버
-const DAY_TERM_DIM: Color = Color(0.45, 0.62, 0.50)       # 터미널 보조 문자
-const DAY_TERM_TEXT: Color = Color(1.00, 0.78, 0.42)      # 터미널 주 문자
-const DAY_DAWN_TEXT: Color = Color(1.00, 0.88, 0.60)      # 새벽 강조 문자
+# ── 날짜 넘김 연출(컷신) 팔레트 ──
+const DAY_TYPE_COLOR: Color = Color(1.00, 0.78, 0.42)     # 타자 문자 (터미널 앰버)
+const DAY_DAWN_TEXT: Color = Color(1.00, 0.88, 0.60)      # 상단 날짜 강조 (새벽색)
+const DAY_CURSOR_CH := "█"
 
-# 날짜 넘김 연출 타이밍 — 밤 암전 0.9 + 타자 1.0 + 정지 1.4 + 새벽 1.7 = 약 5.0초
-const DAY_NIGHT_IN := 0.9      # 밤 색조가 짙어지며 암전되는 시간 (1일차는 이미 암전에서 같은 시간 머묾)
-const DAY_TYPE_TIME := 1.0     # 터미널 문구가 한 글자씩 찍히는 시간
-const DAY_TYPE_HOLD := 1.4     # 완성된 문구를 읽고 머무는 정지
-const DAY_DAWN_OUT := 1.4      # 어둠이 새벽빛으로 걷히는 시간 (새벽 구간 전체는 약 1.7초)
+# 날짜 넘김 연출 타이밍 — 암전 0.45 + 커서 깜빡 0.96 + 타자 1.5 + 정지 0.94 + 걷힘 0.75 = 약 4.6초
+const DAY_FADE_IN := 0.45      # 검은 화면으로 덮이는 시간 (1일차는 이미 검정)
+const DAY_BLINK_ON := 0.17     # 커서 깜빡임 — 켜진 시간
+const DAY_BLINK_OFF := 0.15    # 커서 깜빡임 — 꺼진 시간
+const DAY_PRE_BLINKS := 3      # 타이핑 전 커서 깜빡 횟수
+const DAY_HOLD_BLINKS := 2     # 문구 완성 뒤 커서 깜빡 횟수
+const DAY_HOLD_TAIL := 0.30    # 그 뒤 읽을 시간
+const DAY_FADE_OUT := 0.75     # 검은 화면이 걷히는 시간
+const DAY_TYPE_TOTAL := 1.5    # 문구 전체가 찍히는 시간 (글자 수로 간격을 나눔)
+const DAY_TYPE_MIN := 0.075    # 한 글자 최소 간격
+const DAY_TYPE_MAX := 0.17     # 한 글자 최대 간격
+
+# 타자 효과음 — BigSoundBank #2842 "Typewriter, Key" (CC0, Joseph SARDIN)
+const DAY_SFX_PATH := "res://assets/audio/type-key.mp3"
+const DAY_SFX_GAIN := 0.5      # sfx_volume에 곱하는 기본 음량
+const DAY_SFX_OFFSET := 0.17   # 원본 앞 0.17초 무음은 건너뛰고 타건음부터 재생
 
 var font_regular: FontFile
 var font_bold: FontFile
@@ -1788,14 +1797,15 @@ func _show_victory() -> void:
 
 var fade_rect: ColorRect = null
 
-# ── 날짜 넘김 연출: 밤 → 중앙 터미널 DAY 표시 → 새벽 ─────────────────────────
+# ── 날짜 넘김 연출: 완전 검은 화면 위 터미널 타자 ─────────────────────────────
 var day_overlay: Control = null
-var day_night_rect: ColorRect = null
-var day_dawn_rect: ColorRect = null
-var day_terminal_box: VBoxContainer = null
-var day_terminal_tag: Label = null
-var day_terminal_label: Label = null
+var day_black_rect: ColorRect = null
+var day_line: Control = null
+var day_text: Label = null
+var day_cursor: Label = null
 var day_label_pulse: Tween = null
+var day_type_players: Array[AudioStreamPlayer] = []
+var day_type_next := 0
 
 func _ensure_day_overlay() -> void:
 	if day_overlay != null and is_instance_valid(day_overlay):
@@ -1808,119 +1818,159 @@ func _ensure_day_overlay() -> void:
 	day_overlay.visible = false
 	add_child(day_overlay)
 
-	# 밤 색조 레이어
-	day_night_rect = ColorRect.new()
-	day_night_rect.color = Color(DAY_NIGHT_COLOR.r, DAY_NIGHT_COLOR.g, DAY_NIGHT_COLOR.b, 0.0)
-	day_night_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	day_night_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	day_overlay.add_child(day_night_rect)
+	# 완전 검은 화면 — 판넬·틴트·태그 없이 검정만 남긴다
+	day_black_rect = ColorRect.new()
+	day_black_rect.color = Color(0, 0, 0, 0)
+	day_black_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	day_black_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	day_overlay.add_child(day_black_rect)
 
-	# 새벽빛 레이어 (어둠이 걷힐 때 위에 얹히는 따뜻한 틴트)
-	day_dawn_rect = ColorRect.new()
-	day_dawn_rect.color = Color(DAY_DAWN_COLOR.r, DAY_DAWN_COLOR.g, DAY_DAWN_COLOR.b, 0.0)
-	day_dawn_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	day_dawn_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	day_overlay.add_child(day_dawn_rect)
+	# 화면 중앙에서 시작해 한 글자씩 자라는 터미널 한 줄 (글자 + 커서)
+	day_line = Control.new()
+	day_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	day_overlay.add_child(day_line)
 
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	day_overlay.add_child(center)
+	day_text = Label.new()
+	day_text.text = ""
+	day_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	day_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	day_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	day_text.add_theme_font_override("font", font_large)
+	day_text.add_theme_font_size_override("font_size", FONT_CUTSCENE)
+	day_text.add_theme_color_override("font_color", DAY_TYPE_COLOR)
+	day_line.add_child(day_text)
 
-	var panel := PanelContainer.new()
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_theme_stylebox_override("panel", _pixel_style(UI_BG, UI_BORDER))
-	center.add_child(panel)
+	day_cursor = Label.new()
+	day_cursor.text = DAY_CURSOR_CH
+	day_cursor.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	day_cursor.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	day_cursor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	day_cursor.add_theme_font_override("font", font_large)
+	day_cursor.add_theme_font_size_override("font_size", FONT_CUTSCENE)
+	day_cursor.add_theme_color_override("font_color", DAY_TYPE_COLOR)
+	day_line.add_child(day_cursor)
 
-	day_terminal_box = VBoxContainer.new()
-	day_terminal_box.add_theme_constant_override("separation", 6)
-	day_terminal_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(day_terminal_box)
+func _day_text_width(s: String) -> float:
+	return font_large.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_CUTSCENE).x
 
-	day_terminal_tag = Label.new()
-	day_terminal_tag.text = "검문소 시스템  //  일차 갱신"
-	day_terminal_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	day_terminal_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	day_terminal_tag.add_theme_font_override("font", font_regular)
-	day_terminal_tag.add_theme_font_size_override("font_size", FONT_LG)
-	day_terminal_tag.add_theme_color_override("font_color", DAY_TERM_DIM)
-	day_terminal_box.add_child(day_terminal_tag)
-
-	day_terminal_label = Label.new()
-	day_terminal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	day_terminal_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	day_terminal_label.add_theme_font_override("font", font_large)
-	day_terminal_label.add_theme_font_size_override("font_size", FONT_CUTSCENE)
-	day_terminal_label.add_theme_color_override("font_color", DAY_TERM_TEXT)
-	day_terminal_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
-	day_terminal_box.add_child(day_terminal_label)
+# 지금 찍힌 글자 + 커서 폭을 재서 줄 전체가 화면 중앙에 오도록 놓는다
+func _layout_day_line() -> void:
+	if day_line == null:
+		return
+	var area := size
+	if area.x <= 1.0:
+		area = get_viewport_rect().size
+	var line_h := font_large.get_height(FONT_CUTSCENE)
+	var tw := _day_text_width(day_text.text)
+	var cw := _day_text_width(DAY_CURSOR_CH)
+	day_line.size = Vector2(tw + cw, line_h)
+	day_line.position = Vector2((area.x - day_line.size.x) * 0.5, (area.y - line_h) * 0.5)
+	day_text.position = Vector2.ZERO
+	day_text.size = Vector2(maxf(tw, 1.0), line_h)
+	day_cursor.position = Vector2(tw, 0.0)
+	day_cursor.size = Vector2(cw, line_h)
 
 func _reset_day_overlay() -> void:
 	if day_overlay == null or not is_instance_valid(day_overlay):
 		return
 	day_overlay.visible = false
 	day_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	day_night_rect.color.a = 0.0
-	day_dawn_rect.color.a = 0.0
-	day_terminal_box.modulate.a = 0.0
-	day_terminal_label.visible_characters = -1
+	day_black_rect.color.a = 0.0
+	day_text.text = ""
+	day_cursor.modulate.a = 1.0
 
-# 하루 넘김 연출 전체 (약 5.0초) — 호출측에서 await로 기다린다
-# first_day: 새 게임 1일차 진입 — 이미 암전에서 시작하고, 날짜를 넘기지 않고 입장 문구를 찍는다
+# 타자 효과음 — 소리가 겹쳐도 끊기지 않게 플레이어 3개를 돌려 쓴다
+func _ensure_day_typer() -> void:
+	if not day_type_players.is_empty():
+		return
+	if not ResourceLoader.exists(DAY_SFX_PATH):
+		return
+	var stream: AudioStream = load(DAY_SFX_PATH)
+	if stream == null:
+		return
+	for i in 3:
+		var p := AudioStreamPlayer.new()
+		p.stream = stream
+		add_child(p)
+		day_type_players.append(p)
+
+func _play_type_sfx() -> void:
+	if day_type_players.is_empty() or GameState.sfx_volume <= 0.0:
+		return
+	var p := day_type_players[day_type_next]
+	day_type_next = (day_type_next + 1) % day_type_players.size()
+	p.volume_db = linear_to_db(DAY_SFX_GAIN * GameState.sfx_volume)
+	p.pitch_scale = randf_range(0.95, 1.05)
+	p.play(DAY_SFX_OFFSET)
+
+# 커서만 깜빡인다 — 끝나면 켜진 상태로 둔다
+func _blink_day_cursor(times: int) -> void:
+	for i in times:
+		day_cursor.modulate.a = 1.0
+		await get_tree().create_timer(DAY_BLINK_ON).timeout
+		day_cursor.modulate.a = 0.0
+		await get_tree().create_timer(DAY_BLINK_OFF).timeout
+	day_cursor.modulate.a = 1.0
+
+# 하루 넘김 연출 전체 (약 4.5~5초) — 호출측에서 await로 기다린다
+# first_day: 새 게임 1일차 진입 — 이미 검은 화면에서 시작하고, 날짜를 넘기지 않고 입장 문구를 찍는다
 func _play_day_transition(first_day: bool = false) -> void:
 	_ensure_day_overlay()
+	_ensure_day_typer()
 	var route_text := "DAY 1" if first_day else ("DAY %d  →  DAY %d" % [GameState.day, GameState.day + 1])
-	day_terminal_tag.text = "검문소 시스템  //  가동 시작" if first_day else "검문소 시스템  //  일차 갱신"
 
 	day_overlay.visible = true
 	day_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	# GUI 픽킹은 트리 순서를 따르므로 입력을 막으려면 항상 맨 위(마지막 자식)로
 	move_child(day_overlay, get_child_count() - 1)
-	day_dawn_rect.color.a = 0.0
-	day_terminal_box.modulate.a = 0.0
-	day_terminal_label.text = route_text
-	day_terminal_label.add_theme_color_override("font_color", DAY_TERM_TEXT)
-	day_terminal_label.visible_characters = 0
 
-	# 1) 밤 색조가 스르륵 짙어지며 암전 (1일차는 이미 암전인 채로 같은 시간 머문다)
+	day_text.text = ""
+	day_cursor.modulate.a = 1.0
+	_layout_day_line()
+
+	# 1) 완전 검은 화면으로 — 새 게임 1일차는 이미 검정 위에서 시작한다
 	if first_day:
-		day_night_rect.color.a = 1.0
-		await get_tree().create_timer(DAY_NIGHT_IN).timeout
+		day_black_rect.color.a = 1.0
+		if fade_rect != null:
+			fade_rect.color.a = 0.0
 	else:
-		day_night_rect.color.a = 0.0
-		var t_night := create_tween()
-		t_night.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		t_night.tween_property(day_night_rect, "color:a", 1.0, DAY_NIGHT_IN)
-		await t_night.finished
+		day_black_rect.color.a = 0.0
+		var t_in := create_tween()
+		t_in.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		t_in.tween_property(day_black_rect, "color:a", 1.0, DAY_FADE_IN)
+		await t_in.finished
+	_layout_day_line()
 
-	# 2) 중앙 터미널에 DAY 표시 — 타자기처럼 한 글자씩, 완성된 문구는 읽을 만큼 머문다
-	var t_term := create_tween()
-	t_term.set_parallel(true)
-	t_term.tween_property(day_terminal_box, "modulate:a", 1.0, 0.25)
-	t_term.tween_method(
-		func(n: float) -> void: day_terminal_label.visible_characters = int(n),
-		0.0, float(route_text.length()), DAY_TYPE_TIME)
-	await t_term.finished
-	day_terminal_label.visible_characters = -1
-	await get_tree().create_timer(DAY_TYPE_HOLD).timeout
+	# 2) 글자가 나오기 전에 커서만 2~3번 깜빡인다
+	await _blink_day_cursor(DAY_PRE_BLINKS)
+
+	# 3) 한 글자씩 찍는다 — 커서가 끝을 따라가고 줄은 중앙을 유지한다 (공백은 소리 없이)
+	var interval := clampf(DAY_TYPE_TOTAL / float(route_text.length()), DAY_TYPE_MIN, DAY_TYPE_MAX)
+	for i in route_text.length():
+		var ch := route_text.substr(i, 1)
+		day_text.text = route_text.substr(0, i + 1)
+		_layout_day_line()
+		if ch != " ":
+			_play_type_sfx()
+		await get_tree().create_timer(interval).timeout
+
+	# 4) 완성된 문구를 읽는 동안 커서가 한두 번 더 깜빡인다
+	await _blink_day_cursor(DAY_HOLD_BLINKS)
+	await get_tree().create_timer(DAY_HOLD_TAIL).timeout
 
 	if not first_day:
-		# 3) 암전 상태에서 실제로 날짜를 넘긴다
+		# 5) 암전 상태에서 실제로 날짜를 넘긴다
 		GameState.start_next_day()
 
 		# 승리 — 연출을 걷고 승리 화면으로 (기존 분기 유지)
 		if GameState.cure_progress >= 100.0:
 			var t_win := create_tween()
 			t_win.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-			t_win.tween_property(day_night_rect, "color:a", 0.0, 0.35)
+			t_win.tween_property(day_black_rect, "color:a", 0.0, 0.35)
 			await t_win.finished
 			_reset_day_overlay()
 			_show_victory()
 			return
-
-		day_terminal_label.text = "DAY %d" % GameState.day
-		day_terminal_label.add_theme_color_override("font_color", DAY_DAWN_TEXT)
-		day_terminal_label.visible_characters = -1
 
 		accept_button.disabled = false
 		expel_button.disabled = false
@@ -1932,29 +1982,18 @@ func _play_day_transition(first_day: bool = false) -> void:
 		if GameState.newly_manifested.size() > 0:
 			_show_outbreak_popup()
 		_show_opening()
-	else:
-		# 1일차: 방문자·HUD는 _ready에서 이미 준비됨 — 터미널 문구만 새벽색으로 바꿔 밝힌다
-		day_terminal_label.add_theme_color_override("font_color", DAY_DAWN_TEXT)
 
-	# 4) 어둠이 걷히고 새벽빛이 번지며 상단 날짜가 강조된다 (약 1.7초)
-	# 1일차는 연출 아래 검은 커튼(fade_rect)도 같이 걷어야 화면이 드러난다
-	if first_day and fade_rect != null:
-		fade_rect.color.a = 0.0
+	# 6) 검은 화면이 서서히 걷히며 게임 화면으로 전환된다
+	# 새로 뜬 팝업이 연출 위로 올라오지 않게 다시 최상단으로
 	move_child(day_overlay, get_child_count() - 1)
-	var t_dawn := create_tween()
-	t_dawn.set_parallel(true)
-	t_dawn.tween_property(day_night_rect, "color:a", 0.0, DAY_DAWN_OUT).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	t_dawn.tween_property(day_terminal_box, "modulate:a", 0.0, 0.40)
-	var t_glow := create_tween()
-	t_glow.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	t_glow.tween_property(day_dawn_rect, "color:a", 0.28, 0.50)
-	t_glow.tween_property(day_dawn_rect, "color:a", 0.0, 1.20)
 	_pulse_day_label()
-	await t_dawn.finished
-	await t_glow.finished
+	var t_out := create_tween()
+	t_out.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	t_out.tween_property(day_black_rect, "color:a", 0.0, DAY_FADE_OUT)
+	await t_out.finished
 	_reset_day_overlay()
 
-# 상단 HUD 날짜 라벨: 잠깐 확대 + 새벽색 반짝임
+# 상단 HUD 날짜 라벨: 검은 화면이 걷히는 동안 잠깐 확대 + 새벽색 반짝임
 func _pulse_day_label() -> void:
 	if day_label == null:
 		return
