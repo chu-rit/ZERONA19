@@ -465,7 +465,7 @@ func _tex_style(path: String, margin: float) -> StyleBoxTexture:
 
 # 생성된 판넬 텍스처로 통일 — 색상 인자는 하위호환용으로만 남김
 func _pixel_style(_bg: Color, _border: Color) -> StyleBoxTexture:
-	return _tex_style("res://assets/ui/panel.png", 30.0)
+	return _tex_style("res://assets/ui/panel.png", 20.0)
 
 func _make_button(text: String, font: Font, font_size: int) -> Button:
 	var button := Button.new()
@@ -473,10 +473,10 @@ func _make_button(text: String, font: Font, font_size: int) -> Button:
 	button.custom_minimum_size = Vector2(0, 48)
 	button.add_theme_font_override("font", font)
 	button.add_theme_font_size_override("font_size", font_size)
-	button.add_theme_stylebox_override("normal", _tex_style("res://assets/ui/btn-normal.png", 22.0))
-	button.add_theme_stylebox_override("hover", _tex_style("res://assets/ui/btn-hover.png", 22.0))
-	button.add_theme_stylebox_override("pressed", _tex_style("res://assets/ui/btn-pressed.png", 22.0))
-	button.add_theme_stylebox_override("disabled", _tex_style("res://assets/ui/btn-disabled.png", 22.0))
+	button.add_theme_stylebox_override("normal", _tex_style("res://assets/ui/btn-normal.png", 14.0))
+	button.add_theme_stylebox_override("hover", _tex_style("res://assets/ui/btn-hover.png", 14.0))
+	button.add_theme_stylebox_override("pressed", _tex_style("res://assets/ui/btn-pressed.png", 14.0))
+	button.add_theme_stylebox_override("disabled", _tex_style("res://assets/ui/btn-disabled.png", 14.0))
 	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	button.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
 	button.add_theme_constant_override("shadow_offset_x", 1)
