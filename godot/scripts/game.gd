@@ -528,6 +528,45 @@ func _make_panel(alpha: float = 0.85) -> PanelContainer:
 	panel.add_theme_stylebox_override("panel", style)
 	return panel
 
+var popup_backdrop: Button = null
+
+func _outside_close_popups() -> Array:
+	# 외부 클릭으로 닫히는 팝업들 — 알림 드롭다운은 자체 백드롭이 있음
+	var out: Array = []
+	for q in [item_popup, room_popup, outbreak_popup, save_popup]:
+		if q != null:
+			out.append(q)
+	for mode in bunker_popups:
+		out.append(bunker_popups[mode])
+	return out
+
+func _register_outside_close(q: Control) -> void:
+	q.visibility_changed.connect(_update_popup_backdrop)
+
+func _update_popup_backdrop() -> void:
+	if popup_backdrop == null:
+		popup_backdrop = Button.new()
+		popup_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+		popup_backdrop.flat = true
+		popup_backdrop.modulate.a = 0.0
+		popup_backdrop.visible = false
+		popup_backdrop.z_index = Z_POPUP - 1
+		add_child(popup_backdrop)
+		popup_backdrop.pressed.connect(func():
+			for q in _outside_close_popups():
+				q.visible = false
+		)
+	var anchor_popup: Control = null
+	for q in _outside_close_popups():
+		if q.visible:
+			anchor_popup = q
+	if anchor_popup == null:
+		popup_backdrop.visible = false
+		return
+	popup_backdrop.visible = true
+	# GUI picking은 트리 순서 — 팝업 바로 아래에 두어 팝업만 클릭 가능하게
+	move_child(popup_backdrop, anchor_popup.get_index())
+
 func _close_topmost_popup() -> bool:
 	# 마지막에 열린 것부터 — 격리실 선택/아이템 같은 소형 팝업 우선
 	if room_popup != null and room_popup.visible:
@@ -655,6 +694,7 @@ func _build_item_popup() -> void:
 	var close_btn := _make_button("X 닫기", font_regular, 14)
 	close_btn.custom_minimum_size = Vector2(90, 44)
 	close_btn.pressed.connect(func(): item_popup.visible = false)
+	_register_outside_close(item_popup)
 	top.add_child(close_btn)
 	item_popup_icon = TextureRect.new()
 	item_popup_icon.custom_minimum_size = Vector2(256, 256)
@@ -866,6 +906,7 @@ func _build_bunker_popup(mode: String) -> void:
 	popup.position = Vector2(480, 150)
 	popup.size = Vector2(640, 560)
 	popup.visible = false
+	_register_outside_close(popup)
 	popup.z_index = Z_POPUP
 	popup.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), C_BORDER))
 	var vb := VBoxContainer.new()
@@ -1316,6 +1357,7 @@ func _build_outbreak_popup() -> void:
 	var close_btn := _make_button("X 닫기", font_regular, 14)
 	close_btn.custom_minimum_size = Vector2(90, 44)
 	close_btn.pressed.connect(func(): outbreak_popup.visible = false)
+	_register_outside_close(outbreak_popup)
 	top.add_child(close_btn)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1509,6 +1551,7 @@ func _build_room_picker() -> void:
 	if room_popup != null:
 		room_popup.queue_free()
 	room_popup = PanelContainer.new()
+	_register_outside_close(room_popup)
 	room_popup.position = Vector2(1200, 640)
 	room_popup.custom_minimum_size = Vector2(380, 0)
 	room_popup.z_index = Z_POPUP
@@ -2353,6 +2396,7 @@ var _save_confirm := ""
 
 func _build_save_popup() -> void:
 	save_popup = PanelContainer.new()
+	_register_outside_close(save_popup)
 	save_popup.position = Vector2(480, 100)
 	save_popup.size = Vector2(640, 640)
 	save_popup.visible = false
