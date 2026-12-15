@@ -608,8 +608,8 @@ func laborer_count() -> int:
 	return accepted.filter(func(v): return v.job == "일반 노동자" and _working(v)).size()
 
 # === 교육 시설 / 직업 변경 ===
-# 목표 직업별 교육 기간(일). 일반 노동자와 현재 직업으로는 교육할 수 없다
-const TRAINING_JOBS := {"의사": 3, "간호사": 2, "기술자": 2, "요리사": 1, "농부": 1}
+# 목표 직업별 교육 기간(일). 기간 0은 즉시 전환. 현재 직업으로는 교육할 수 없다
+const TRAINING_JOBS := {"의사": 3, "간호사": 2, "기술자": 2, "요리사": 2, "농부": 1, "일반 노동자": 0}
 
 func training_capacity() -> int:
 	# Lv.1부터 1명, 레벨마다 +1 (Lv.5 = 5명)
@@ -640,7 +640,15 @@ func training_choices(v: Dictionary) -> Array:
 	return out
 
 func start_training(v: Dictionary, job: String) -> bool:
-	if not TRAINING_JOBS.has(job) or job == String(v.get("job", "")) or not can_train(v):
+	if not TRAINING_JOBS.has(job) or job == String(v.get("job", "")):
+		return false
+	# 기간 0인 직업(일반 노동자)은 교육 없이 즉시 전환 — 훈련 자리도 안 쓴다
+	if int(TRAINING_JOBS[job]) <= 0:
+		if not accepted.any(func(a): return a.uid == v.get("uid", -1)) or in_training(v):
+			return false
+		v["job"] = job
+		return true
+	if not can_train(v):
 		return false
 	v["train_job"] = job
 	v["train_total"] = int(TRAINING_JOBS[job])

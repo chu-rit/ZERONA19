@@ -1548,7 +1548,7 @@ func _refresh_training_popup() -> void:
 			_refresh_training_popup()
 		)
 		row.add_child(stop)
-	list.add_child(_training_section("— 직업 변경 교육 —    의사 3일 · 간호사 2일 · 기술자 2일 · 요리사 1일 · 농부 1일"))
+	list.add_child(_training_section("— 직업 변경 교육 —    의사 3일 · 간호사 2일 · 기술자 2일 · 요리사 2일 · 농부 1일 · 노동자 즉시"))
 	var free_slots: int = GameState.training_free_slot()
 	if free_slots <= 0:
 		var full := Label.new()
@@ -1587,13 +1587,16 @@ func _refresh_training_popup() -> void:
 		var can: bool = GameState.can_train(v)
 		for job in GameState.training_choices(v):
 			var days: int = int(GameState.TRAINING_JOBS[job])
-			var jb := _make_button("%s %d일" % [job, days], font_bold, 11)
+			var jb := _make_button("%s %s" % ["노동자" if job == "일반 노동자" else job, "즉시" if days <= 0 else "%d일" % days], font_bold, 11)
 			jb.custom_minimum_size = Vector2(0, 40)
-			jb.disabled = not can
+			jb.disabled = not can and days > 0
 			var job_name: String = job
 			jb.pressed.connect(func():
 				if GameState.start_training(vv, job_name):
-					_add_system_log("%s님이 %s 교육을 시작했습니다. (%d일)" % [vv.name, job_name, int(GameState.TRAINING_JOBS[job_name])], C_CYAN, false)
+					if int(GameState.TRAINING_JOBS[job_name]) <= 0:
+						_add_system_log("%s님이 %s(으)로 전환되었습니다." % [vv.name, job_name], C_CYAN, false)
+					else:
+						_add_system_log("%s님이 %s 교육을 시작했습니다. (%d일)" % [vv.name, job_name, int(GameState.TRAINING_JOBS[job_name])], C_CYAN, false)
 					_refresh_training_popup()
 			)
 			row.add_child(jb)
