@@ -1366,9 +1366,11 @@ func _refresh_outbreak_popup() -> void:
 	for child in outbreak_list.get_children():
 		child.queue_free()
 	for m in GameState.newly_manifested:
-		if not _in_accepted(m):
-			continue
+		# 발현자를 먼저 처리해도 접촉자는 남겨야 함 — 섹션을 통째로 건너뛰지 않고 행 단위로 걸러낸다
 		var contacts: Array = m.get("contacts", []).filter(func(u): return _in_accepted(u))
+		var m_active: bool = _in_accepted(m)
+		if not m_active and contacts.is_empty():
+			continue
 		var head := Label.new()
 		head.text = "%s — 벙커 수용 이후 총 %d명의 접촉자를 추려냈습니다." % [m.name, contacts.size()]
 		head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1376,7 +1378,8 @@ func _refresh_outbreak_popup() -> void:
 		head.add_theme_font_size_override("font_size", FONT_LG)
 		head.add_theme_color_override("font_color", Color(1.0, 0.8, 0.6))
 		outbreak_list.add_child(head)
-		outbreak_list.add_child(_outbreak_row(m, "발현자"))
+		if m_active:
+			outbreak_list.add_child(_outbreak_row(m, "발현자"))
 		for u in contacts:
 			outbreak_list.add_child(_outbreak_row(u, "접촉자"))
 		var sep := HSeparator.new()
