@@ -2225,17 +2225,19 @@ func _refresh_notif_popup() -> void:
 	# 모바일 알림 스타일 — 알림당 둥근 카드 하나
 	for i in range(notifications.size() - 1, -1, -1):
 		var n: Dictionary = notifications[i]
+		var important: bool = n.get("cat", "정보") == "중요"
 		var card := PanelContainer.new()
 		var cs := StyleBoxFlat.new()
-		cs.bg_color = Color(0.13, 0.17, 0.15, 1.0)
+		# 중요 알림은 붉은 띠 — 어두운 붉은 배경 + 굵은 빨간 강조선
+		cs.bg_color = Color(0.32, 0.09, 0.08, 1.0) if important else Color(0.13, 0.17, 0.15, 1.0)
 		cs.set_corner_radius_all(7)
 		cs.content_margin_left = 12
 		cs.content_margin_right = 12
 		cs.content_margin_top = 9
 		cs.content_margin_bottom = 9
-		# 왼쪽 강조선 — 심각도 색상
-		cs.border_color = n.color
-		cs.border_width_left = 3
+		# 왼쪽 강조선 — 중요는 빨강 고정, 나머지는 심각도 색상
+		cs.border_color = C_RED_SOFT if important else n.color
+		cs.border_width_left = 5 if important else 3
 		card.add_theme_stylebox_override("panel", cs)
 		notif_list.add_child(card)
 		var cv := VBoxContainer.new()
