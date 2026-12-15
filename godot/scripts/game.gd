@@ -574,8 +574,8 @@ func _refresh_help_projection() -> void:
 
 func _build_help_popup() -> void:
 	help_popup = PanelContainer.new()
-	help_popup.position = Vector2(490, 110)
-	help_popup.size = Vector2(620, 620)
+	help_popup.position = Vector2(490, 130)
+	help_popup.size = Vector2(620, 540)
 	help_popup.visible = false
 	help_popup.z_index = Z_POPUP
 	help_popup.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), C_BORDER))
@@ -599,7 +599,7 @@ func _build_help_popup() -> void:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(scroll)
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 5)
+	body.add_theme_constant_override("separation", 9)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(body)
 	var jobs := [
@@ -617,19 +617,25 @@ func _build_help_popup() -> void:
 	help_projection.add_theme_color_override("font_color", C_YELLOW)
 	body.add_child(help_projection)
 	for j in jobs:
+		var block := VBoxContainer.new()
+		block.add_theme_constant_override("separation", 1)
+		body.add_child(block)
 		var jl := Label.new()
 		jl.text = "■ " + j[0]
 		jl.add_theme_font_override("font", font_bold)
 		jl.add_theme_font_size_override("font_size", FONT_LG)
 		jl.add_theme_color_override("font_color", C_CYAN)
-		body.add_child(jl)
+		block.add_child(jl)
 		var jd := Label.new()
 		jd.text = j[1]
 		jd.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		jd.add_theme_font_override("font", font_regular)
 		jd.add_theme_font_size_override("font_size", FONT_MD)
 		jd.add_theme_color_override("font_color", C_TEXT_SOFT)
-		body.add_child(jd)
+		block.add_child(jd)
+	var sep := HSeparator.new()
+	sep.add_theme_constant_override("separation", 4)
+	body.add_child(sep)
 	var note := Label.new()
 	note.text = "※ 증상이 발현했거나 배고픔 상태인 주민은 직업에 관계없이 일을 하지 못합니다.
 ※ 수용자는 하루에 식량 1개를 먹습니다. 못 먹으면 배고픔, 이틀 연속이면 아사합니다."
@@ -2726,6 +2732,13 @@ func _process(delta: float) -> void:
 			GameState.decision_made = false
 			_on_decision("accept")
 			await get_tree().create_timer(0.6).timeout
+	if "--testhelp" in OS.get_cmdline_args() and not _autochat_sent:
+		_autochat_sent = true
+		await get_tree().create_timer(1.0).timeout
+		for i in range(3):
+			GameState.judge("accept")
+			GameState.start_new_visitor()
+		_on_help_toggle()
 	if "--testsave" in OS.get_cmdline_args() and not _autochat_sent:
 		_autochat_sent = true
 		await get_tree().create_timer(1.0).timeout

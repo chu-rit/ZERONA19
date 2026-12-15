@@ -288,6 +288,9 @@ func _process(delta: float) -> void:
 	if "--autostart" in OS.get_cmdline_args() and not _autostart_done and _shot_elapsed > 1.0:
 		_autostart_done = true
 		_on_start_pressed()
+	# 테스트용 자동 난이도 선택 — autostart 후 난이도 패널에서 멈추지 않게
+	if "--autostart" in OS.get_cmdline_args() and diff_panel != null and diff_panel.visible:
+		_on_difficulty_picked(1)
 	if playing_door:
 		door_timer += delta
 		var step := int(door_timer / DOOR_STEP_TIME) + 1
