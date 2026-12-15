@@ -142,10 +142,7 @@ const EARLY_DAYS := 5  # 초반 구간 — 부스트 없이 기술자만 살짝 
 func pick_job() -> String:
 	# 상황 따라 필요 직업의 출현 가중치를 올림 — 감염자면 못 뽑으니 '일단 나타나는' 기회를 보장
 	var weights := JOB_WEIGHTS.duplicate()
-	if day <= EARLY_DAYS:
-		# 초반: 고무줄 부스트 없음. 기반 공사가 필요한 시기라 기술자만 소폭 우대
-		weights["기술자"] *= 1.8
-	else:
+	if day > EARLY_DAYS:
 		var mouths: int = accepted.size() + quarantined.size() + 1 # +1: 관리자(플레이어)
 		if food < mouths * 2:
 			weights["요리사"] *= 2.5
@@ -192,6 +189,11 @@ func create_visitor() -> Dictionary:
 		incubation_total = rng.randi_range(int(disease.incubationDays.min), int(disease.incubationDays.max))
 		infected_days = rng.randi_range(0, incubation_total)
 	var job: String = pick_job()
+	# 초반 매일 기술자 1명 방문 보장 — 그날 마지막 방문자까지 안 왔으면 강제로 보낸다
+	if day >= 1 and day <= EARLY_DAYS and not tech_appeared_today and visitors_done >= visitors_total - 1:
+		job = "기술자"
+	if job == "기술자" and day >= 1:
+		tech_appeared_today = true
 	var other_jobs: Array = visitor_config.jobs.filter(func(item): return item != job)
 	var lies: bool = rng.randf() < chances.liesAboutJob
 	var vname: String = draw_name()
@@ -532,6 +534,7 @@ var day_report: Array = []
 var newly_manifested: Array = []
 # 오염된 격리실 인덱스 — 감염자 발현이 확인된 실. 비운 뒤 방역(의료물품 2)해야 재사용 가능
 var contaminated_rooms: Array = []
+var tech_appeared_today := false  # 초반 매일 기술자 1명 방문 보장용 — 매일 리셋
 
 func _infect_resident(u: Dictionary) -> void:
 	u.infected = true
@@ -667,6 +670,7 @@ func start_next_day() -> void:
 	var prev_cure := cure_progress
 	bunker_upgraded_today = false
 	quarantine_upgraded_today = false
+	tech_appeared_today = false
 	cure_progress = minf(100.0, cure_progress + doctor_rate() * doctor_count() + nurse_rate() * nurse_count())
 	# 간호사: 의료물품 2 생산
 	med_supplies += 3 * nurse_count()
@@ -825,6 +829,7 @@ func start_new_game() -> void:
 	construction_progress = 0
 	construction_laborers = 0
 	contaminated_rooms = []
+	tech_appeared_today = false
 	bunker_upgraded_today = false
 	start_next_day()
 	# 새 게임으로 1일차에 진입함 — 게임 씬이 입장 연출을 한 번만 재생하도록 소비한다
@@ -867,6 +872,7 @@ func _make_save_data() -> Dictionary:
 		"construction_active": construction_active, "construction_target": construction_target,
 		"construction_progress": construction_progress, "construction_laborers": construction_laborers,
 		"contaminated_rooms": contaminated_rooms.duplicate(),
+		"tech_appeared_today": tech_appeared_today,
 		"accepted": res_list, "quarantined": quar_list,
 		"visitor": _resident_to_save(visitor) if not visitor.is_empty() else {},
 		"starved_today": starved_today,
@@ -928,6 +934,7 @@ func load_slot(n: int) -> bool:
 	construction_progress = int(data.construction_progress)
 	construction_laborers = int(data.construction_laborers)
 	contaminated_rooms = data.get("contaminated_rooms", [])
+	tech_appeared_today = data.get("tech_appeared_today", false)
 	accepted = data.accepted
 	quarantined = data.quarantined
 	# contacts는 uid로 저장되어 있음 — 같은 배열 안의 주민 객체로 다시 연결

@@ -119,8 +119,16 @@ var base_dorm_tag: Label
 var base_quar_tag: Label
 var llm_probe: HTTPRequest
 
+var bgm_player: AudioStreamPlayer
+
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	bgm_player = AudioStreamPlayer.new()
+	bgm_player.stream = load("res://assets/audio/game-bgm.mp3")
+	bgm_player.volume_db = linear_to_db(GameState.bgm_volume * 0.5) if GameState.bgm_volume > 0.0 else -80.0
+	add_child(bgm_player)
+	bgm_player.finished.connect(func(): bgm_player.play())
+	bgm_player.play()
 	# 새 게임으로 1일차에 들어왔는지 — 그럴 때만 입장 연출을 한 번 돌린다
 	var first_day_entry: bool = GameState.consume_fresh_start()
 	font_regular = load("res://assets/fonts/Galmuri11.ttf")

@@ -1,0 +1,4 @@
+fail d no audio output
+done: C:\Work\ZERONA19\music\bgm-r5-e.wav
+done: C:\Work\ZERONA19\music\bgm-r5-f.wav
+ROUND6 DONE
