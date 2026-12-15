@@ -562,22 +562,15 @@ func _refresh_help_projection() -> void:
 	var nurses: int = GameState.nurse_count()
 	var doctors: int = GameState.doctor_count()
 	var mouths: int = GameState.accepted.size() + GameState.quarantined.size() + 1  # +1 = 관리자(플레이어)
-	var food_make: int = 4 * cooks
-	var food_net: int = food_make - mouths
+	var food_net: int = 4 * cooks - mouths
 	var ing_net: int = 2 * farmers - cooks
-	var med_net: int = 3 * nurses
 	var cure_net: float = GameState.doctor_rate() * doctors + GameState.nurse_rate() * nurses
-	var lines: Array = ["— 하루 변동 예측 (현재 인원 %d명 기준) —" % mouths]
-	lines.append(_proj_line("식량", food_make, mouths, food_net, "요리사 %d명 조리" % cooks, "식구 %d명" % mouths))
-	lines.append(_proj_line("식재료", 2 * farmers, cooks, ing_net, "농부 %d명" % farmers, "요리사 %d명 소모" % cooks))
-	lines.append(_proj_line("의료물품", med_net, 0, med_net, "간호사 %d명" % nurses, "진단·방역은 별도 소모"))
-	lines.append("치료제 연구  +%.1f%%/일 (의사 %d·간호사 %d)" % [cure_net, doctors, nurses])
-	help_projection.text = "
-".join(lines)
+	var sgn := func(x: int) -> String: return ("+" if x >= 0 else "") + str(x)
+	help_projection.text = "— 하루 변동 예측 (식구 %d명) —
+식량 %s/일   식재료 %s/일   의료물품 +%d/일   치료제 +%.1f%%/일" % [
+		mouths, sgn.call(food_net), sgn.call(ing_net), 3 * nurses, cure_net,
+	]
 
-func _proj_line(label: String, make: int, use: int, net: int, make_desc: String, use_desc: String) -> String:
-	var sign := "+" if net >= 0 else ""
-	return "%s  +%d(%s) − %d(%s) = %s%d/일" % [label, make, make_desc, use, use_desc, sign, net]
 
 func _build_help_popup() -> void:
 	help_popup = PanelContainer.new()
@@ -606,7 +599,7 @@ func _build_help_popup() -> void:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(scroll)
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 10)
+	body.add_theme_constant_override("separation", 5)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(body)
 	var jobs := [
