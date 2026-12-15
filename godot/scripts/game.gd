@@ -115,11 +115,14 @@ var llm_running := false
 var base_view: Control
 var base_dorm: TextureRect
 var base_quar: TextureRect
+var base_train: TextureRect
 var base_gate: TextureRect
 var base_dorm_tarp: TextureRect
 var base_quar_tarp: TextureRect
+var base_train_tarp: TextureRect
 var base_dorm_tag: Label
 var base_quar_tag: Label
+var base_train_tag: Label
 var llm_probe: HTTPRequest
 
 var bgm_player: AudioStreamPlayer
@@ -614,7 +617,7 @@ var popup_backdrop: Button = null
 func _outside_close_popups() -> Array:
 	# 외부 클릭으로 닫히는 팝업들 — 알림 드롭다운은 자체 백드롭이 있음
 	var out: Array = []
-	for q in [item_popup, room_popup, outbreak_popup, save_popup, help_popup]:
+	for q in [item_popup, room_popup, outbreak_popup, save_popup, help_popup, training_popup, train_pick_popup]:
 		if q != null:
 			out.append(q)
 	for mode in bunker_popups:
@@ -653,6 +656,9 @@ func _close_topmost_popup() -> bool:
 	if room_popup != null and room_popup.visible:
 		room_popup.visible = false
 		return true
+	if train_pick_popup != null and train_pick_popup.visible:
+		train_pick_popup.visible = false
+		return true
 	if item_popup != null and item_popup.visible:
 		item_popup.visible = false
 		return true
@@ -671,6 +677,9 @@ func _close_topmost_popup() -> bool:
 		return true
 	if help_popup != null and help_popup.visible:
 		help_popup.visible = false
+		return true
+	if training_popup != null and training_popup.visible:
+		training_popup.visible = false
 		return true
 	if save_popup != null and save_popup.visible:
 		save_popup.visible = false
@@ -844,6 +853,13 @@ func _build_base_view() -> void:
 	base_quar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	base_quar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	base_view.add_child(base_quar)
+	# 교육 시설 — 아래쪽 세 번째 부지
+	base_train = TextureRect.new()
+	base_train.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	base_train.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	base_train.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	base_train.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	base_view.add_child(base_train)
 	# 공사 가림막 — 공사 중인 건물을 덮음
 	base_dorm_tarp = TextureRect.new()
 	base_dorm_tarp.texture = load("res://assets/base/construction.png")
@@ -859,6 +875,13 @@ func _build_base_view() -> void:
 	base_quar_tarp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	base_quar_tarp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	base_view.add_child(base_quar_tarp)
+	base_train_tarp = TextureRect.new()
+	base_train_tarp.texture = load("res://assets/base/construction.png")
+	base_train_tarp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	base_train_tarp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	base_train_tarp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	base_train_tarp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	base_view.add_child(base_train_tarp)
 	# 경비실(검문소 건물) — bg에서 추출한 동일 픽셀 오버레이, 호버 하이라이트용
 	base_gate = TextureRect.new()
 	base_gate.texture = load("res://assets/base/keyed/checkpoint.png")
@@ -871,6 +894,7 @@ func _build_base_view() -> void:
 	base_view.add_child(base_gate)
 	base_dorm_tag = _make_building_tag(Vector2(450, 470))
 	base_quar_tag = _make_building_tag(Vector2(1150, 480))
+	base_train_tag = _make_building_tag(Vector2(936, 722))
 	_make_building_tag(Vector2(160, 866), "검문소")
 	# 클릭 영역: 숙소 → 수용자 탭, 격리실 → 격리 탭
 	var dorm_hit := Button.new()
@@ -897,6 +921,19 @@ func _build_base_view() -> void:
 	quar_hit.mouse_entered.connect(func(): _hover_building(base_quar, true))
 	quar_hit.mouse_exited.connect(func(): _hover_building(base_quar, false))
 	base_view.add_child(quar_hit)
+	# 교육 시설 클릭 영역 → 교육 시설 팝업
+	var train_hit := Button.new()
+	train_hit.flat = true
+	train_hit.position = Vector2(740, 480)
+	train_hit.size = Vector2(420, 280)
+	train_hit.modulate.a = 0.0
+	train_hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	train_hit.pressed.connect(func():
+		_on_training_info()
+	)
+	train_hit.mouse_entered.connect(func(): _hover_building(base_train, true))
+	train_hit.mouse_exited.connect(func(): _hover_building(base_train, false))
+	base_view.add_child(train_hit)
 	# 게이트 클릭 영역 → 검문소로
 	var gate_hit := Button.new()
 	gate_hit.flat = true
@@ -961,6 +998,14 @@ func _refresh_base_view() -> void:
 	base_quar.position = Vector2(1150 - quar_w / 2.0, 465 - qh)
 	base_dorm_tag.text = "숙소 Lv.%d" % GameState.bunker_level
 	base_quar_tag.text = "격리실 Lv.%d" % GameState.quarantine_level
+	# 교육 시설 — 세 번째 부지(중심 x=936, 바닥 y=706)에 레벨별로 비례 확대
+	base_train.texture = load("res://assets/base/training-lv%d.png" % GameState.training_level)
+	var train_w := 230.0 + GameState.training_level * 33.0
+	var ratio_t: float = train_w / base_train.texture.get_width()
+	var th: float = base_train.texture.get_height() * ratio_t
+	base_train.size = Vector2(train_w, th)
+	base_train.position = Vector2(936 - train_w / 2.0, 706 - th)
+	base_train_tag.text = "교육 시설 Lv.%d" % GameState.training_level
 	# 공사 가림막 — 공사 대상 건물만 표시. 비계가 삐져나오는 그림이라 폭 약간 여유
 	var tarp_ratio: float = 424.0 / 620.0
 	var dorm_under: bool = GameState.construction_active and GameState.construction_target == "bunker"
@@ -977,6 +1022,13 @@ func _refresh_base_view() -> void:
 		base_quar_tarp.size = Vector2(tw2, tw2 * tarp_ratio)
 		base_quar_tarp.position = Vector2(1150 - tw2 / 2.0, 465 - base_quar_tarp.size.y)
 		base_quar_tag.text += " (공사 중)"
+	var train_under: bool = GameState.construction_active and GameState.construction_target == "training"
+	base_train_tarp.visible = train_under
+	if train_under:
+		var tw3 := train_w * 1.25
+		base_train_tarp.size = Vector2(tw3, tw3 * tarp_ratio)
+		base_train_tarp.position = Vector2(936 - tw3 / 2.0, 706 - base_train_tarp.size.y)
+		base_train_tag.text += " (공사 중)"
 
 func _on_bunker_info(mode: String) -> void:
 	if not bunker_popups.has(mode):
@@ -1262,6 +1314,9 @@ func _refresh_bunker_popup(mode: String) -> void:
 		elif v.get("hungry", false):
 			tag = "   [배고픔]"
 			tag_color = C_YELLOW
+		elif GameState.in_training(v):
+			tag = "   [교육 중 · %s %d일]" % [v.get("train_job", ""), int(v.get("train_days", 0))]
+			tag_color = C_CYAN
 		info.text = "%s   %d세   %s%s" % [v.name, v.age, v.job, tag]
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.add_theme_font_override("font", font_regular)
@@ -1286,6 +1341,292 @@ func _refresh_bunker_popup(mode: String) -> void:
 			_refresh_bunker_popup("residents")
 		)
 		row.add_child(exp)
+
+# === 교육 시설 팝업 / 직업 변경 ===
+var training_popup: PanelContainer = null
+var training_summary: Label = null
+var training_cons: VBoxContainer = null
+var training_list: VBoxContainer = null
+var train_pick_popup: PanelContainer = null
+
+func _on_training_info() -> void:
+	if training_popup == null:
+		_build_training_popup()
+	_refresh_training_popup()
+	var pop: PanelContainer = training_popup
+	pop.visible = not pop.visible
+	if not pop.visible and train_pick_popup != null:
+		train_pick_popup.visible = false
+
+func _build_training_popup() -> void:
+	var popup := PanelContainer.new()
+	popup.position = Vector2(440, 110)
+	popup.size = Vector2(720, 660)
+	popup.visible = false
+	_register_outside_close(popup)
+	popup.z_index = Z_POPUP
+	popup.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), C_BORDER))
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	popup.add_child(vb)
+	var top := HBoxContainer.new()
+	vb.add_child(top)
+	var title := Label.new()
+	title.text = "교육 시설"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_override("font", font_bold)
+	title.add_theme_font_size_override("font_size", FONT_TITLE)
+	title.add_theme_color_override("font_color", C_TEXT_BRIGHT)
+	top.add_child(title)
+	var close_btn := _make_button("X 닫기", font_regular, 14)
+	close_btn.custom_minimum_size = Vector2(90, 44)
+	close_btn.pressed.connect(func(): popup.visible = false)
+	top.add_child(close_btn)
+	training_summary = Label.new()
+	training_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	training_summary.add_theme_font_override("font", font_regular)
+	training_summary.add_theme_font_size_override("font_size", FONT_LG)
+	training_summary.add_theme_color_override("font_color", C_CYAN_SOFT)
+	var summary_wrap := MarginContainer.new()
+	summary_wrap.add_theme_constant_override("margin_left", 6)
+	summary_wrap.add_child(training_summary)
+	vb.add_child(summary_wrap)
+	training_cons = VBoxContainer.new()
+	training_cons.add_theme_constant_override("separation", 6)
+	vb.add_child(training_cons)
+	var sep := ColorRect.new()
+	sep.color = Color(0.35, 0.42, 0.38, 0.6)
+	sep.custom_minimum_size = Vector2(0, 1)
+	vb.add_child(sep)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vb.add_child(scroll)
+	training_list = VBoxContainer.new()
+	training_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	training_list.add_theme_constant_override("separation", 4)
+	scroll.add_child(training_list)
+	add_child(popup)
+	training_popup = popup
+
+func _training_cons() -> VBoxContainer:
+	# 확장 공사 — 숙소/격리실과 같은 방식(기술자 조건 + 노동자 배정 + 작업량)
+	var cons := training_cons
+	for child in cons.get_children():
+		child.queue_free()
+	var target := "training"
+	var lvl: int = GameState.training_level
+	if lvl >= 5:
+		var maxed := Label.new()
+		maxed.text = "최대 레벨입니다."
+		maxed.add_theme_font_override("font", font_regular)
+		maxed.add_theme_font_size_override("font_size", FONT_SM)
+		maxed.add_theme_color_override("font_color", C_DIM)
+		cons.add_child(maxed)
+	elif GameState.construction_active and GameState.construction_target == target:
+		var cost: int = GameState.construction_cost(target)
+		var eff: int = GameState.effective_laborers()
+		var prog := Label.new()
+		prog.text = "확장 공사 진행 중  Lv.%d→%d   작업량 %d/%d" % [lvl, lvl + 1, GameState.construction_progress, cost]
+		prog.add_theme_font_override("font", font_regular)
+		prog.add_theme_font_size_override("font_size", FONT_MD)
+		prog.add_theme_color_override("font_color", C_CYAN)
+		cons.add_child(prog)
+		var eta := Label.new()
+		if eff > 0:
+			var days_left := int(ceil(float(cost - GameState.construction_progress) / eff))
+			eta.text = "하루 +%d 진행  ·  완료까지 앞으로 약 %d일" % [eff, days_left]
+			eta.add_theme_color_override("font_color", C_TEXT_SOFT)
+		else:
+			eta.text = "노동자가 배정되지 않아 공사가 진행되지 않습니다!"
+			eta.add_theme_color_override("font_color", C_YELLOW)
+		eta.add_theme_font_override("font", font_regular)
+		eta.add_theme_font_size_override("font_size", FONT_SM)
+		cons.add_child(eta)
+		var lrow := HBoxContainer.new()
+		lrow.add_theme_constant_override("separation", 8)
+		cons.add_child(lrow)
+		var linfo := Label.new()
+		linfo.text = "노동자 배정: %d명 (보유 %d명 · 1명=하루 1 작업)" % [GameState.construction_laborers, GameState.laborer_count()]
+		linfo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		linfo.add_theme_font_override("font", font_regular)
+		linfo.add_theme_font_size_override("font_size", FONT_SM)
+		linfo.add_theme_color_override("font_color", C_TEXT_SOFT)
+		lrow.add_child(linfo)
+		var minus := _make_button("-", font_bold, 13)
+		minus.custom_minimum_size = Vector2(40, 40)
+		minus.pressed.connect(func():
+			GameState.construction_laborers = maxi(0, GameState.construction_laborers - 1)
+			_refresh_training_popup()
+			_refresh_day()
+		)
+		lrow.add_child(minus)
+		var plus := _make_button("+", font_bold, 13)
+		plus.custom_minimum_size = Vector2(40, 40)
+		plus.pressed.connect(func():
+			GameState.construction_laborers = mini(GameState.laborer_count(), GameState.construction_laborers + 1)
+			_refresh_training_popup()
+			_refresh_day()
+		)
+		lrow.add_child(plus)
+	elif GameState.construction_active:
+		var busy := Label.new()
+		busy.text = "다른 건물의 공사가 진행 중입니다."
+		busy.add_theme_font_override("font", font_regular)
+		busy.add_theme_font_size_override("font_size", FONT_SM)
+		busy.add_theme_color_override("font_color", C_DIM)
+		cons.add_child(busy)
+	else:
+		var req := Label.new()
+		req.text = "Lv.%d→%d 확장 조건: 건강한 기술자 %d/%d명 · 필요 작업량 %d (노동자 1명이 하루 1씩 진행)" % [lvl, lvl + 1, GameState.tech_count(), GameState.upgrade_requirement(target), GameState.construction_cost(target)]
+		req.add_theme_font_override("font", font_regular)
+		req.add_theme_font_size_override("font_size", FONT_SM)
+		req.add_theme_color_override("font_color", C_TEXT_SOFT if GameState.can_upgrade(target) else C_YELLOW)
+		req.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		cons.add_child(req)
+		var up := _make_button("확장 공사 시작하기" if GameState.can_upgrade(target) else "기술자가 부족해 시작할 수 없습니다", font_bold, 13)
+		up.custom_minimum_size = Vector2(0, 36)
+		up.disabled = not GameState.can_upgrade(target)
+		up.pressed.connect(func():
+			GameState.start_construction(target)
+			_refresh_training_popup()
+			_refresh_base_view()
+			_refresh_day()
+		)
+		cons.add_child(up)
+	return cons
+
+func _training_section(text: String) -> Label:
+	var head := Label.new()
+	head.text = text
+	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	head.add_theme_font_override("font", font_bold)
+	head.add_theme_font_size_override("font_size", FONT_MD)
+	head.add_theme_color_override("font_color", C_YELLOW)
+	return head
+
+func _refresh_training_popup() -> void:
+	if training_popup == null:
+		return
+	training_summary.text = "교육 시설 Lv.%d   훈련생 %d/%d명   ·   교육 중에는 본래 일을 하지 않으며 식량은 그대로 먹습니다" % [
+		GameState.training_level, GameState.trainee_count(), GameState.training_capacity(),
+	]
+	_training_cons()
+	var list := training_list
+	for child in list.get_children():
+		child.queue_free()
+	# 훈련 중
+	list.add_child(_training_section("— 훈련 중 —"))
+	var trainees: Array = GameState.accepted.filter(func(v): return GameState.in_training(v))
+	if trainees.is_empty():
+		var none := Label.new()
+		none.text = "교육 중인 주민이 없습니다."
+		none.add_theme_font_override("font", font_regular)
+		none.add_theme_font_size_override("font_size", FONT_SM)
+		none.add_theme_color_override("font_color", C_DIM)
+		list.add_child(none)
+	for v in trainees:
+		var row := _zebra_row(list)
+		var info := Label.new()
+		info.text = "%s   %d세   %s → %s   남은 %d일/%d일" % [
+			v.name, v.age, v.job, v.get("train_job", ""),
+			int(v.get("train_days", 0)), int(v.get("train_total", 0)),
+		]
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_theme_font_override("font", font_regular)
+		info.add_theme_font_size_override("font_size", FONT_MD)
+		info.add_theme_color_override("font_color", C_CYAN)
+		row.add_child(info)
+		var vv = v
+		var stop := _make_button("중단", font_bold, 12)
+		stop.custom_minimum_size = Vector2(64, 40)
+		stop.pressed.connect(func():
+			var tname: String = vv.get("train_job", "")
+			GameState.cancel_training(vv)
+			_add_system_log("%s님의 %s 교육을 중단했습니다." % [vv.name, tname], C_YELLOW, false)
+			_refresh_training_popup()
+		)
+		row.add_child(stop)
+	list.add_child(_training_section("— 직업 변경 교육 —    의사 3일 · 간호사 2일 · 기술자 2일 · 요리사 1일 · 농부 1일"))
+	var free_slots: int = GameState.training_free_slot()
+	if free_slots <= 0:
+		var full := Label.new()
+		full.text = "훈련 자리가 가득 찼습니다 (%d/%d명) — 시설을 확장하면 더 많은 인원을 교육할 수 있습니다." % [GameState.trainee_count(), GameState.training_capacity()]
+		full.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		full.add_theme_font_override("font", font_regular)
+		full.add_theme_font_size_override("font_size", FONT_SM)
+		full.add_theme_color_override("font_color", C_YELLOW)
+		list.add_child(full)
+	var candidates: Array = GameState.accepted.filter(func(v): return not GameState.in_training(v))
+	if candidates.is_empty():
+		var empty := Label.new()
+		empty.text = "교육을 보낼 수용자가 없습니다."
+		empty.add_theme_font_override("font", font_regular)
+		empty.add_theme_font_size_override("font_size", FONT_SM)
+		empty.add_theme_color_override("font_color", C_DIM)
+		list.add_child(empty)
+	for v in candidates:
+		var row := _zebra_row(list)
+		var info := Label.new()
+		var tag := ""
+		var tag_color := C_TEXT_SOFT
+		if v.get("manifested", false):
+			tag = "   [증상 발현]"
+			tag_color = C_RED
+		elif v.get("hungry", false):
+			tag = "   [배고픔]"
+			tag_color = C_YELLOW
+		info.text = "%s   %d세   %s%s" % [v.name, v.age, v.job, tag]
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_theme_font_override("font", font_regular)
+		info.add_theme_font_size_override("font_size", FONT_MD)
+		info.add_theme_color_override("font_color", tag_color)
+		row.add_child(info)
+		var vv = v
+		var pick := _make_button("교육", font_bold, 12)
+		pick.custom_minimum_size = Vector2(64, 40)
+		pick.disabled = not GameState.can_train(v)
+		pick.pressed.connect(func(): _build_training_job_picker(vv))
+		row.add_child(pick)
+
+func _build_training_job_picker(v: Dictionary) -> void:
+	if train_pick_popup != null:
+		train_pick_popup.queue_free()
+	train_pick_popup = PanelContainer.new()
+	_register_outside_close(train_pick_popup)
+	train_pick_popup.position = Vector2(1080, 430)
+	train_pick_popup.custom_minimum_size = Vector2(400, 0)
+	train_pick_popup.z_index = Z_POPUP_TOP
+	train_pick_popup.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), C_BORDER))
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	train_pick_popup.add_child(vb)
+	var title := Label.new()
+	title.text = "%s님을 어떤 직업으로?" % v.get("name", "")
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.add_theme_font_override("font", font_bold)
+	title.add_theme_font_size_override("font_size", FONT_LG)
+	title.add_theme_color_override("font_color", C_YELLOW)
+	vb.add_child(title)
+	for job in GameState.training_choices(v):
+		var days: int = int(GameState.TRAINING_JOBS[job])
+		var btn := _make_button("%s   %d일" % [job, days], font_bold, 15)
+		btn.custom_minimum_size = Vector2(0, 44)
+		btn.disabled = GameState.training_free_slot() <= 0 or not GameState.can_train(v)
+		var job_name: String = job
+		btn.pressed.connect(func(): _on_training_job_chosen(v, job_name))
+		vb.add_child(btn)
+	add_child(train_pick_popup)
+
+func _on_training_job_chosen(v: Dictionary, job: String) -> void:
+	if train_pick_popup != null:
+		train_pick_popup.visible = false
+	if GameState.start_training(v, job):
+		_add_system_log("%s님이 %s 교육을 시작했습니다. (%d일)" % [v.name, job, int(GameState.TRAINING_JOBS[job])], C_CYAN, false)
+	else:
+		_add_system_log("%s님은 지금 교육을 보낼 수 없습니다." % v.get("name", ""), C_YELLOW, false)
+	_refresh_training_popup()
 
 func _show_item_popup(iname: String, info: Dictionary) -> void:
 	if item_popup == null:
@@ -1399,7 +1740,7 @@ func _refresh_day() -> void:
 	res_labels["res-ingredient"].text = str(GameState.ingredients)
 	res_labels["res-medsupply"].text = str(GameState.med_supplies)
 	if GameState.construction_active:
-		var bname := "숙소" if GameState.construction_target == "bunker" else "격리실"
+		var bname: String = GameState.building_label(GameState.construction_target)
 		cons_label.text = "확장 공사 진행 중: %s  %d/%d  ·  노동자 %d명" % [bname, GameState.construction_progress, GameState.construction_cost(), GameState.effective_laborers()]
 		cons_label.visible = true
 	else:
@@ -1420,8 +1761,11 @@ func _announce_day() -> void:
 	_add_system_log("— %d일차 —" % GameState.day, Color(0.95, 0.85, 0.4))
 	if GameState.bunker_upgraded_today:
 		_add_system_log("벙커 확장 공사 완료 — 수용 용량이 %d명으로 늘었습니다." % GameState.capacity(), C_CYAN, false)
+	if GameState.training_upgraded_today:
+		_add_system_log("교육 시설 확장 공사 완료 — 훈련 정원이 %d명으로 늘었습니다." % GameState.training_capacity(), C_CYAN, false)
 	for line in GameState.day_report:
-		_add_system_log(line, C_RED_SOFT if "증상" in line else Color(0.95, 0.75, 0.5), false)
+		var report_color: Color = C_CYAN if "교육을 마쳤습니다" in line else (C_RED_SOFT if "증상" in line else Color(0.95, 0.75, 0.5))
+		_add_system_log(line, report_color, false)
 	_add_system_log("오늘은 %d명의 생존자가 찾아왔습니다." % GameState.visitors_total, Color(0.8, 0.95, 0.8))
 
 var outbreak_popup: PanelContainer = null
@@ -2209,6 +2553,9 @@ func _play_day_transition(first_day: bool = false) -> void:
 	if not first_day:
 		# 5) 암전 상태에서 실제로 날짜를 넘긴다
 		GameState.start_next_day()
+		# 공사 완료·교육 시설 레벨업이 바로 보이도록 기지 뷰를 다시 그린다
+		if base_view != null and base_view.visible:
+			_refresh_base_view()
 
 		# 승리 — 연출을 걷고 승리 화면으로 (기존 분기 유지)
 		if GameState.cure_progress >= 100.0:
@@ -2463,6 +2810,73 @@ func _process(delta: float) -> void:
 		await get_tree().create_timer(1.5).timeout
 		notifications.clear()
 		_on_notif_toggle()
+	if "--testtrain" in OS.get_cmdline_args() and not _autochat_sent:
+		_autochat_sent = true
+		await get_tree().create_timer(1.2).timeout
+		var out: Array = []
+		# 초기 수용자는 숙련직만 있음 — 일반 노동자를 한 명 만들어 넣는다
+		var laborer: Dictionary = GameState.create_visitor()
+		laborer.job = "일반 노동자"
+		laborer.jobClaim = "일반 노동자"
+		laborer.infected = false
+		laborer.symptoms = []
+		GameState.accepted.append(laborer)
+		_set_base_view(true)
+		_on_training_info()
+		out.append("popup visible=%s level=%d trainees=%d/%d" % [training_popup.visible, GameState.training_level, GameState.trainee_count(), GameState.training_capacity()])
+		var doctor_res: Dictionary = GameState.accepted.filter(func(v): return v.job == "의사")[0]
+		out.append("before doctors=%d cooks=%d laborers=%d techs=%d" % [GameState.doctor_count(), GameState.cook_count(), GameState.laborer_count(), GameState.tech_count()])
+		# 1) 자리 1개(Lv.1) — 노동자 배정 성공, 다음 사람은 자리 없음
+		out.append("assign laborer->의사 %s" % GameState.start_training(laborer, "의사"))
+		out.append("assign doctor->요리사 (자리 없음이어야 함) %s" % GameState.start_training(doctor_res, "요리사"))
+		out.append("during trainees=%d/%d doctors=%d cooks=%d laborers=%d" % [GameState.trainee_count(), GameState.training_capacity(), GameState.doctor_count(), GameState.cook_count(), GameState.laborer_count()])
+		# 2) 교육 중인 노동자는 공사에 동원되지 않는다 — 공사 진행이 0이어야 함
+		GameState.construction_active = true
+		GameState.construction_target = "training"
+		GameState.construction_progress = 2
+		GameState.construction_laborers = 1
+		GameState.start_next_day()
+		out.append("day %d construction: level=%d progress=%d/%d (교육 중 노동자 제외)" % [GameState.day, GameState.training_level, GameState.construction_progress, GameState.construction_cost("training")])
+		# 3) 교육 중단 → 다시 노동자로 공사 진행 → 교육 시설 Lv.2
+		GameState.cancel_training(laborer)
+		GameState.construction_laborers = GameState.laborer_count()
+		GameState.start_next_day()
+		out.append("day %d construction: level=%d upgraded_today=%s capacity=%d" % [GameState.day, GameState.training_level, str(GameState.training_upgraded_today), GameState.training_capacity()])
+		# 4) Lv.2 — 두 사람 동시 교육 (의사→요리사 1일, 노동자→의사 3일)
+		out.append("assign doctor->요리사 %s / laborer->의사 %s" % [GameState.start_training(doctor_res, "요리사"), GameState.start_training(laborer, "의사")])
+		out.append("during trainees=%d/%d doctors=%d cooks=%d" % [GameState.trainee_count(), GameState.training_capacity(), GameState.doctor_count(), GameState.cook_count()])
+		GameState.start_next_day()
+		out.append("day %d doctor job=%s cooks=%d doctors=%d | laborer train=%s days=%s" % [GameState.day, doctor_res.job, GameState.cook_count(), GameState.doctor_count(), laborer.get("train_job", "-"), str(laborer.get("train_days", "-"))])
+		GameState.start_next_day()
+		out.append("day %d laborer job=%s doctors=%d | train=%s" % [GameState.day, laborer.job, GameState.doctor_count(), laborer.get("train_job", "-")])
+		# 5) 세이브/로드 — 훈련 중 상태와 시설 레벨이 함께 복원되는지
+		var tech: Dictionary = GameState.accepted.filter(func(v): return v.job == "기술자" and not GameState.in_training(v))[0]
+		out.append("assign tech->간호사(2일) %s" % GameState.start_training(tech, "간호사"))
+		GameState.start_next_day()
+		GameState.save_slot(5)
+		var lvl_before: int = GameState.training_level
+		var days_before: int = int(tech.get("train_days", -1))
+		GameState.training_level = 5
+		GameState.cancel_training(tech)
+		var ok: bool = GameState.load_slot(5)
+		var loaded: Dictionary = {}
+		for r in GameState.accepted:
+			if int(r.get("uid", -1)) == int(tech.get("uid", -2)):
+				loaded = r
+		out.append("load ok=%s level %d->%d saved_days=%d restored=%s job=%s days=%s total=%s" % [
+			ok, lvl_before, GameState.training_level, days_before, loaded.get("name", "-"),
+			loaded.get("train_job", "-"), str(loaded.get("train_days", "-")), str(loaded.get("train_total", "-")),
+		])
+		# 6) 교육 중 격리되면 교육 상태가 정리되는지
+		var iso_ok: bool = GameState.isolate_resident(loaded)
+		out.append("isolate trainee ok=%s train=%s" % [iso_ok, loaded.get("train_job", "-")])
+		out.append("upgrade training: need techs %d have %d cost %d" % [GameState.upgrade_requirement("training"), GameState.tech_count(), GameState.construction_cost("training")])
+		var f := FileAccess.open("user://train-test.txt", FileAccess.WRITE)
+		f.store_string("\n".join(out))
+		f.close()
+		for line in out:
+			print("TRAIN: " + line)
+		get_tree().quit()
 	if "--shot" in OS.get_cmdline_args():
 		_shot_elapsed += delta
 		var wait := 14.0 if "--autochat" in OS.get_cmdline_args() or "--testclose" in OS.get_cmdline_args() else 7.5  # 1일차 인트로 연출(약 5초)이 끝난 뒤 캡처

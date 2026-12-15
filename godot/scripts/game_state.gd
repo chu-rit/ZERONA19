@@ -461,23 +461,28 @@ var med_supplies := 14
 var tools_used: Array = []
 var starved_today := 0
 
+# 교육 중인 주민은 본래 직업의 일을 하지 않는다 — 모든 직업 인원 집계에서 빠진다
+func _working(v: Dictionary) -> bool:
+	return not v.get("manifested", false) and not v.get("hungry", false) and not in_training(v)
+
 func doctor_count() -> int:
-	return accepted.filter(func(v): return v.job == "의사" and not v.get("manifested", false) and not v.get("hungry", false)).size()
+	return accepted.filter(func(v): return v.job == "의사" and _working(v)).size()
 
 func cook_count() -> int:
-	return accepted.filter(func(v): return v.job == "요리사" and not v.get("manifested", false) and not v.get("hungry", false)).size()
+	return accepted.filter(func(v): return v.job == "요리사" and _working(v)).size()
 
 func farmer_count() -> int:
-	return accepted.filter(func(v): return v.job == "농부" and not v.get("manifested", false) and not v.get("hungry", false)).size()
+	return accepted.filter(func(v): return v.job == "농부" and _working(v)).size()
 
 func nurse_count() -> int:
-	return accepted.filter(func(v): return v.job == "간호사" and not v.get("manifested", false) and not v.get("hungry", false)).size()
+	return accepted.filter(func(v): return v.job == "간호사" and _working(v)).size()
 
 func tech_count() -> int:
-	return accepted.filter(func(v): return v.job == "기술자" and not v.get("manifested", false) and not v.get("hungry", false)).size()
+	return accepted.filter(func(v): return v.job == "기술자" and _working(v)).size()
 
 var bunker_level := 1
 var quarantine_level := 1
+var training_level := 1
 var quarantined: Array = []
 
 func qroom_count() -> int:
@@ -514,6 +519,7 @@ func release_from_quarantine(v: Dictionary) -> bool:
 	return true
 
 func expel_from_quarantine(v: Dictionary) -> void:
+	cancel_training(v)
 	quarantined.erase(v)
 
 func is_room_contaminated(idx: int) -> bool:
@@ -557,10 +563,12 @@ func isolate_resident(v: Dictionary) -> bool:
 	if v.infected and not v.get("manifested", false):
 		var remaining: int = v.get("incubation_total", 0) - v.get("infected_days", 0)
 		v["onset_day"] = day + max(remaining, 1)
+	cancel_training(v)
 	quarantined.append(v)
 	return true
 
 func expel_resident(v: Dictionary) -> void:
+	cancel_training(v)
 	accepted.erase(v)
 
 func capacity() -> int:
@@ -571,18 +579,92 @@ func resident_capacity() -> int:
 	# 관리자 몫 1자리를 뺀 실제 수용자 한도
 	return capacity() - 1
 
+func level_of(target: String) -> int:
+	match target:
+		"quarantine":
+			return quarantine_level
+		"training":
+			return training_level
+	return bunker_level
+
+func building_label(target: String) -> String:
+	match target:
+		"quarantine":
+			return "격리실"
+		"training":
+			return "교육 시설"
+	return "숙소"
+
 func upgrade_requirement(target: String = "bunker") -> int:
 	# 숙소 3명·격리 4명 시작, 레벨당 +2 (숙소 3/5/7/9, 격리 4/6/8/10)
 	if target == "quarantine":
 		return 2 + 2 * quarantine_level
-	return 1 + 2 * bunker_level
+	return 1 + 2 * level_of(target)
 
 func can_upgrade(target: String = "bunker") -> bool:
-	var lvl: int = bunker_level if target == "bunker" else quarantine_level
-	return lvl < 5 and tech_count() >= upgrade_requirement(target)
+	return level_of(target) < 5 and tech_count() >= upgrade_requirement(target)
 
 func laborer_count() -> int:
-	return accepted.filter(func(v): return v.job == "일반 노동자" and not v.get("manifested", false) and not v.get("hungry", false)).size()
+	return accepted.filter(func(v): return v.job == "일반 노동자" and _working(v)).size()
+
+# === 교육 시설 / 직업 변경 ===
+# 목표 직업별 교육 기간(일). 일반 노동자와 현재 직업으로는 교육할 수 없다
+const TRAINING_JOBS := {"의사": 3, "간호사": 2, "기술자": 2, "요리사": 1, "농부": 1}
+
+func training_capacity() -> int:
+	# Lv.1부터 1명, 레벨마다 +1 (Lv.5 = 5명)
+	return training_level
+
+func in_training(v: Dictionary) -> bool:
+	return String(v.get("train_job", "")) != ""
+
+func trainee_count() -> int:
+	return accepted.filter(func(v): return in_training(v)).size()
+
+func training_free_slot() -> int:
+	return maxi(0, training_capacity() - trainee_count())
+
+func can_train(v: Dictionary) -> bool:
+	# 수용 중이고 건강한(증상 발현·배고픔 아님) 주민만, 훈련 자리가 남아 있을 때
+	if not accepted.any(func(a): return a.uid == v.get("uid", -1)):
+		return false
+	if in_training(v) or v.get("manifested", false) or v.get("hungry", false):
+		return false
+	return training_free_slot() > 0
+
+func training_choices(v: Dictionary) -> Array:
+	var out: Array = []
+	for j in TRAINING_JOBS:
+		if j != String(v.get("job", "")):
+			out.append(j)
+	return out
+
+func start_training(v: Dictionary, job: String) -> bool:
+	if not TRAINING_JOBS.has(job) or job == String(v.get("job", "")) or not can_train(v):
+		return false
+	v["train_job"] = job
+	v["train_total"] = int(TRAINING_JOBS[job])
+	v["train_days"] = int(TRAINING_JOBS[job])
+	return true
+
+func cancel_training(v: Dictionary) -> void:
+	# 교육 중단·격리·퇴출·아사 — 진행 상황은 남기지 않는다 (기간은 처음부터 다시)
+	v.erase("train_job")
+	v.erase("train_total")
+	v.erase("train_days")
+
+func _progress_training() -> void:
+	# 하루가 지날 때마다 남은 일수 1 감소 — 0이 되면 목표 직업으로 바뀌고 자리가 빈다
+	for v in accepted:
+		if not in_training(v):
+			continue
+		v["train_days"] = int(v.get("train_days", 1)) - 1
+		if int(v.get("train_days", 0)) > 0:
+			continue
+		var target: String = String(v.get("train_job", ""))
+		v["job"] = target
+		cancel_training(v)
+		day_report.append("%s님이 %s 교육을 마쳤습니다." % [v.name, target])
 
 # 확장 공사: 노동자 1명이 하루에 공사 1 진행, 비용을 채우면 레벨업
 var construction_active := false
@@ -591,11 +673,12 @@ var construction_progress := 0
 var construction_laborers := 0
 var bunker_upgraded_today := false
 var quarantine_upgraded_today := false
+var training_upgraded_today := false
 
 func construction_cost(target := "") -> int:
 	if target == "":
 		target = construction_target
-	var base: int = 3 * (bunker_level if target == "bunker" else quarantine_level)
+	var base: int = 3 * level_of(target)
 	if target == "quarantine":
 		base = int(round(base * float(diff().quar_cost)))
 	return base
@@ -670,6 +753,7 @@ func start_next_day() -> void:
 	var prev_cure := cure_progress
 	bunker_upgraded_today = false
 	quarantine_upgraded_today = false
+	training_upgraded_today = false
 	tech_appeared_today = false
 	cure_progress = minf(100.0, cure_progress + doctor_rate() * doctor_count() + nurse_rate() * nurse_count())
 	# 간호사: 의료물품 2 생산
@@ -709,12 +793,16 @@ func start_next_day() -> void:
 	if construction_active:
 		construction_progress += effective_laborers()
 		if construction_progress >= construction_cost():
-			if construction_target == "bunker":
-				bunker_level += 1
-				bunker_upgraded_today = true
-			else:
-				quarantine_level += 1
-				quarantine_upgraded_today = true
+			match construction_target:
+				"bunker":
+					bunker_level += 1
+					bunker_upgraded_today = true
+				"quarantine":
+					quarantine_level += 1
+					quarantine_upgraded_today = true
+				"training":
+					training_level += 1
+					training_upgraded_today = true
 			construction_active = false
 			construction_progress = 0
 			construction_laborers = 0
@@ -729,6 +817,8 @@ func start_next_day() -> void:
 		day_report.append("식량 부족 — %s: 아사했습니다." % ", ".join(starved_names))
 	if not recovered_names.is_empty():
 		day_report.append("%s: 식사를 하고 배고픔에서 회복했습니다." % ", ".join(recovered_names))
+	# 교육 진행 — 하루마다 남은 일수 1 감소, 0이 되면 직업 변경 (아사·격리·퇴출자는 위에서 빠졌거나 정리됨)
+	_progress_training()
 	for v in quarantined:
 		if v.infected and not v.get("manifested", false) and day >= v.get("onset_day", 99999):
 			v["manifested"] = true
@@ -841,6 +931,7 @@ func start_new_game() -> void:
 	starved_today = 0
 	bunker_level = 1
 	quarantine_level = 1
+	training_level = 1
 	quarantined = []
 	construction_active = false
 	construction_progress = 0
@@ -886,6 +977,7 @@ func _make_save_data() -> Dictionary:
 		"day": day, "visitors_done": visitors_done, "visitors_total": visitors_total,
 		"cure_progress": cure_progress, "food": food, "ingredients": ingredients, "med_supplies": med_supplies,
 		"bunker_level": bunker_level, "quarantine_level": quarantine_level,
+		"training_level": training_level,
 		"construction_active": construction_active, "construction_target": construction_target,
 		"construction_progress": construction_progress, "construction_laborers": construction_laborers,
 		"contaminated_rooms": contaminated_rooms.duplicate(),
@@ -946,6 +1038,7 @@ func load_slot(n: int) -> bool:
 	med_supplies = int(data.med_supplies)
 	bunker_level = int(data.bunker_level)
 	quarantine_level = int(data.quarantine_level)
+	training_level = int(data.get("training_level", 1))
 	construction_active = bool(data.construction_active)
 	construction_target = data.get("construction_target", "bunker")
 	construction_progress = int(data.construction_progress)
