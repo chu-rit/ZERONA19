@@ -617,7 +617,7 @@ var popup_backdrop: Button = null
 func _outside_close_popups() -> Array:
 	# 외부 클릭으로 닫히는 팝업들 — 알림 드롭다운은 자체 백드롭이 있음
 	var out: Array = []
-	for q in [item_popup, room_popup, outbreak_popup, save_popup, help_popup, training_popup, train_pick_popup]:
+	for q in [item_popup, room_popup, outbreak_popup, save_popup, help_popup, training_popup]:
 		if q != null:
 			out.append(q)
 	for mode in bunker_popups:
@@ -661,9 +661,6 @@ func _close_topmost_popup() -> bool:
 	# 마지막에 열린 것부터 — 격리실 선택/아이템 같은 소형 팝업 우선
 	if room_popup != null and room_popup.visible:
 		room_popup.visible = false
-		return true
-	if train_pick_popup != null and train_pick_popup.visible:
-		train_pick_popup.visible = false
 		return true
 	if item_popup != null and item_popup.visible:
 		item_popup.visible = false
@@ -1354,7 +1351,6 @@ var training_popup: PanelContainer = null
 var training_summary: Label = null
 var training_cons: VBoxContainer = null
 var training_list: VBoxContainer = null
-var train_pick_popup: PanelContainer = null
 
 func _on_training_info() -> void:
 	if training_popup == null:
@@ -1362,8 +1358,6 @@ func _on_training_info() -> void:
 	_refresh_training_popup()
 	var pop: PanelContainer = training_popup
 	pop.visible = not pop.visible
-	if not pop.visible and train_pick_popup != null:
-		train_pick_popup.visible = false
 
 func _build_training_popup() -> void:
 	var popup := PanelContainer.new()
@@ -1590,50 +1584,19 @@ func _refresh_training_popup() -> void:
 		info.add_theme_color_override("font_color", tag_color)
 		row.add_child(info)
 		var vv = v
-		var pick := _make_button("교육", font_bold, 12)
-		pick.custom_minimum_size = Vector2(64, 40)
-		pick.disabled = not GameState.can_train(v)
-		pick.pressed.connect(func(): _build_training_job_picker(vv))
-		row.add_child(pick)
-
-func _build_training_job_picker(v: Dictionary) -> void:
-	if train_pick_popup != null:
-		train_pick_popup.queue_free()
-	train_pick_popup = PanelContainer.new()
-	_register_outside_close(train_pick_popup)
-	train_pick_popup.position = Vector2(1080, 430)
-	train_pick_popup.custom_minimum_size = Vector2(400, 0)
-	train_pick_popup.z_index = Z_POPUP_TOP
-	train_pick_popup.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), C_BORDER))
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 8)
-	train_pick_popup.add_child(vb)
-	var title := Label.new()
-	title.text = "%s님을 어떤 직업으로?" % v.get("name", "")
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.add_theme_font_override("font", font_bold)
-	title.add_theme_font_size_override("font_size", FONT_LG)
-	title.add_theme_color_override("font_color", C_YELLOW)
-	vb.add_child(title)
-	for job in GameState.training_choices(v):
-		var days: int = int(GameState.TRAINING_JOBS[job])
-		var btn := _make_button("%s   %d일" % [job, days], font_bold, 15)
-		btn.custom_minimum_size = Vector2(0, 44)
-		btn.disabled = GameState.training_free_slot() <= 0 or not GameState.can_train(v)
-		var job_name: String = job
-		btn.pressed.connect(func(): _on_training_job_chosen(v, job_name))
-		vb.add_child(btn)
-	add_child(train_pick_popup)
-
-func _on_training_job_chosen(v: Dictionary, job: String) -> void:
-	if train_pick_popup != null:
-		train_pick_popup.visible = false
-	if GameState.start_training(v, job):
-		_add_system_log("%s님이 %s 교육을 시작했습니다. (%d일)" % [v.name, job, int(GameState.TRAINING_JOBS[job])], C_CYAN, false)
-	else:
-		_add_system_log("%s님은 지금 교육을 보낼 수 없습니다." % v.get("name", ""), C_YELLOW, false)
-	_refresh_training_popup()
+		var can: bool = GameState.can_train(v)
+		for job in GameState.training_choices(v):
+			var days: int = int(GameState.TRAINING_JOBS[job])
+			var jb := _make_button("%s %d일" % [job, days], font_bold, 11)
+			jb.custom_minimum_size = Vector2(0, 40)
+			jb.disabled = not can
+			var job_name: String = job
+			jb.pressed.connect(func():
+				if GameState.start_training(vv, job_name):
+					_add_system_log("%s님이 %s 교육을 시작했습니다. (%d일)" % [vv.name, job_name, int(GameState.TRAINING_JOBS[job_name])], C_CYAN, false)
+					_refresh_training_popup()
+			)
+			row.add_child(jb)
 
 func _show_item_popup(iname: String, info: Dictionary) -> void:
 	if item_popup == null:
