@@ -548,6 +548,36 @@ func _on_help_toggle() -> void:
 	if help_popup == null:
 		_build_help_popup()
 	help_popup.visible = not help_popup.visible
+	if help_popup.visible:
+		_refresh_help_projection()
+
+var help_projection: Label = null
+
+func _refresh_help_projection() -> void:
+	if help_projection == null:
+		return
+	# 현재 인원이 하루를 지날 때의 자원 변동 예측 — 실제 처리 순서(start_next_day)와 동일 계산
+	var farmers: int = GameState.farmer_count()
+	var cooks: int = GameState.cook_count()
+	var nurses: int = GameState.nurse_count()
+	var doctors: int = GameState.doctor_count()
+	var mouths: int = GameState.accepted.size() + GameState.quarantined.size() + 1  # +1 = 관리자(플레이어)
+	var food_make: int = 4 * cooks
+	var food_net: int = food_make - mouths
+	var ing_net: int = 2 * farmers - cooks
+	var med_net: int = 3 * nurses
+	var cure_net: float = GameState.doctor_rate() * doctors + GameState.nurse_rate() * nurses
+	var lines: Array = ["— 하루 변동 예측 (현재 인원 %d명 기준) —" % mouths]
+	lines.append(_proj_line("식량", food_make, mouths, food_net, "요리사 %d명 조리" % cooks, "식구 %d명" % mouths))
+	lines.append(_proj_line("식재료", 2 * farmers, cooks, ing_net, "농부 %d명" % farmers, "요리사 %d명 소모" % cooks))
+	lines.append(_proj_line("의료물품", med_net, 0, med_net, "간호사 %d명" % nurses, "진단·방역은 별도 소모"))
+	lines.append("치료제 연구  +%.1f%%/일 (의사 %d·간호사 %d)" % [cure_net, doctors, nurses])
+	help_projection.text = "
+".join(lines)
+
+func _proj_line(label: String, make: int, use: int, net: int, make_desc: String, use_desc: String) -> String:
+	var sign := "+" if net >= 0 else ""
+	return "%s  +%d(%s) − %d(%s) = %s%d/일" % [label, make, make_desc, use, use_desc, sign, net]
 
 func _build_help_popup() -> void:
 	help_popup = PanelContainer.new()
@@ -587,6 +617,12 @@ func _build_help_popup() -> void:
 		["기술자", "숙소/격리실 확장 공사를 시작하는 데 필요한 인원 조건입니다. 레벨이 오를수록 더 많은 기술자가 필요합니다."],
 		["일반 노동자", "확장 공사에서 실제로 일하는 인력. 배정된 노동자 1명이 하루 1 작업량씩 진행합니다."],
 	]
+	help_projection = Label.new()
+	help_projection.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help_projection.add_theme_font_override("font", font_bold)
+	help_projection.add_theme_font_size_override("font_size", FONT_MD)
+	help_projection.add_theme_color_override("font_color", C_YELLOW)
+	body.add_child(help_projection)
 	for j in jobs:
 		var jl := Label.new()
 		jl.text = "■ " + j[0]
