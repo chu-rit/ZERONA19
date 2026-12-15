@@ -102,6 +102,7 @@ var notifications: Array = []
 var notif_unread := 0
 var endday_button: Button
 var save_popup: PanelContainer
+var help_popup: PanelContainer
 var ck_closed: Control
 var dis_title: Label
 var items_title: Label
@@ -252,6 +253,11 @@ func _ready() -> void:
 	var hpad := Control.new()
 	hpad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_child(hpad)
+	var help_button := _make_button("HELP", font_bold, 13)
+	help_button.custom_minimum_size = Vector2(70, 44)
+	help_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	help_button.pressed.connect(_on_help_toggle)
+	hb.add_child(help_button)
 	notif_button = _make_button("알림", font_bold, 13)
 	notif_button.custom_minimum_size = Vector2(90, 44)
 	notif_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -528,12 +534,80 @@ func _make_panel(alpha: float = 0.85) -> PanelContainer:
 	panel.add_theme_stylebox_override("panel", style)
 	return panel
 
+func _on_help_toggle() -> void:
+	if help_popup == null:
+		_build_help_popup()
+	help_popup.visible = not help_popup.visible
+
+func _build_help_popup() -> void:
+	help_popup = PanelContainer.new()
+	help_popup.position = Vector2(490, 110)
+	help_popup.size = Vector2(620, 620)
+	help_popup.visible = false
+	help_popup.z_index = Z_POPUP
+	help_popup.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), C_BORDER))
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	help_popup.add_child(vb)
+	var top := HBoxContainer.new()
+	vb.add_child(top)
+	var title := Label.new()
+	title.text = "HELP — 직업 정보"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_override("font", font_bold)
+	title.add_theme_font_size_override("font_size", FONT_TITLE)
+	title.add_theme_color_override("font_color", C_TEXT_BRIGHT)
+	top.add_child(title)
+	var close_btn := _make_button("X 닫기", font_regular, 14)
+	close_btn.custom_minimum_size = Vector2(90, 44)
+	close_btn.pressed.connect(func(): help_popup.visible = false)
+	top.add_child(close_btn)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(scroll)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 10)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(body)
+	var jobs := [
+		["의사", "치료제 연구의 핵심 인력. 하루마다 연구를 진행합니다 (기한이 짧을수록 1인당 진행 속도는 빨라집니다). 연구 100%가 승리 조건입니다."],
+		["간호사", "치료제 연구를 보조합니다 (의사의 30% 속도). 또한 의료물품을 하루 3개씩 생산합니다."],
+		["농부", "식재료를 하루 2개씩 생산합니다."],
+		["요리사", "식재료 1개를 식량 4개로 조리합니다 (하루, 재료가 있는 만큼). 식재료가 없으면 일을 못 합니다."],
+		["기술자", "숙소/격리실 확장 공사를 시작하는 데 필요한 인원 조건입니다. 레벨이 오를수록 더 많은 기술자가 필요합니다."],
+		["일반 노동자", "확장 공사에서 실제로 일하는 인력. 배정된 노동자 1명이 하루 1 작업량씩 진행합니다."],
+	]
+	for j in jobs:
+		var jl := Label.new()
+		jl.text = "■ " + j[0]
+		jl.add_theme_font_override("font", font_bold)
+		jl.add_theme_font_size_override("font_size", FONT_LG)
+		jl.add_theme_color_override("font_color", C_CYAN)
+		body.add_child(jl)
+		var jd := Label.new()
+		jd.text = j[1]
+		jd.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		jd.add_theme_font_override("font", font_regular)
+		jd.add_theme_font_size_override("font_size", FONT_MD)
+		jd.add_theme_color_override("font_color", C_TEXT_SOFT)
+		body.add_child(jd)
+	var note := Label.new()
+	note.text = "※ 증상이 발현했거나 배고픔 상태인 주민은 직업에 관계없이 일을 하지 못합니다.
+※ 수용자는 하루에 식량 1개를 먹습니다. 못 먹으면 배고픔, 이틀 연속이면 아사합니다."
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.add_theme_font_override("font", font_regular)
+	note.add_theme_font_size_override("font_size", FONT_SM)
+	note.add_theme_color_override("font_color", C_YELLOW)
+	body.add_child(note)
+	_register_outside_close(help_popup)
+	add_child(help_popup)
+
 var popup_backdrop: Button = null
 
 func _outside_close_popups() -> Array:
 	# 외부 클릭으로 닫히는 팝업들 — 알림 드롭다운은 자체 백드롭이 있음
 	var out: Array = []
-	for q in [item_popup, room_popup, outbreak_popup, save_popup]:
+	for q in [item_popup, room_popup, outbreak_popup, save_popup, help_popup]:
 		if q != null:
 			out.append(q)
 	for mode in bunker_popups:
@@ -587,6 +661,9 @@ func _close_topmost_popup() -> bool:
 			return true
 	if outbreak_popup != null and outbreak_popup.visible:
 		outbreak_popup.visible = false
+		return true
+	if help_popup != null and help_popup.visible:
+		help_popup.visible = false
 		return true
 	if save_popup != null and save_popup.visible:
 		save_popup.visible = false
