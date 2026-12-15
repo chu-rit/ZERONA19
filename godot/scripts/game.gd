@@ -462,6 +462,13 @@ func _ready() -> void:
 		tb.add_theme_color_override("font_color", C_BLUE)
 		var tid: String = tool_defs[i][0]
 		tb.set_meta("tool", tid)
+		var tool_tips := {
+			"thermometer": "의료물품 1 소모 — 발열(고열) 여부를 측정합니다. 무증상 감염자는 정상으로 나옵니다",
+			"bp": "의료물품 1 소모 — 탈수·구토로 인한 저혈압을 확인합니다. 긴장한 사람은 정상이어도 다소 높게 나올 수 있습니다",
+			"spo2": "의료물품 1 소모 — 호흡곤란(저산소증) 여부를 확인합니다. 무증상 감염자는 정상으로 나옵니다",
+			"magnifier": "의료물품 1 소모 — 기침·발진·충혈·식은땀·손떨림 등 겉으로 드러나는 증상을 관찰합니다",
+		}
+		tb.tooltip_text = tool_tips[tid]
 		tb.pressed.connect(func(): _on_measure(tid))
 		tools_row.add_child(tb)
 		tool_buttons.append(tb)
@@ -1173,6 +1180,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 				if occ.is_empty():
 					var dis := _make_button("방역 (의료물품 2)", font_bold, 12)
 					dis.custom_minimum_size = Vector2(150, 32)
+					dis.tooltip_text = "의료물품 2 소모 — 오염된 격리실을 방역해 다시 수용할 수 있게 합니다"
 					dis.disabled = GameState.med_supplies < 2
 					dis.pressed.connect(func():
 						if GameState.disinfect_room(room_i):
