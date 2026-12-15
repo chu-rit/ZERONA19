@@ -10,3 +10,4 @@ shot-*.png
 docs/
 __pycache__/
 *.pyc
+music/

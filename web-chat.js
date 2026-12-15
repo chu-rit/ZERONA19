@@ -11,7 +11,7 @@ const endpoint = process.env.LLM_URL || `${llmBaseUrl}/chat/completions`;
 const modelsEndpoint = endpoint.replace(/\/chat\/completions$/, '/models');
 const model = process.env.LLM_MODEL || 'local-model';
 const llmExe = process.env.LLM_EXE || 'C:\\Work\\llm\\cuda-bin\\llama-server.exe';
-const llmModelPath = process.env.LLM_MODEL_PATH || 'C:\\Work\\llm\\gemma-3-4b-it-Q4_K_M.gguf';
+const llmModelPath = process.env.LLM_MODEL_PATH || 'C:\\Work\\llm\\gemma-4-E2B-it-UD-Q4_K_XL.gguf';
 
 function requireArray(value, name) {
   if (!Array.isArray(value) || value.length === 0) throw new Error(`${name} 설정이 비어 있습니다.`);

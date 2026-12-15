@@ -6,7 +6,7 @@ const LLM_BASE_WEB := "http://127.0.0.1:3000/llm/v1"
 static func llm_base() -> String:
 	return LLM_BASE_WEB if OS.has_feature("web") else LLM_BASE_DESKTOP
 const LLM_EXE := "C:\\Work\\llm\\cuda-bin\\llama-server.exe"
-const LLM_MODEL_PATH := "C:\\Work\\llm\\Qwen3.5-4B-Q4_K_M.gguf"
+const LLM_MODEL_PATH := "C:\\Work\\llm\\gemma-4-E2B-it-UD-Q4_K_XL.gguf"
 const LLM_PORT := "8085"
 
 var config: Dictionary
@@ -274,14 +274,14 @@ const PHOTO_FAMILIES := [
 
 # 초상화별 나이대 (생성 시 설정한 나이 기준)
 const PORTRAIT_AGES := {
-	"male": {1: [18, 28], 2: [45, 58], 3: [58, 68], 4: [28, 38], 5: [38, 48], 6: [18, 28], 7: [28, 38], 8: [45, 58], 9: [18, 28], 10: [28, 35], 11: [28, 38], 12: [38, 48]},
-	"female": {1: [18, 28], 2: [38, 48], 3: [28, 38], 4: [58, 68], 5: [18, 28], 6: [28, 38], 7: [45, 58], 8: [28, 38], 9: [18, 28], 10: [24, 32], 11: [38, 48], 12: [18, 28]},
+	"male": {1: [18, 28], 2: [45, 58], 3: [58, 68], 4: [28, 38], 5: [38, 48], 6: [18, 28], 7: [28, 38], 8: [45, 58], 9: [18, 28], 10: [28, 35], 11: [28, 38], 12: [38, 48], 13: [18, 28], 14: [58, 68], 15: [28, 38], 16: [38, 48], 17: [18, 28], 18: [45, 58], 19: [28, 38], 20: [18, 28], 21: [38, 48], 22: [58, 68]},
+	"female": {1: [18, 28], 2: [38, 48], 3: [28, 38], 4: [58, 68], 5: [18, 28], 6: [28, 38], 7: [45, 58], 8: [28, 38], 9: [18, 28], 10: [24, 32], 11: [38, 48], 12: [18, 28], 13: [18, 28], 14: [45, 58], 15: [28, 38], 16: [18, 28], 17: [38, 48], 18: [58, 68], 19: [28, 38], 20: [18, 28], 21: [45, 58], 22: [28, 38]},
 }
 
 # 초상화별 성격 태그 (생성 시 설정 기준)
 const PORTRAIT_PERS := {
-	"male": {1: ["급하고 불안함"], 2: ["경계심이 많음"], 3: ["친절하지만 거리를 둠"], 4: ["경계심이 많음", "말수가 적음"], 5: ["친절하지만 거리를 둠", "급하고 불안함"], 6: ["경계심이 많음"], 7: ["말수가 적음"], 8: ["급하고 불안함"], 9: ["차분함"], 10: ["차분함"], 11: ["말수가 적음", "차분함"], 12: ["말수가 적음"]},
-	"female": {1: ["경계심이 많음"], 2: ["친절하지만 거리를 둠"], 3: ["차분함", "경계심이 많음"], 4: ["경계심이 많음"], 5: ["차분함"], 6: ["급하고 불안함"], 7: ["친절하지만 거리를 둠", "차분함"], 8: ["차분함", "말수가 적음"], 9: ["차분함"], 10: ["차분함"], 11: ["경계심이 많음", "말수가 적음"], 12: ["급하고 불안함"]},
+	"male": {1: ["급하고 불안함"], 2: ["경계심이 많음"], 3: ["친절하지만 거리를 둠"], 4: ["경계심이 많음", "말수가 적음"], 5: ["친절하지만 거리를 둠", "급하고 불안함"], 6: ["경계심이 많음"], 7: ["말수가 적음"], 8: ["급하고 불안함"], 9: ["차분함"], 10: ["차분함"], 11: ["말수가 적음", "차분함"], 12: ["말수가 적음"], 13: ["급하고 불안함"], 14: ["친절하지만 거리를 둠"], 15: ["말수가 적음"], 16: ["차분함"], 17: ["경계심이 많음"], 18: ["친절하지만 거리를 둠"], 19: ["차분함"], 20: ["급하고 불안함"], 21: ["말수가 적음"], 22: ["친절하지만 거리를 둠"]},
+	"female": {1: ["경계심이 많음"], 2: ["친절하지만 거리를 둠"], 3: ["차분함", "경계심이 많음"], 4: ["경계심이 많음"], 5: ["차분함"], 6: ["급하고 불안함"], 7: ["친절하지만 거리를 둠", "차분함"], 8: ["차분함", "말수가 적음"], 9: ["차분함"], 10: ["차분함"], 11: ["경계심이 많음", "말수가 적음"], 12: ["급하고 불안함"], 13: ["급하고 불안함"], 14: ["친절하지만 거리를 둠"], 15: ["차분함"], 16: ["경계심이 많음"], 17: ["친절하지만 거리를 둠"], 18: ["차분함"], 19: ["말수가 적음"], 20: ["경계심이 많음"], 21: ["말수가 적음"], 22: ["차분함"]},
 }
 
 func pick_portrait_for(vname: String, age: int, personality: String) -> Dictionary:
@@ -289,7 +289,7 @@ func pick_portrait_for(vname: String, age: int, personality: String) -> Dictiona
 	var gender := "female" if vname in visitor_config.names_female else "male"
 	var best: Array = []
 	var best_score := 9999.0
-	for index in range(1, 13):
+	for index in range(1, 23):
 		var band: Array = PORTRAIT_AGES[gender][index]
 		var age_score := 0.0
 		if age < band[0]:
@@ -495,6 +495,7 @@ func quarantine_visitor(room_idx: int) -> void:
 	visitor["qday"] = day
 	if not visitor.symptoms.is_empty():
 		visitor["manifested"] = true
+		_contaminate_room(room_idx)
 	elif visitor.infected:
 		var remaining: int = visitor.get("incubation_total", 0) - visitor.get("infected_days", 0)
 		visitor["onset_day"] = day + max(remaining, 1)
@@ -513,8 +514,24 @@ func release_from_quarantine(v: Dictionary) -> bool:
 func expel_from_quarantine(v: Dictionary) -> void:
 	quarantined.erase(v)
 
+func is_room_contaminated(idx: int) -> bool:
+	return idx in contaminated_rooms
+
+func disinfect_room(idx: int) -> bool:
+	if idx not in contaminated_rooms or not qroom_occupants(idx).is_empty() or med_supplies < 2:
+		return false
+	med_supplies -= 2
+	contaminated_rooms.erase(idx)
+	return true
+
+func _contaminate_room(idx: int) -> void:
+	if idx not in contaminated_rooms:
+		contaminated_rooms.append(idx)
+
 var day_report: Array = []
 var newly_manifested: Array = []
+# 오염된 격리실 인덱스 — 감염자 발현이 확인된 실. 비운 뒤 방역(의료물품 2)해야 재사용 가능
+var contaminated_rooms: Array = []
 
 func _infect_resident(u: Dictionary) -> void:
 	u.infected = true
@@ -524,6 +541,8 @@ func _infect_resident(u: Dictionary) -> void:
 func isolate_resident(v: Dictionary) -> bool:
 	var idx := -1
 	for i in range(qroom_count()):
+		if i in contaminated_rooms:
+			continue
 		if qroom_occupants(i).size() < 2:
 			idx = i
 			break
@@ -550,7 +569,10 @@ func resident_capacity() -> int:
 	return capacity() - 1
 
 func upgrade_requirement(target: String = "bunker") -> int:
-	return 3 * (bunker_level if target == "bunker" else quarantine_level)
+	# 숙소 3명·격리 4명 시작, 레벨당 +2 (숙소 3/5/7/9, 격리 4/6/8/10)
+	if target == "quarantine":
+		return 2 + 2 * quarantine_level
+	return 1 + 2 * bunker_level
 
 func can_upgrade(target: String = "bunker") -> bool:
 	var lvl: int = bunker_level if target == "bunker" else quarantine_level
@@ -570,7 +592,7 @@ var quarantine_upgraded_today := false
 func construction_cost(target := "") -> int:
 	if target == "":
 		target = construction_target
-	var base: int = 8 * (bunker_level if target == "bunker" else quarantine_level)
+	var base: int = 3 * (bunker_level if target == "bunker" else quarantine_level)
 	if target == "quarantine":
 		base = int(round(base * float(diff().quar_cost)))
 	return base
@@ -699,7 +721,8 @@ func start_next_day() -> void:
 			var labels: Array = []
 			for id in v.symptoms:
 				labels.append(symptom_label(id))
-			day_report.append("격리 %s실: %s에게 증상이 나타났습니다 (%s)" % [room_names[v.get("qroom", 0)], v.name, ", ".join(labels)])
+			_contaminate_room(v.get("qroom", 0))
+			day_report.append("격리 %s실: %s에게 증상이 나타났습니다 (%s). 해당 실은 오염되었으니 완전히 비운 뒤 방역하십시오 (의료물품 2 소모)" % [room_names[v.get("qroom", 0)], v.name, ", ".join(labels)])
 			for u in qroom_occupants(v.qroom):
 				if u != v and not u.infected:
 					u.infected = true
@@ -801,6 +824,7 @@ func start_new_game() -> void:
 	construction_active = false
 	construction_progress = 0
 	construction_laborers = 0
+	contaminated_rooms = []
 	bunker_upgraded_today = false
 	start_next_day()
 	# 새 게임으로 1일차에 진입함 — 게임 씬이 입장 연출을 한 번만 재생하도록 소비한다
@@ -842,6 +866,7 @@ func _make_save_data() -> Dictionary:
 		"bunker_level": bunker_level, "quarantine_level": quarantine_level,
 		"construction_active": construction_active, "construction_target": construction_target,
 		"construction_progress": construction_progress, "construction_laborers": construction_laborers,
+		"contaminated_rooms": contaminated_rooms.duplicate(),
 		"accepted": res_list, "quarantined": quar_list,
 		"visitor": _resident_to_save(visitor) if not visitor.is_empty() else {},
 		"starved_today": starved_today,
@@ -902,6 +927,7 @@ func load_slot(n: int) -> bool:
 	construction_target = data.get("construction_target", "bunker")
 	construction_progress = int(data.construction_progress)
 	construction_laborers = int(data.construction_laborers)
+	contaminated_rooms = data.get("contaminated_rooms", [])
 	accepted = data.accepted
 	quarantined = data.quarantined
 	# contacts는 uid로 저장되어 있음 — 같은 배열 안의 주민 객체로 다시 연결

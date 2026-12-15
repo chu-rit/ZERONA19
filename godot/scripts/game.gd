@@ -896,17 +896,30 @@ func _refresh_bunker_popup(mode: String) -> void:
 		maxed.add_theme_color_override("font_color", C_DIM)
 		cons.add_child(maxed)
 	elif GameState.construction_active and GameState.construction_target == target:
+		var cost: int = GameState.construction_cost(target)
+		var eff: int = GameState.effective_laborers()
 		var prog := Label.new()
-		prog.text = "확장 공사 진행 중  %d/%d" % [GameState.construction_progress, GameState.construction_cost(target)]
+		prog.text = "확장 공사 진행 중  Lv.%d→%d   작업량 %d/%d" % [lvl, lvl + 1, GameState.construction_progress, cost]
 		prog.add_theme_font_override("font", font_regular)
 		prog.add_theme_font_size_override("font_size", FONT_MD)
 		prog.add_theme_color_override("font_color", C_CYAN)
 		cons.add_child(prog)
+		var eta := Label.new()
+		if eff > 0:
+			var days_left := int(ceil(float(cost - GameState.construction_progress) / eff))
+			eta.text = "하루 +%d 진행  ·  완료까지 앞으로 약 %d일" % [eff, days_left]
+			eta.add_theme_color_override("font_color", C_TEXT_SOFT)
+		else:
+			eta.text = "노동자가 배정되지 않아 공사가 진행되지 않습니다!"
+			eta.add_theme_color_override("font_color", C_YELLOW)
+		eta.add_theme_font_override("font", font_regular)
+		eta.add_theme_font_size_override("font_size", FONT_SM)
+		cons.add_child(eta)
 		var lrow := HBoxContainer.new()
 		lrow.add_theme_constant_override("separation", 8)
 		cons.add_child(lrow)
 		var linfo := Label.new()
-		linfo.text = "노동자 배정: %d명 (총 %d명)" % [GameState.construction_laborers, GameState.laborer_count()]
+		linfo.text = "노동자 배정: %d명 (보유 %d명 · 1명=하루 1 작업)" % [GameState.construction_laborers, GameState.laborer_count()]
 		linfo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		linfo.add_theme_font_override("font", font_regular)
 		linfo.add_theme_font_size_override("font_size", FONT_SM)
@@ -936,7 +949,14 @@ func _refresh_bunker_popup(mode: String) -> void:
 		busy.add_theme_color_override("font_color", C_DIM)
 		cons.add_child(busy)
 	else:
-		var up := _make_button("확장 공사 시작  Lv.%d→%d   (기술자 %d/%d · 공사 %d)" % [lvl, lvl + 1, GameState.tech_count(), GameState.upgrade_requirement(target), GameState.construction_cost(target)], font_bold, 13)
+		var req := Label.new()
+		req.text = "Lv.%d→%d 확장 조건: 건강한 기술자 %d/%d명 · 필요 작업량 %d (노동자 1명이 하루 1씩 진행)" % [lvl, lvl + 1, GameState.tech_count(), GameState.upgrade_requirement(target), GameState.construction_cost(target)]
+		req.add_theme_font_override("font", font_regular)
+		req.add_theme_font_size_override("font_size", FONT_SM)
+		req.add_theme_color_override("font_color", C_TEXT_SOFT if GameState.can_upgrade(target) else C_YELLOW)
+		req.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		cons.add_child(req)
+		var up := _make_button("확장 공사 시작하기" if GameState.can_upgrade(target) else "기술자가 부족해 시작할 수 없습니다", font_bold, 13)
 		up.custom_minimum_size = Vector2(0, 36)
 		up.disabled = not GameState.can_upgrade(target)
 		up.pressed.connect(func():
@@ -977,12 +997,38 @@ func _refresh_bunker_popup(mode: String) -> void:
 		var room_names := ["A", "B", "C", "D", "E", "F"]
 		for i in range(GameState.qroom_count()):
 			var occ: Array = GameState.qroom_occupants(i)
+			var contaminated: bool = GameState.is_room_contaminated(i)
+			var hrow := HBoxContainer.new()
+			hrow.add_theme_constant_override("separation", 8)
+			list.add_child(hrow)
 			var head := Label.new()
-			head.text = "— %s실   %d/2 —" % [room_names[i], occ.size()]
+			head.text = "— %s실   %d/2%s —" % [room_names[i], occ.size(), "   ※ 오염됨" if contaminated else ""]
+			head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			head.add_theme_font_override("font", font_bold)
 			head.add_theme_font_size_override("font_size", FONT_MD)
-			head.add_theme_color_override("font_color", C_YELLOW)
-			list.add_child(head)
+			head.add_theme_color_override("font_color", C_RED if contaminated else C_YELLOW)
+			hrow.add_child(head)
+			if contaminated:
+				var room_i := i
+				if occ.is_empty():
+					var dis := _make_button("방역 (의료물품 2)", font_bold, 12)
+					dis.custom_minimum_size = Vector2(150, 32)
+					dis.disabled = GameState.med_supplies < 2
+					dis.pressed.connect(func():
+						if GameState.disinfect_room(room_i):
+							_add_system_log("격리 %s실 방역을 완료했습니다. (의료물품 -2)" % room_names[room_i], C_TEXT_SOFT, false)
+							_refresh_bunker_popup("quarantine")
+							_refresh_day()
+					)
+					hrow.add_child(dis)
+				else:
+					var note := Label.new()
+					note.text = "비운 뒤 방역 가능"
+					note.add_theme_font_override("font", font_regular)
+					note.add_theme_font_size_override("font_size", FONT_SM)
+					note.add_theme_color_override("font_color", C_DIM)
+					note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+					hrow.add_child(note)
 			for v in occ:
 				var row := _zebra_row(list)
 				var info := Label.new()
@@ -1431,9 +1477,10 @@ func _build_room_picker() -> void:
 	var room_names := ["A", "B", "C", "D", "E", "F"]
 	for i in range(GameState.qroom_count()):
 		var occ: int = GameState.qroom_occupants(i).size()
-		var btn := _make_button("%s실   %d/2" % [room_names[i], occ], font_bold, 15)
+		var contaminated: bool = GameState.is_room_contaminated(i)
+		var btn := _make_button("%s실   %d/2%s" % [room_names[i], occ, "   ※ 오염됨 — 방역 필요" if contaminated else ""], font_bold, 15)
 		btn.custom_minimum_size = Vector2(0, 44)
-		btn.disabled = occ >= 2
+		btn.disabled = occ >= 2 or contaminated
 		var idx := i
 		btn.pressed.connect(func(): _on_room_chosen(idx))
 		vb.add_child(btn)
@@ -1453,7 +1500,7 @@ func _on_room_chosen(idx: int) -> void:
 		var labels: Array = []
 		for id in qv.symptoms:
 			labels.append(GameState.symptom_label(id))
-		_add_system_log("격리 %s실: %s에게 증상이 나타나 있습니다 (%s)" % [room_names[qv.get("qroom", 0)], qv.name, ", ".join(labels)], C_RED_SOFT, false)
+		_add_system_log("격리 %s실: %s에게 증상이 나타나 있습니다 (%s). 해당 실은 오염되었으니 완전히 비운 뒤 방역하십시오 (의료물품 2 소모)" % [room_names[qv.get("qroom", 0)], qv.name, ", ".join(labels)], C_RED_SOFT, false)
 	if day_over:
 		_show_next_button(true)
 	else:
