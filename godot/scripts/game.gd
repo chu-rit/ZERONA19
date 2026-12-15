@@ -615,6 +615,7 @@ func _build_help_popup() -> void:
 	help_projection.add_theme_font_override("font", font_bold)
 	help_projection.add_theme_font_size_override("font_size", FONT_MD)
 	help_projection.add_theme_color_override("font_color", C_YELLOW)
+	help_projection.add_theme_constant_override("line_spacing", -6)
 	body.add_child(help_projection)
 	for j in jobs:
 		var block := VBoxContainer.new()
@@ -643,6 +644,7 @@ func _build_help_popup() -> void:
 	note.add_theme_font_override("font", font_regular)
 	note.add_theme_font_size_override("font_size", FONT_SM)
 	note.add_theme_color_override("font_color", C_YELLOW)
+	note.add_theme_constant_override("line_spacing", -4)
 	body.add_child(note)
 	_register_outside_close(help_popup)
 	add_child(help_popup)
