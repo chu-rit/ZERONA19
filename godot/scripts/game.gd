@@ -115,6 +115,8 @@ var base_view: Control
 var base_dorm: TextureRect
 var base_quar: TextureRect
 var base_gate: TextureRect
+var base_dorm_tarp: TextureRect
+var base_quar_tarp: TextureRect
 var base_dorm_tag: Label
 var base_quar_tag: Label
 var llm_probe: HTTPRequest
@@ -718,6 +720,21 @@ func _build_base_view() -> void:
 	base_quar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	base_quar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	base_view.add_child(base_quar)
+	# 공사 가림막 — 공사 중인 건물을 덮음
+	base_dorm_tarp = TextureRect.new()
+	base_dorm_tarp.texture = load("res://assets/base/construction.png")
+	base_dorm_tarp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	base_dorm_tarp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	base_dorm_tarp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	base_dorm_tarp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	base_view.add_child(base_dorm_tarp)
+	base_quar_tarp = TextureRect.new()
+	base_quar_tarp.texture = load("res://assets/base/construction.png")
+	base_quar_tarp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	base_quar_tarp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	base_quar_tarp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	base_quar_tarp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	base_view.add_child(base_quar_tarp)
 	# 경비실(검문소 건물) — bg에서 추출한 동일 픽셀 오버레이, 호버 하이라이트용
 	base_gate = TextureRect.new()
 	base_gate.texture = load("res://assets/base/keyed/checkpoint.png")
@@ -820,6 +837,22 @@ func _refresh_base_view() -> void:
 	base_quar.position = Vector2(1150 - quar_w / 2.0, 465 - qh)
 	base_dorm_tag.text = "숙소 Lv.%d" % GameState.bunker_level
 	base_quar_tag.text = "격리실 Lv.%d" % GameState.quarantine_level
+	# 공사 가림막 — 공사 대상 건물만 표시. 비계가 삐져나오는 그림이라 폭 약간 여유
+	var tarp_ratio: float = 424.0 / 620.0
+	var dorm_under: bool = GameState.construction_active and GameState.construction_target == "bunker"
+	base_dorm_tarp.visible = dorm_under
+	if dorm_under:
+		var tw := dorm_w * 1.25
+		base_dorm_tarp.size = Vector2(tw, tw * tarp_ratio)
+		base_dorm_tarp.position = Vector2(450 - tw / 2.0, 455 - base_dorm_tarp.size.y)
+		base_dorm_tag.text += " (공사 중)"
+	var quar_under: bool = GameState.construction_active and GameState.construction_target == "quarantine"
+	base_quar_tarp.visible = quar_under
+	if quar_under:
+		var tw2 := quar_w * 1.25
+		base_quar_tarp.size = Vector2(tw2, tw2 * tarp_ratio)
+		base_quar_tarp.position = Vector2(1150 - tw2 / 2.0, 465 - base_quar_tarp.size.y)
+		base_quar_tag.text += " (공사 중)"
 
 func _on_bunker_info(mode: String) -> void:
 	if not bunker_popups.has(mode):
@@ -970,6 +1003,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 		up.pressed.connect(func():
 			GameState.start_construction(target)
 			_refresh_bunker_popup(mode)
+			_refresh_base_view()
 			_refresh_day()
 		)
 		cons.add_child(up)
