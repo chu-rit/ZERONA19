@@ -1587,8 +1587,9 @@ func _refresh_training_popup() -> void:
 		var can: bool = GameState.can_train(v)
 		for job in GameState.training_choices(v):
 			var days: int = int(GameState.TRAINING_JOBS[job])
-			var jb := _make_button("%s %s" % ["노동자" if job == "일반 노동자" else job, "즉시" if days <= 0 else "%d일" % days], font_bold, 11)
+			var jb := _make_button("노동자" if job == "일반 노동자" else job, font_bold, 11)
 			jb.custom_minimum_size = Vector2(0, 40)
+			jb.tooltip_text = "즉시 전환 — 훈련 자리 불필요" if days <= 0 else "%s 교육 — %d일 소요, 교육 중 본래 일을 못 함" % [job, days]
 			jb.disabled = not can and days > 0
 			var job_name: String = job
 			jb.pressed.connect(func():
