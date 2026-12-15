@@ -999,13 +999,14 @@ func _refresh_base_view() -> void:
 	base_dorm_tag.text = "숙소 Lv.%d" % GameState.bunker_level
 	base_quar_tag.text = "격리실 Lv.%d" % GameState.quarantine_level
 	# 교육 시설 — 세 번째 부지(중심 x=936, 바닥 y=706)에 레벨별로 비례 확대
-	base_train.texture = load("res://assets/base/training-lv%d.png" % GameState.training_level)
-	var train_w := 230.0 + GameState.training_level * 33.0
-	var ratio_t: float = train_w / base_train.texture.get_width()
-	var th: float = base_train.texture.get_height() * ratio_t
-	base_train.size = Vector2(train_w, th)
-	base_train.position = Vector2(936 - train_w / 2.0, 706 - th)
 	base_train_tag.text = "교육 시설 Lv.%d" % GameState.training_level
+	base_train.texture = load("res://assets/base/training-lv%d.png" % GameState.training_level)
+	var train_w := 280.0 + GameState.training_level * 23.0
+	if base_train.texture != null:
+		var ratio_t: float = train_w / base_train.texture.get_width()
+		var th: float = base_train.texture.get_height() * ratio_t
+		base_train.size = Vector2(train_w, th)
+		base_train.position = Vector2(936 - train_w / 2.0, 706 - th)
 	# 공사 가림막 — 공사 대상 건물만 표시. 비계가 삐져나오는 그림이라 폭 약간 여유
 	var tarp_ratio: float = 424.0 / 620.0
 	var dorm_under: bool = GameState.construction_active and GameState.construction_target == "bunker"
