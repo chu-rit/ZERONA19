@@ -1371,6 +1371,15 @@ func _endday_tooltip() -> String:
 • " + "
 • ".join(todo)
 
+func _check_resource_risk() -> void:
+	# 고갈 위험 사전 경고 — 같은 문구는 같은 날 중복 등록되지 않음
+	if GameState.ingredients <= 7:
+		_add_system_log("고갈 위험 — 식재료가 7개 이하입니다. 농부가 하루 2개씩 생산합니다.", Color(0.95, 0.75, 0.4), false)
+	if GameState.food <= 10:
+		_add_system_log("고갈 위험 — 식량이 10개 이하입니다. 요리사는 식재료 1개를 식량 4개로 조리합니다.", Color(0.95, 0.75, 0.4), false)
+	if GameState.med_supplies <= 10:
+		_add_system_log("고갈 위험 — 의료물품이 10개 이하입니다. 간호사가 하루 3개씩 생산합니다.", Color(0.95, 0.75, 0.4), false)
+
 func _refresh_day() -> void:
 	day_label.text = "%d일차  ·  생존자 %d/%d" % [GameState.day, mini(GameState.visitors_done + 1, GameState.visitors_total), GameState.visitors_total]
 	var left := maxi(0, GameState.deadline_days() - GameState.day)
@@ -1387,6 +1396,7 @@ func _refresh_day() -> void:
 		cons_label.visible = true
 	else:
 		cons_label.visible = false
+	_check_resource_risk()
 	accept_button.disabled = GameState.decision_made or GameState.accepted.size() >= GameState.resident_capacity()
 	quarantine_button.disabled = GameState.decision_made or GameState.quarantined.size() >= GameState.quarantine_capacity()
 	endday_button.modulate = Color(1, 1, 1) if _day_work_done() else Color(0.42, 0.45, 0.42)
@@ -1934,7 +1944,7 @@ func _add_system_log(text: String, color: Color, in_chat: bool = true) -> void:
 		return
 	# 카테고리: 증상 발현은 격리/퇴출 행동이 필요하니 중요, 아사는 경고, 나머지는 정보
 	var cat := "정보"
-	if "증상" in text or "찾아왔습니다" in text or "식량 부족" in text:
+	if "증상" in text or "찾아왔습니다" in text or "식량 부족" in text or "고갈 위험" in text:
 		cat = "중요"
 	notifications.append({"day": GameState.day, "text": text, "color": color, "cat": cat})
 	if notifications.size() > 60:
