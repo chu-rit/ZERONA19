@@ -626,6 +626,7 @@ func _outside_close_popups() -> Array:
 
 func _register_outside_close(q: Control) -> void:
 	q.visibility_changed.connect(_update_popup_backdrop)
+	q.tree_entered.connect(_update_popup_backdrop)
 
 func _update_popup_backdrop() -> void:
 	if popup_backdrop == null:
@@ -640,15 +641,20 @@ func _update_popup_backdrop() -> void:
 			for q in _outside_close_popups():
 				q.visible = false
 		)
+	# 열려 있는 팝업 중 트리 최하단을 찾는다 — 백드롭은 그 아래에 둬야 모든 팝업이 클릭 가능
 	var anchor_popup: Control = null
+	var best := 1 << 30
 	for q in _outside_close_popups():
-		if q.visible:
-			anchor_popup = q
+		if q != null and is_instance_valid(q) and q.visible and q.get_parent() == self:
+			var idx: int = q.get_index()
+			if idx < best:
+				best = idx
+				anchor_popup = q
 	if anchor_popup == null:
 		popup_backdrop.visible = false
 		return
 	popup_backdrop.visible = true
-	# GUI picking은 트리 순서 — 팝업 바로 아래에 두어 팝업만 클릭 가능하게
+	# GUI picking은 트리 순서 — 가장 아래 팝업보다도 아래에 두어 모든 팝업이 클릭 가능하게
 	move_child(popup_backdrop, anchor_popup.get_index())
 
 func _close_topmost_popup() -> bool:
