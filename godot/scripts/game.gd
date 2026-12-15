@@ -181,7 +181,7 @@ func _ready() -> void:
 
 	# 자원 아이콘 (식량/식재료/의료물품)
 	var res_tips := {
-		"res-food": "식량 — 관리자 포함 1인당 하루 1 소비. 부족하면 주민이 굶어 죽습니다",
+		"res-food": "식량 — 관리자 포함 1인당 하루 1 소비. 부족하면 배고픔(일 못함), 이틀 연속 못 먹으면 아사합니다",
 		"res-ingredient": "식재료 — 요리사 1명이 하루 1개를 소비해 식량 4 생산. 농부 1명이 하루 2 생산",
 		"res-medsupply": "의료물품 — 진단 도구 1회 사용 시 1 소모. 간호사 1명이 하루 3 생산",
 	}
@@ -1079,6 +1079,9 @@ func _refresh_bunker_popup(mode: String) -> void:
 				if v.get("manifested", false):
 					status = "증상 발현"
 					status_color = C_RED
+				elif v.get("hungry", false):
+					status = "배고픔"
+					status_color = C_YELLOW
 				else:
 					var observed: int = GameState.day - v.get("qday", GameState.day)
 					if observed > int(GameState.disease.incubationDays.max):
@@ -1130,6 +1133,9 @@ func _refresh_bunker_popup(mode: String) -> void:
 		if v.get("manifested", false):
 			tag = "   [증상 발현]"
 			tag_color = C_RED
+		elif v.get("hungry", false):
+			tag = "   [배고픔]"
+			tag_color = C_YELLOW
 		info.text = "%s   %d세   %s%s" % [v.name, v.age, v.job, tag]
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.add_theme_font_override("font", font_regular)
@@ -1276,8 +1282,6 @@ func _announce_day() -> void:
 		notifications.append({"day": GameState.day, "text": "자원 보고 — " + GameState.last_day_report, "color": C_TEXT_SOFT, "cat": "정보"})
 	_refresh_notif_button()
 	_add_system_log("— %d일차 —" % GameState.day, Color(0.95, 0.85, 0.4))
-	if GameState.starved_today > 0:
-		_add_system_log("식량 부족으로 수용자 %d명이 아사했습니다." % GameState.starved_today, C_RED, false)
 	if GameState.bunker_upgraded_today:
 		_add_system_log("벙커 확장 공사 완료 — 수용 용량이 %d명으로 늘었습니다." % GameState.capacity(), C_CYAN, false)
 	for line in GameState.day_report:
@@ -1807,10 +1811,8 @@ func _add_system_log(text: String, color: Color, in_chat: bool = true) -> void:
 		return
 	# 카테고리: 증상 발현은 격리/퇴출 행동이 필요하니 중요, 아사는 경고, 나머지는 정보
 	var cat := "정보"
-	if "증상" in text or "찾아왔습니다" in text:
+	if "증상" in text or "찾아왔습니다" in text or "식량 부족" in text:
 		cat = "중요"
-	elif "아사" in text:
-		cat = "경고"
 	notifications.append({"day": GameState.day, "text": text, "color": color, "cat": cat})
 	if notifications.size() > 60:
 		notifications.pop_front()

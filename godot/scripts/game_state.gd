@@ -462,19 +462,19 @@ var tools_used: Array = []
 var starved_today := 0
 
 func doctor_count() -> int:
-	return accepted.filter(func(v): return v.job == "의사" and not v.get("manifested", false)).size()
+	return accepted.filter(func(v): return v.job == "의사" and not v.get("manifested", false) and not v.get("hungry", false)).size()
 
 func cook_count() -> int:
-	return accepted.filter(func(v): return v.job == "요리사" and not v.get("manifested", false)).size()
+	return accepted.filter(func(v): return v.job == "요리사" and not v.get("manifested", false) and not v.get("hungry", false)).size()
 
 func farmer_count() -> int:
-	return accepted.filter(func(v): return v.job == "농부" and not v.get("manifested", false)).size()
+	return accepted.filter(func(v): return v.job == "농부" and not v.get("manifested", false) and not v.get("hungry", false)).size()
 
 func nurse_count() -> int:
-	return accepted.filter(func(v): return v.job == "간호사" and not v.get("manifested", false)).size()
+	return accepted.filter(func(v): return v.job == "간호사" and not v.get("manifested", false) and not v.get("hungry", false)).size()
 
 func tech_count() -> int:
-	return accepted.filter(func(v): return v.job == "기술자" and not v.get("manifested", false)).size()
+	return accepted.filter(func(v): return v.job == "기술자" and not v.get("manifested", false) and not v.get("hungry", false)).size()
 
 var bunker_level := 1
 var quarantine_level := 1
@@ -582,7 +582,7 @@ func can_upgrade(target: String = "bunker") -> bool:
 	return lvl < 5 and tech_count() >= upgrade_requirement(target)
 
 func laborer_count() -> int:
-	return accepted.filter(func(v): return v.job == "일반 노동자" and not v.get("manifested", false)).size()
+	return accepted.filter(func(v): return v.job == "일반 노동자" and not v.get("manifested", false) and not v.get("hungry", false)).size()
 
 # 확장 공사: 노동자 1명이 하루에 공사 1 진행, 비용을 채우면 레벨업
 var construction_active := false
@@ -682,18 +682,26 @@ func start_next_day() -> void:
 			break
 		ingredients -= 1
 		food += 4
-	# 인구: 1인당 식량 1 소비, 못 먹은 사람은 아사 (격리자도 먹는다)
-	# 관리자(플레이어)도 1 소비 — 관리자가 먼저 먹는다
+	# 인구: 1인당 식량 1 소비 (격리자도 먹는다) — 관리자가 먼저 먹는다
+	# 못 먹으면 배고픔 상태(일 못함). 배고픈 상태에서 또 못 먹으면 아사
 	if food > 0:
 		food -= 1
 	starved_today = 0
 	var starved_list: Array = []
+	var hungry_names: Array = []
+	var recovered_names: Array = []
 	for v in accepted + quarantined:
 		if food > 0:
 			food -= 1
-		else:
+			if v.get("hungry", false):
+				v["hungry"] = false
+				recovered_names.append(v.name)
+		elif v.get("hungry", false):
 			starved_today += 1
 			starved_list.append(v)
+		else:
+			v["hungry"] = true
+			hungry_names.append(v.name)
 	for v in starved_list:
 		accepted.erase(v)
 		quarantined.erase(v)
@@ -712,6 +720,15 @@ func start_next_day() -> void:
 			construction_laborers = 0
 	# 격리 진행: 잠복기가 지난 감염자는 증상 발현, 같은 실 사람은 그 시점에 이미 감염
 	day_report = []
+	if not hungry_names.is_empty():
+		day_report.append("식량 부족 — %s: 배고픔 상태입니다. 일을 하지 못하며, 내일도 못 먹으면 아사합니다." % ", ".join(hungry_names))
+	if starved_today > 0:
+		var starved_names: Array = []
+		for sv in starved_list:
+			starved_names.append(sv.name)
+		day_report.append("식량 부족 — %s: 아사했습니다." % ", ".join(starved_names))
+	if not recovered_names.is_empty():
+		day_report.append("%s: 식사를 하고 배고픔에서 회복했습니다." % ", ".join(recovered_names))
 	for v in quarantined:
 		if v.infected and not v.get("manifested", false) and day >= v.get("onset_day", 99999):
 			v["manifested"] = true
