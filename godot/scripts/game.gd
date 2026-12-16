@@ -106,7 +106,9 @@ var notif_button: Button
 var notif_badge: Label
 var bg_rect: TextureRect
 var base_bg_rect: TextureRect
-var base_rain_particles: CPUParticles2D
+var base_rain_frames: Array[Texture2D] = []
+var base_rain_index := 0
+var base_rain_timer := 0.0
 var base_rain_applied := false
 var notif_popup: PanelContainer = null
 var notif_list: VBoxContainer = null
@@ -1262,27 +1264,9 @@ func _build_base_view() -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	base_view.add_child(dim)
-	# 호우 빗줄기: 벙커 배경 위, 건물 아래에만 표시
-	base_rain_particles = CPUParticles2D.new()
-	base_rain_particles.amount = 420
-	base_rain_particles.lifetime = 0.7
-	base_rain_particles.preprocess = 0.7
-	base_rain_particles.position = Vector2(800, -20)
-	base_rain_particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	base_rain_particles.emission_rect_extents = Vector2(850, 10)
-	base_rain_particles.direction = Vector2(-0.18, 1)
-	base_rain_particles.spread = 4.0
-	base_rain_particles.gravity = Vector2.ZERO
-	base_rain_particles.initial_velocity_min = 950.0
-	base_rain_particles.initial_velocity_max = 1250.0
-	base_rain_particles.scale_amount_min = 0.7
-	base_rain_particles.scale_amount_max = 1.3
-	base_rain_particles.color = Color(0.65, 0.8, 0.95, 0.4)
-	var rain_img := Image.create(2, 18, false, Image.FORMAT_RGBA8)
-	rain_img.fill(Color(1, 1, 1, 0.9))
-	base_rain_particles.texture = ImageTexture.create_from_image(rain_img)
-	base_rain_particles.visible = false
-	base_view.add_child(base_rain_particles)
+	# 호우 비 프레임 (타이틀과 같은 프레임 애니메이션 방식)
+	for i in range(1, 13):
+		base_rain_frames.append(load("res://assets/base/rain/base-rain-%d.webp" % i))
 	# 건물 스프라이트
 	base_dorm = TextureRect.new()
 	base_dorm.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -3084,14 +3068,18 @@ var _shot_elapsed := 0.0
 var _autochat_sent := false
 
 func _process(delta: float) -> void:
-	# 호우: 벙커 배경을 젖은 버전으로 교체 + 배경 빗줄기
-	if base_bg_rect != null:
-		var raining: bool = GameState.is_raining()
-		if raining != base_rain_applied:
-			base_rain_applied = raining
-			base_bg_rect.texture = load("res://assets/base/base-bg-rain.png" if raining else "res://assets/base/base-bg-empty.png")
-			if base_rain_particles != null:
-				base_rain_particles.visible = raining
+	# 호우: 벙커 배경을 젖은 비 프레임 애니메이션으로 교체
+	if base_bg_rect != null and not base_rain_frames.is_empty():
+		if GameState.is_raining():
+			base_rain_applied = true
+			base_rain_timer += delta
+			if base_rain_timer >= 0.09:
+				base_rain_timer -= 0.09
+				base_rain_index = (base_rain_index + 1) % base_rain_frames.size()
+				base_bg_rect.texture = base_rain_frames[base_rain_index]
+		elif base_rain_applied:
+			base_rain_applied = false
+			base_bg_rect.texture = load("res://assets/base/base-bg-empty.png")
 	if "--autochat" in OS.get_cmdline_args() and not _autochat_sent and _shot_elapsed > 1.0:
 		_autochat_sent = true
 		_on_send("어디서 오셨나요?")
