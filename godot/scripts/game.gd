@@ -843,14 +843,10 @@ func _refresh_help_projection() -> void:
 const C_ACCENT: Color = Color(0.24, 0.78, 0.72)
 const C_TITLE_BG: Color = Color(0.05, 0.16, 0.15, 0.95)
 
-func _title_bar(parent: VBoxContainer, title_text: String, on_close: Callable, accent: Color = C_ACCENT, stripe_on: bool = true, framed: bool = true) -> Label:
+func _title_bar(parent: VBoxContainer, title_text: String, on_close: Callable, accent: Color = C_ACCENT, stripe_on: bool = true) -> Label:
 	var bar := PanelContainer.new()
 	var st := StyleBoxFlat.new()
-	if framed:
-		st.bg_color = C_TITLE_BG
-	else:
-		st.bg_color = Color(0, 0, 0, 0)
-	# 밑줄은 프레임 여부와 무관하게 — 제목과 내용 사이 구분선
+	st.bg_color = C_TITLE_BG
 	st.border_color = accent
 	st.border_width_bottom = 2
 	st.content_margin_left = 12
@@ -2109,7 +2105,7 @@ func _check_resource_risk() -> void:
 		_add_system_log("고갈 위험 — 의료물품이 10개 이하입니다. 간호사가 하루 3개씩 생산합니다.", Color(0.95, 0.75, 0.4), false)
 
 func _refresh_day() -> void:
-	day_label.text = "%d일차  ·  생존자 %d/%d" % [GameState.day, mini(GameState.visitors_done + 1, GameState.visitors_total), GameState.visitors_total]
+	day_label.text = "%d일차  ·  생존자 %d/%d  ·  %s" % [GameState.day, mini(GameState.visitors_done + 1, GameState.visitors_total), GameState.visitors_total, "🌧 호우" if GameState.is_raining() else "☀ 맑음"]
 	var left := maxi(0, GameState.deadline_days() - GameState.day)
 	deadline_label.text = "D-%d" % left
 	deadline_label.add_theme_color_override("font_color", Color(0.95, 0.45, 0.4) if left <= 20 else C_AMBER)
@@ -2135,7 +2131,7 @@ func _refresh_day() -> void:
 func _announce_day() -> void:
 	notifications.clear()
 	if GameState.last_day_report != "":
-		notifications.append({"day": GameState.day, "text": GameState.last_day_report, "cat": "정보", "caption": "자원 보고"})
+		notifications.append({"day": GameState.day, "text": "자원 보고 — " + GameState.last_day_report, "color": C_TEXT_SOFT, "cat": "정보"})
 	_refresh_notif_button()
 	_add_system_log("— %d일차 —" % GameState.day, Color(0.95, 0.85, 0.4))
 	if GameState.bunker_upgraded_today:
@@ -2145,6 +2141,8 @@ func _announce_day() -> void:
 	for line in GameState.day_report:
 		var report_color: Color = C_CYAN if "교육을 마쳤습니다" in line else (C_RED_SOFT if "증상" in line else Color(0.95, 0.75, 0.5))
 		_add_system_log(line, report_color, false)
+	if GameState.is_raining():
+		_add_system_log("🌧 호우가 내리고 있습니다. 찾아오는 생존자가 줄고, 비에 젖은 방문자는 일반 질환 증상이 더 잘 나타납니다. 농부 식재료 생산 +1.", Color(0.65, 0.8, 0.95))
 	_add_system_log("오늘은 %d명의 생존자가 찾아왔습니다." % GameState.visitors_total, Color(0.8, 0.95, 0.8))
 
 var outbreak_popup: PanelContainer = null
@@ -2490,6 +2488,13 @@ func _on_notif_toggle() -> void:
 		_build_notif_popup()
 	if not notif_popup.visible:
 		_refresh_notif_popup()
+		# 레이아웃 완료 후 실제 렌더링 높이로 스냅 (자동줄바꿈 라벨은 사전 측정 불가)
+		notif_popup.visible = true
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var real_h: float = notif_list.size.y + 24
+		notif_popup.offset_bottom = 52 + clampf(real_h, 80, 470)
+		notif_popup.visible = false
 	notif_popup.visible = not notif_popup.visible
 	if notif_backdrop != null:
 		notif_backdrop.visible = notif_popup.visible
@@ -2520,7 +2525,7 @@ func _build_notif_popup() -> void:
 	notif_popup.offset_left = -460
 	notif_popup.offset_right = -10
 	notif_popup.offset_top = 92
-	notif_popup.offset_bottom = 580
+	notif_popup.offset_bottom = 520
 	notif_popup.visible = false
 	notif_popup.z_index = Z_DROPDOWN
 	notif_popup.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), C_BORDER))
@@ -2531,7 +2536,7 @@ func _build_notif_popup() -> void:
 		notif_popup.visible = false
 		notif_backdrop.visible = false
 		_refresh_notif_button()
-	, C_ACCENT, false, false)
+	, C_ACCENT, false)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -2585,20 +2590,10 @@ func _refresh_notif_popup() -> void:
 		cv.add_child(pad_bottom)
 		notif_list.add_child(card)
 		return
-	# 모바일 알림 스타일 — 알림당 둥근 카드 하나. 중요→경고→정보 순, 같은 등급 안에서는 최신 순
-	var rank := {"중요": 0, "경고": 1, "정보": 2}
-	var order: Array = range(notifications.size())
-	order.sort_custom(func(a, b):
-		var ra: int = rank.get(notifications[a].get("cat", "정보"), 2)
-		var rb: int = rank.get(notifications[b].get("cat", "정보"), 2)
-		if ra != rb:
-			return ra < rb
-		return a > b
-	)
-	for i in order:
+	# 모바일 알림 스타일 — 알림당 둥근 카드 하나
+	for i in range(notifications.size() - 1, -1, -1):
 		var n: Dictionary = notifications[i]
-		var cat: String = n.get("cat", "정보")
-		var important: bool = cat == "중요"
+		var important: bool = n.get("cat", "정보") == "중요"
 		var card := PanelContainer.new()
 		var cs := StyleBoxFlat.new()
 		# 중요 알림은 붉은 띠 — 어두운 붉은 배경 + 굵은 빨간 강조선
@@ -2608,24 +2603,21 @@ func _refresh_notif_popup() -> void:
 		cs.content_margin_right = 12
 		cs.content_margin_top = 9
 		cs.content_margin_bottom = 9
-		# 왼쪽 강조선 — 등급에서 도출: 중요 빨강 / 경고 주황 / 정보 어두운 회녹색
-		cs.border_color = C_RED_SOFT if important else (C_AMBER if cat == "경고" else Color(0.35, 0.45, 0.4))
+		# 왼쪽 강조선 — 중요는 빨강 고정, 나머지는 심각도 색상
+		cs.border_color = C_RED_SOFT if important else n.color
 		cs.border_width_left = 5 if important else 3
 		card.add_theme_stylebox_override("panel", cs)
 		notif_list.add_child(card)
 		var cv := VBoxContainer.new()
 		cv.add_theme_constant_override("separation", 2)
 		card.add_child(cv)
-		# 헤더 줄 — 캡션이 있으면 캡션, 없으면 등급(중요/경고). 둘 다 없으면(정보+무캡션) 생략
-		var cap: String = n.get("caption", "")
-		var head := cap if cap != "" else (cat if cat != "정보" else "")
-		if head != "":
+		var cat: String = n.get("cat", "정보")
+		if cat != "정보":
 			var tag := Label.new()
-			tag.text = head
+			tag.text = cat
 			tag.add_theme_font_override("font", font_bold)
-			tag.add_theme_font_size_override("font_size", FONT_SM)
-			var head_color := C_RED_SOFT if cat == "중요" else (C_AMBER if cat == "경고" else C_TEXT_SOFT)
-			tag.add_theme_color_override("font_color", head_color)
+			tag.add_theme_font_size_override("font_size", FONT_XS)
+			tag.add_theme_color_override("font_color", C_RED_SOFT if cat == "중요" else C_AMBER)
 			cv.add_child(tag)
 		var item := Label.new()
 		item.text = n.text
@@ -2644,7 +2636,7 @@ func _clear_notifications_for(v: Dictionary) -> void:
 		if notif_popup != null and notif_popup.visible:
 			_refresh_notif_popup()
 
-func _add_system_log(text: String, color: Color, in_chat: bool = true, force_cat: String = "", caption: String = "") -> void:
+func _add_system_log(text: String, color: Color, in_chat: bool = true) -> void:
 	if in_chat:
 		var row := HBoxContainer.new()
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2677,26 +2669,13 @@ func _add_system_log(text: String, color: Color, in_chat: bool = true, force_cat
 		await get_tree().process_frame
 		chat_scroll.scroll_vertical = chat_scroll.get_v_scroll_bar().max_value
 	# 알림 기록 — 드롭다운이 닫혀 있으면 미확인 카운트 증가
-	if text.begins_with("— "):
+	if text.begins_with("— ") or notifications.any(func(n): return n.text == text and n.day == GameState.day):
 		return
-	# 캡션 분리 — 명시되지 않으면 "캡션 — 본문" 형식의 앞부분을 캡션으로
-	var body := text
-	if caption == "" and " — " in text:
-		var cut: int = text.find(" — ")
-		caption = text.substr(0, cut)
-		body = text.substr(cut + 3)
-	if notifications.any(func(n): return n.text == body and n.day == GameState.day):
-		return
-	# 카테고리 — 중요: 지금 행동이 필요한 것(격리/심사/생산 조치) / 경고: 이미 벌어진 나쁜 일 / 정보: 단순 기록
-	# 아사 문구는 "식량 부족"을 포함하니 중요보다 먼저 판정해야 한다
-	var cat := force_cat
-	if cat == "":
-		cat = "정보"
-		if "아사했습니다" in text:
-			cat = "경고"
-		elif "증상" in text or "찾아왔습니다" in text or "식량 부족" in text or "고갈 위험" in text or "감염되었을 가능성" in text:
-			cat = "중요"
-	notifications.append({"day": GameState.day, "text": body, "cat": cat, "caption": caption})
+	# 카테고리: 증상 발현은 격리/퇴출 행동이 필요하니 중요, 아사는 경고, 나머지는 정보
+	var cat := "정보"
+	if "증상" in text or "찾아왔습니다" in text or "식량 부족" in text or "고갈 위험" in text:
+		cat = "중요"
+	notifications.append({"day": GameState.day, "text": text, "color": color, "cat": cat})
 	if notifications.size() > 60:
 		notifications.pop_front()
 	if notif_popup == null or not notif_popup.visible:
@@ -3076,7 +3055,6 @@ func _stop_llm() -> void:
 				break
 
 var _shot_elapsed := 0.0
-var _shot_taken := false
 var _autochat_sent := false
 
 func _process(delta: float) -> void:
@@ -3126,7 +3104,6 @@ func _process(delta: float) -> void:
 		for i in range(3):
 			GameState.judge("accept")
 			GameState.start_new_visitor()
-		await get_tree().create_timer(5.0).timeout  # 1일차 인트로 연출이 팝업을 덮지 않게 대기
 		_on_help_toggle()
 	if "--testsave" in OS.get_cmdline_args() and not _autochat_sent:
 		_autochat_sent = true
@@ -3178,9 +3155,9 @@ func _process(delta: float) -> void:
 	if "--testnotif" in OS.get_cmdline_args() and not _autochat_sent:
 		_autochat_sent = true
 		await get_tree().create_timer(1.5).timeout
-		notifications.append({"day": 2, "text": "수용 용량이 17명으로 늘었습니다.", "cat": "정보", "caption": "벙커 확장 공사 완료"})
-		notifications.append({"day": 2, "text": "격리 B실: 김철수에게 증상이 나타났습니다 (발열)", "cat": "중요"})
-		notifications.append({"day": 3, "text": "김철수: 아사했습니다.", "cat": "경고", "caption": "식량 부족"})
+		notifications.append({"day": 2, "text": "벙커 확장 공사 완료 — 수용 용량이 17명으로 늘었습니다.", "color": C_CYAN, "cat": "정보"})
+		notifications.append({"day": 2, "text": "격리 B실: 김철수에게 증상이 나타났습니다 (발열)", "color": C_RED_SOFT, "cat": "중요"})
+		notifications.append({"day": 3, "text": "식량 부족으로 수용자 1명이 아사했습니다.", "color": C_RED, "cat": "경고"})
 		_on_notif_toggle()
 	if "--testqsym" in OS.get_cmdline_args() and not _autochat_sent:
 		_autochat_sent = true
@@ -3287,12 +3264,10 @@ func _process(delta: float) -> void:
 	if "--shot" in OS.get_cmdline_args():
 		_shot_elapsed += delta
 		var wait := 14.0 if "--autochat" in OS.get_cmdline_args() or "--testclose" in OS.get_cmdline_args() else 7.5  # 1일차 인트로 연출(약 5초)이 끝난 뒤 캡처
-		if _shot_elapsed > wait and not _shot_taken:
-			_shot_taken = true
+		if _shot_elapsed > wait:
 			var img := get_viewport().get_texture().get_image()
 			img.save_png("C:/Work/ZERONA19/shot-game.png")
-			if "--keepopen" not in OS.get_cmdline_args():
-				get_tree().quit()
+			get_tree().quit()
 
 func _on_save_menu() -> void:
 	if save_popup == null:

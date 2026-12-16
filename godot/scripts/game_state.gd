@@ -174,7 +174,8 @@ func create_visitor() -> Dictionary:
 	var infected: bool = rng.randf() < infected_rate
 	var symptoms: Array = []
 	var sym_infected: float = disease.symptomaticWhenInfected if diff().asymptomatic else 1.0
-	var symptomatic_chance: float = sym_infected if infected else chances.symptomaticWhenNotInfected
+	# 호우인 날은 비에 젖고 추워서 일반 질환 증상이 더 잘 나타난다 (오탐 증가)
+	var symptomatic_chance: float = sym_infected if infected else (0.30 if is_raining() else chances.symptomaticWhenNotInfected)
 	if rng.randf() < symptomatic_chance:
 		var table: Dictionary = disease.symptomChances if infected else chances.commonIllness
 		for id in table:
@@ -452,6 +453,11 @@ var fresh_start := false
 const SPREAD_CONTACTS_MIN := 2
 const SPREAD_CONTACTS_MAX := 3
 var visitors_total := 0
+# 날씨: 매일 30% 확률로 호우
+const RAIN_CHANCE := 0.3
+var weather := "맑음"
+func is_raining() -> bool:
+	return weather == "호우"
 var visitors_done := 0
 var accepted: Array = []
 var cure_progress := 0.0
@@ -763,6 +769,7 @@ var last_day_report := ""
 
 func start_next_day() -> void:
 	day += 1
+	weather = "호우" if rng.randf() < RAIN_CHANCE else "맑음"
 	var prev_food := food
 	var prev_ing := ingredients
 	var prev_meds := med_supplies
@@ -775,7 +782,8 @@ func start_next_day() -> void:
 	# 간호사: 의료물품 2 생산
 	med_supplies += 3 * nurse_count()
 	# 농부: 식재료 2 생산
-	ingredients += 2 * farmer_count()
+	# 호우인 날은 농부 1명당 식재료 +1 추가 생산
+	ingredients += (3 if is_raining() else 2) * farmer_count()
 	# 요리사: 식재료 1 -> 식량 3 (재료가 있는 만큼만)
 	for i in range(cook_count()):
 		if ingredients <= 0:
@@ -902,6 +910,8 @@ func start_next_day() -> void:
 				_infect_resident(u)
 	visitors_done = 0
 	visitors_total = rng.randi_range(3, 5)
+	if is_raining():
+		visitors_total = maxi(2, visitors_total - 1) # 호우에는 찾아오는 생존자가 줄어든다
 	start_new_visitor()
 	_capture_snapshot()
 	save_slot(1) # 슬롯1 = 자동 저장, 매일 시작 시 덮어씀
@@ -990,7 +1000,7 @@ func _make_save_data() -> Dictionary:
 		"version": 1,
 		"difficulty": difficulty,
 		"disease_id": disease.get("id", ""),
-		"day": day, "visitors_done": visitors_done, "visitors_total": visitors_total,
+		"day": day, "visitors_done": visitors_done, "visitors_total": visitors_total, "weather": weather,
 		"cure_progress": cure_progress, "food": food, "ingredients": ingredients, "med_supplies": med_supplies,
 		"bunker_level": bunker_level, "quarantine_level": quarantine_level,
 		"training_level": training_level,
@@ -1048,6 +1058,7 @@ func load_slot(n: int) -> bool:
 	day = int(data.day)
 	visitors_done = int(data.visitors_done)
 	visitors_total = int(data.visitors_total)
+	weather = data.get("weather", "맑음")
 	cure_progress = float(data.cure_progress)
 	food = int(data.food)
 	ingredients = int(data.ingredients)
