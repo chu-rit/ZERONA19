@@ -106,11 +106,6 @@ var notif_button: Button
 var notif_badge: Label
 var bg_rect: TextureRect
 var base_bg_rect: TextureRect
-var base_rain_frames: Array[Texture2D] = []
-var base_rain_index := 0
-var base_rain_timer := 0.0
-var base_grain_material: ShaderMaterial
-var base_rain_applied := false
 var notif_popup: PanelContainer = null
 var notif_list: VBoxContainer = null
 var notifications: Array = []
@@ -607,7 +602,7 @@ func _ready() -> void:
 	var skip_base := false
 	for arg in OS.get_cmdline_args():
 		if arg.begins_with("--test") or arg == "--autochat":
-			if arg != "--testbase" and arg != "--testhover" and arg != "--testnotif" and arg != "--testrain":
+			if arg != "--testbase" and arg != "--testhover" and arg != "--testnotif":
 				skip_base = true
 	if skip_base:
 		_build_base_view()
@@ -1317,13 +1312,6 @@ func _build_base_view() -> void:
 	base_gate.position = Vector2(0, 535.6)
 	base_gate.size = Vector2(401.9, 364.4)
 	base_view.add_child(base_gate)
-	# 호우: 건물 위 빗줄기 레이어 + 건물 그레인 필터
-	for i in range(1, 5):
-		base_rain_frames.append(load("res://assets/base/base-rainbg-%d.webp" % i))
-	var grain_shader := Shader.new()
-	grain_shader.code = "shader_type canvas_item;\nuniform float grain_amount = 0.09;\nfloat hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nvoid fragment(){ vec4 c = texture(TEXTURE, UV); float n = hash(floor(UV * vec2(900.0, 700.0)) + floor(TIME * 12.0)); c.rgb += (n - 0.5) * grain_amount; float sp = step(0.997, hash(floor(UV * vec2(700.0, 550.0)) + 7.0)); c.rgb += sp * 0.18; COLOR = c * COLOR; }"
-	base_grain_material = ShaderMaterial.new()
-	base_grain_material.shader = grain_shader
 	base_dorm_tag = _make_building_tag(Vector2(450, 470))
 	base_quar_tag = _make_building_tag(Vector2(1150, 480))
 	base_train_tag = _make_building_tag(Vector2(936, 722))
@@ -2120,7 +2108,7 @@ func _check_resource_risk() -> void:
 		_add_system_log("고갈 위험 — 의료물품이 10개 이하입니다. 간호사가 하루 3개씩 생산합니다.", Color(0.95, 0.75, 0.4), false)
 
 func _refresh_day() -> void:
-	day_label.text = "%d일차  ·  생존자 %d/%d  ·  %s" % [GameState.day, mini(GameState.visitors_done + 1, GameState.visitors_total), GameState.visitors_total, "🌧 호우" if GameState.is_raining() else "☀ 맑음"]
+	day_label.text = "%d일차  ·  생존자 %d/%d" % [GameState.day, mini(GameState.visitors_done + 1, GameState.visitors_total), GameState.visitors_total]
 	var left := maxi(0, GameState.deadline_days() - GameState.day)
 	deadline_label.text = "D-%d" % left
 	deadline_label.add_theme_color_override("font_color", Color(0.95, 0.45, 0.4) if left <= 20 else C_AMBER)
@@ -2156,8 +2144,6 @@ func _announce_day() -> void:
 	for line in GameState.day_report:
 		var report_color: Color = C_CYAN if "교육을 마쳤습니다" in line else (C_RED_SOFT if "증상" in line else Color(0.95, 0.75, 0.5))
 		_add_system_log(line, report_color, false)
-	if GameState.is_raining():
-		_add_system_log("🌧 호우가 내리고 있습니다.", Color(0.65, 0.8, 0.95))
 	_add_system_log("오늘은 %d명의 생존자가 찾아왔습니다." % GameState.visitors_total, Color(0.8, 0.95, 0.8))
 
 var outbreak_popup: PanelContainer = null
@@ -3074,23 +3060,6 @@ var _shot_taken := false
 var _autochat_sent := false
 
 func _process(delta: float) -> void:
-	# 호우: 젖은 배경 + 건물 톤 다운/그레인 + 빗줄기 레이어
-	if base_bg_rect != null:
-		var raining: bool = GameState.is_raining()
-		if raining and not base_rain_frames.is_empty():
-			base_rain_timer += delta
-			if base_rain_timer >= 0.12:
-				base_rain_timer -= 0.12
-				base_rain_index = (base_rain_index + 1) % base_rain_frames.size()
-				base_bg_rect.texture = base_rain_frames[base_rain_index]
-		if raining != base_rain_applied:
-			base_rain_applied = raining
-			if not raining:
-				base_bg_rect.texture = load("res://assets/base/base-bg-empty.png")
-			for b in [base_dorm, base_quar, base_train]:
-				if b != null:
-					b.modulate = Color(0.86, 0.89, 0.97) if raining else Color.WHITE
-					b.material = base_grain_material if raining else null
 	if "--autochat" in OS.get_cmdline_args() and not _autochat_sent and _shot_elapsed > 1.0:
 		_autochat_sent = true
 		_on_send("어디서 오셨나요?")
@@ -3185,11 +3154,6 @@ func _process(delta: float) -> void:
 		var f := FileAccess.open("C:/Work/ZERONA19/hover-result.txt", FileAccess.WRITE)
 		f.store_string(" > ".join(path))
 		f.close()
-	if "--testrain" in OS.get_cmdline_args() and not _autochat_sent:
-		_autochat_sent = true
-		await get_tree().create_timer(2.0).timeout
-		GameState.weather = "호우"
-		_refresh_day()
 	if "--testnotif" in OS.get_cmdline_args() and not _autochat_sent:
 		_autochat_sent = true
 		await get_tree().create_timer(1.5).timeout

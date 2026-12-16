@@ -452,11 +452,6 @@ var fresh_start := false
 const SPREAD_CONTACTS_MIN := 2
 const SPREAD_CONTACTS_MAX := 3
 var visitors_total := 0
-# 날씨: 매일 30% 확률로 호우
-const RAIN_CHANCE := 0.3
-var weather := "맑음"
-func is_raining() -> bool:
-	return weather == "호우"
 var visitors_done := 0
 var accepted: Array = []
 var cure_progress := 0.0
@@ -768,7 +763,6 @@ var last_day_report := ""
 
 func start_next_day() -> void:
 	day += 1
-	weather = "호우" if rng.randf() < RAIN_CHANCE else "맑음"
 	var prev_food := food
 	var prev_ing := ingredients
 	var prev_meds := med_supplies
@@ -996,7 +990,7 @@ func _make_save_data() -> Dictionary:
 		"version": 1,
 		"difficulty": difficulty,
 		"disease_id": disease.get("id", ""),
-		"day": day, "visitors_done": visitors_done, "visitors_total": visitors_total, "weather": weather,
+		"day": day, "visitors_done": visitors_done, "visitors_total": visitors_total,
 		"cure_progress": cure_progress, "food": food, "ingredients": ingredients, "med_supplies": med_supplies,
 		"bunker_level": bunker_level, "quarantine_level": quarantine_level,
 		"training_level": training_level,
@@ -1054,7 +1048,6 @@ func load_slot(n: int) -> bool:
 	day = int(data.day)
 	visitors_done = int(data.visitors_done)
 	visitors_total = int(data.visitors_total)
-	weather = data.get("weather", "맑음")
 	cure_progress = float(data.cure_progress)
 	food = int(data.food)
 	ingredients = int(data.ingredients)
