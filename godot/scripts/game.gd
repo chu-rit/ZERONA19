@@ -605,7 +605,7 @@ func _ready() -> void:
 	var skip_base := false
 	for arg in OS.get_cmdline_args():
 		if arg.begins_with("--test") or arg == "--autochat":
-			if arg != "--testbase" and arg != "--testhover" and arg != "--testnotif":
+			if arg != "--testbase" and arg != "--testhover" and arg != "--testnotif" and arg != "--testrain":
 				skip_base = true
 	if skip_base:
 		_build_base_view()
@@ -3086,21 +3086,10 @@ func _stop_llm() -> void:
 				break
 
 var _shot_elapsed := 0.0
+var _shot_taken := false
 var _autochat_sent := false
 
 func _process(delta: float) -> void:
-	# 호우: 젖은 배경 + 건물 톤 다운/그레인 + 빗줄기 레이어
-	if base_bg_rect != null:
-		var raining: bool = GameState.is_raining()
-		if raining != base_rain_applied:
-			base_rain_applied = raining
-			base_bg_rect.texture = load("res://assets/base/base-bg-rain2.webp" if raining else "res://assets/base/base-bg-empty.png")
-			if base_rain_overlay != null:
-				base_rain_overlay.visible = raining
-			for b in [base_dorm, base_quar, base_train]:
-				if b != null:
-					b.modulate = Color(0.70, 0.76, 0.90) if raining else Color.WHITE
-					b.material = base_grain_material if raining else null
 	# 호우: 젖은 배경 + 건물 톤 다운/그레인 + 빗줄기 레이어
 	if base_bg_rect != null:
 		var raining: bool = GameState.is_raining()
@@ -3207,6 +3196,11 @@ func _process(delta: float) -> void:
 		var f := FileAccess.open("C:/Work/ZERONA19/hover-result.txt", FileAccess.WRITE)
 		f.store_string(" > ".join(path))
 		f.close()
+	if "--testrain" in OS.get_cmdline_args() and not _autochat_sent:
+		_autochat_sent = true
+		await get_tree().create_timer(2.0).timeout
+		GameState.weather = "호우"
+		_refresh_day()
 	if "--testnotif" in OS.get_cmdline_args() and not _autochat_sent:
 		_autochat_sent = true
 		await get_tree().create_timer(1.5).timeout
@@ -3319,10 +3313,12 @@ func _process(delta: float) -> void:
 	if "--shot" in OS.get_cmdline_args():
 		_shot_elapsed += delta
 		var wait := 14.0 if "--autochat" in OS.get_cmdline_args() or "--testclose" in OS.get_cmdline_args() else 7.5  # 1일차 인트로 연출(약 5초)이 끝난 뒤 캡처
-		if _shot_elapsed > wait:
+		if _shot_elapsed > wait and not _shot_taken:
+			_shot_taken = true
 			var img := get_viewport().get_texture().get_image()
 			img.save_png("C:/Work/ZERONA19/shot-game.png")
-			get_tree().quit()
+			if "--keepopen" not in OS.get_cmdline_args():
+				get_tree().quit()
 
 func _on_save_menu() -> void:
 	if save_popup == null:
