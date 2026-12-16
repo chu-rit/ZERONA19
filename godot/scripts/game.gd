@@ -2132,8 +2132,6 @@ func _check_resource_risk() -> void:
 
 func _refresh_day() -> void:
 	day_label.text = "%d일차  ·  생존자 %d/%d" % [GameState.day, mini(GameState.visitors_done + 1, GameState.visitors_total), GameState.visitors_total]
-	if GameState.weather == "rain" or rain_on:
-		day_label.text += "  🌧 호우"
 	var left := maxi(0, GameState.deadline_days() - GameState.day)
 	deadline_label.text = "D-%d" % left
 	deadline_label.add_theme_color_override("font_color", Color(0.95, 0.45, 0.4) if left <= 20 else C_AMBER)
