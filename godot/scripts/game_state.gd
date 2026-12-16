@@ -778,7 +778,7 @@ func start_next_day() -> void:
 			drought_today = true
 			force_rain_next = true
 			clear_streak = 0
-			day_report.append("가뭄 — 6일 연속 맑은 날로 농사가 말라 오늘 식재료 생산이 불가합니다. 내일은 호우가 옵니다.")
+			day_report.append("가뭄 — 6일 연속 맑은 날로 농사가 말라 오늘 식재료 생산이 불가합니다.")
 	var prev_food := food
 	var prev_ing := ingredients
 	var prev_meds := med_supplies
