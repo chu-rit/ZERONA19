@@ -252,13 +252,6 @@ func _ready() -> void:
 		var chip_col := VBoxContainer.new()
 		chip_col.add_theme_constant_override("separation", 1)
 		chip.add_child(chip_col)
-		var name_label := Label.new()
-		name_label.text = res_names[key]
-		name_label.tooltip_text = res_tips[key]
-		name_label.add_theme_font_override("font", font_regular)
-		name_label.add_theme_font_size_override("font_size", 12)
-		name_label.add_theme_color_override("font_color", Color(0.6, 0.75, 0.7))
-		chip_col.add_child(name_label)
 		var val_row := HBoxContainer.new()
 		val_row.add_theme_constant_override("separation", 7)
 		chip_col.add_child(val_row)
@@ -295,13 +288,6 @@ func _ready() -> void:
 	cure_col.add_theme_constant_override("separation", 4)
 	cure_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hb.add_child(cure_col)
-	var cure_label := Label.new()
-	cure_label.text = "치료제"
-	cure_label.tooltip_text = cure_icon.tooltip_text
-	cure_label.add_theme_font_override("font", font_regular)
-	cure_label.add_theme_font_size_override("font_size", 12)
-	cure_label.add_theme_color_override("font_color", Color(0.6, 0.75, 0.7))
-	cure_col.add_child(cure_label)
 	cure_bar = ProgressBar.new()
 	cure_bar.tooltip_text = cure_icon.tooltip_text
 	cure_bar.custom_minimum_size = Vector2(135, 14)
