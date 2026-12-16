@@ -607,7 +607,7 @@ func _ready() -> void:
 	var skip_base := false
 	for arg in OS.get_cmdline_args():
 		if arg.begins_with("--test") or arg == "--autochat":
-			if arg != "--testbase" and arg != "--testhover" and arg != "--testnotif":
+			if arg != "--testbase" and arg != "--testhover" and arg != "--testnotif" and arg != "--testrain":
 				skip_base = true
 	if skip_base:
 		_build_base_view()
