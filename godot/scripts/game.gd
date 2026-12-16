@@ -3102,6 +3102,7 @@ func _process(delta: float) -> void:
 		for i in range(3):
 			GameState.judge("accept")
 			GameState.start_new_visitor()
+		await get_tree().create_timer(5.0).timeout  # 1일차 인트로 연출이 팝업을 덮지 않게 대기
 		_on_help_toggle()
 	if "--testsave" in OS.get_cmdline_args() and not _autochat_sent:
 		_autochat_sent = true
@@ -3265,7 +3266,8 @@ func _process(delta: float) -> void:
 		if _shot_elapsed > wait:
 			var img := get_viewport().get_texture().get_image()
 			img.save_png("C:/Work/ZERONA19/shot-game.png")
-			get_tree().quit()
+			if "--keepopen" not in OS.get_cmdline_args():
+				get_tree().quit()
 
 func _on_save_menu() -> void:
 	if save_popup == null:
