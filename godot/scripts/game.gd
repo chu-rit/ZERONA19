@@ -173,18 +173,23 @@ func _ready() -> void:
 	# 헤더바: 전폭 상단 바 — 일차/기한/자원/치료제/공사 + 알림 + 유틸 버튼
 	var header := PanelContainer.new()
 	header.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	header.custom_minimum_size = Vector2(0, 58)
+	header.offset_left = 10
+	header.offset_right = -10
+	header.offset_top = 8
+	header.custom_minimum_size = Vector2(0, 72)
 	header.z_index = Z_FLOAT
 	header.name = "header"
 	# 헤더는 전폭 바 — 패널 프레임 대신 플랫 바 + 아래 강조선, 좌우 여백 확보
 	var header_st := StyleBoxFlat.new()
 	header_st.bg_color = Color(0.04, 0.09, 0.09, 0.96)
-	header_st.border_color = Color(0.24, 0.78, 0.72, 0.6)
+	header_st.border_color = Color(0.24, 0.78, 0.72, 0.45)
+	header_st.set_border_width_all(1)
 	header_st.border_width_bottom = 2
+	header_st.set_corner_radius_all(8)
 	header_st.content_margin_left = 20
 	header_st.content_margin_right = 16
-	header_st.content_margin_top = 7
-	header_st.content_margin_bottom = 7
+	header_st.content_margin_top = 8
+	header_st.content_margin_bottom = 8
 	header.add_theme_stylebox_override("panel", header_st)
 	add_child(header)
 	var hb := HBoxContainer.new()
@@ -222,41 +227,44 @@ func _ready() -> void:
 		chip_st.border_color = Color(0.24, 0.78, 0.72, 0.35)
 		chip_st.set_border_width_all(1)
 		chip_st.set_corner_radius_all(6)
-		chip_st.content_margin_left = 10
-		chip_st.content_margin_right = 10
-		chip_st.content_margin_top = 4
-		chip_st.content_margin_bottom = 4
+		chip_st.content_margin_left = 12
+		chip_st.content_margin_right = 12
+		chip_st.content_margin_top = 5
+		chip_st.content_margin_bottom = 5
 		chip.add_theme_stylebox_override("panel", chip_st)
 		chip.tooltip_text = res_tips[key]
 		chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		hb.add_child(chip)
-		var pair := HBoxContainer.new()
-		pair.add_theme_constant_override("separation", 5)
+		var pair := VBoxContainer.new()
+		pair.add_theme_constant_override("separation", 0)
 		pair.tooltip_text = res_tips[key]
 		chip.add_child(pair)
+		var res_names := {"res-food": "식량", "res-ingredient": "식재료", "res-medsupply": "의료물품"}
+		var name_label := Label.new()
+		name_label.text = res_names[key]
+		name_label.tooltip_text = res_tips[key]
+		name_label.add_theme_font_override("font", font_regular)
+		name_label.add_theme_font_size_override("font_size", 11)
+		name_label.add_theme_color_override("font_color", Color(0.55, 0.7, 0.66))
+		pair.add_child(name_label)
+		var val_row := HBoxContainer.new()
+		val_row.add_theme_constant_override("separation", 6)
+		pair.add_child(val_row)
 		var icon := TextureRect.new()
 		icon.texture = load("res://assets/icons/%s.png" % key)
 		icon.tooltip_text = res_tips[key]
 		icon.custom_minimum_size = Vector2(22, 22)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.custom_minimum_size = Vector2(20, 20)
 		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		pair.add_child(icon)
-		var res_names := {"res-food": "식량", "res-ingredient": "식재료", "res-medsupply": "의료물품"}
-		var name_label := Label.new()
-		name_label.text = res_names[key]
-		name_label.tooltip_text = res_tips[key]
-		name_label.add_theme_font_override("font", font_regular)
-		name_label.add_theme_font_size_override("font_size", FONT_SM)
-		name_label.add_theme_color_override("font_color", Color(0.55, 0.7, 0.66))
-		name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		pair.add_child(name_label)
+		val_row.add_child(icon)
 		var val := Label.new()
 		val.tooltip_text = res_tips[key]
 		val.add_theme_font_override("font", font_regular)
-		val.add_theme_font_size_override("font_size", FONT_LG)
-		val.add_theme_color_override("font_color", Color(0.7, 0.95, 0.75))
-		pair.add_child(val)
+		val.add_theme_font_size_override("font_size", 20)
+		val.add_theme_color_override("font_color", Color(0.85, 0.95, 0.9))
+		val_row.add_child(val)
 		res_labels[key] = val
 
 	var hsep2 := VSeparator.new()
@@ -281,7 +289,7 @@ func _ready() -> void:
 	hb.add_child(cure_label)
 	cure_bar = ProgressBar.new()
 	cure_bar.tooltip_text = cure_icon.tooltip_text
-	cure_bar.custom_minimum_size = Vector2(130, 14)
+	cure_bar.custom_minimum_size = Vector2(160, 16)
 	cure_bar.max_value = 100.0
 	cure_bar.show_percentage = false
 	cure_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -316,28 +324,28 @@ func _ready() -> void:
 	hpad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_child(hpad)
 	var help_button := _make_chip_button("HELP")
-	help_button.custom_minimum_size = Vector2(70, 42)
+	help_button.custom_minimum_size = Vector2(70, 50)
 	help_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	help_button.pressed.connect(_on_help_toggle)
 	hb.add_child(help_button)
 	notif_button = _make_chip_button("알림")
-	notif_button.custom_minimum_size = Vector2(90, 42)
+	notif_button.custom_minimum_size = Vector2(90, 50)
 	notif_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	notif_button.pressed.connect(_on_notif_toggle)
 	hb.add_child(notif_button)
 	llm_button = _make_chip_button("서버")
-	llm_button.custom_minimum_size = Vector2(110, 42)
+	llm_button.custom_minimum_size = Vector2(110, 50)
 	llm_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	llm_button.pressed.connect(_on_llm_toggle)
 	if not OS.has_feature("web"):
 		hb.add_child(llm_button)
 	var save_button := _make_chip_button("세이브")
-	save_button.custom_minimum_size = Vector2(80, 42)
+	save_button.custom_minimum_size = Vector2(80, 50)
 	save_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	save_button.pressed.connect(_on_save_menu)
 	hb.add_child(save_button)
 	back_button = _make_chip_button("돌아가기")
-	back_button.custom_minimum_size = Vector2(100, 42)
+	back_button.custom_minimum_size = Vector2(100, 50)
 	back_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	back_button.pressed.connect(func():
 		if base_view != null and base_view.visible:
