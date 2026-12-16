@@ -106,6 +106,10 @@ var notif_button: Button
 var notif_badge: Label
 var bg_rect: TextureRect
 var base_bg_rect: TextureRect
+var rain_on := false
+var base_rain_frames: Array = []
+var base_rain_index := 0
+var base_rain_t := 0.0
 var notif_popup: PanelContainer = null
 var notif_list: VBoxContainer = null
 var notifications: Array = []
@@ -602,7 +606,9 @@ func _ready() -> void:
 	var skip_base := false
 	for arg in OS.get_cmdline_args():
 		if arg.begins_with("--test") or arg == "--autochat":
-			if arg != "--testbase" and arg != "--testhover" and arg != "--testnotif":
+			if arg == "--testrain":
+				rain_on = true
+			elif arg != "--testbase" and arg != "--testhover" and arg != "--testnotif":
 				skip_base = true
 	if skip_base:
 		_build_base_view()
@@ -1312,6 +1318,11 @@ func _build_base_view() -> void:
 	base_gate.position = Vector2(0, 535.6)
 	base_gate.size = Vector2(401.9, 364.4)
 	base_view.add_child(base_gate)
+	# 호우 — 비 그려진 배경 프레임을 순환 (타이틀과 같은 베이크 방식)
+	if rain_on:
+		for i in range(1, 13):
+			base_rain_frames.append(load("res://assets/base/rain/base-rainfx-%d.webp" % i))
+		base_bg_rect.texture = base_rain_frames[0]
 	base_dorm_tag = _make_building_tag(Vector2(450, 470))
 	base_quar_tag = _make_building_tag(Vector2(1150, 480))
 	base_train_tag = _make_building_tag(Vector2(936, 722))
@@ -3098,6 +3109,12 @@ var _shot_taken := false
 var _autochat_sent := false
 
 func _process(delta: float) -> void:
+	if rain_on and not base_rain_frames.is_empty() and base_view != null and base_view.visible:
+		base_rain_t += delta
+		if base_rain_t >= 0.09:
+			base_rain_t = 0.0
+			base_rain_index = (base_rain_index + 1) % base_rain_frames.size()
+			base_bg_rect.texture = base_rain_frames[base_rain_index]
 	if "--autochat" in OS.get_cmdline_args() and not _autochat_sent and _shot_elapsed > 1.0:
 		_autochat_sent = true
 		_on_send("어디서 오셨나요?")
