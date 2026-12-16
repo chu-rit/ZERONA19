@@ -809,15 +809,16 @@ func _ts_reset() -> void:
 
 func _make_panel(alpha: float = 0.85) -> PanelContainer:
 	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(UI_BG.r, UI_BG.g, UI_BG.b, alpha)
-	style.border_color = UI_BORDER
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(0)
-	style.content_margin_left = 14
-	style.content_margin_right = 14
-	style.content_margin_top = 12
-	style.content_margin_bottom = 12
+	var style := StyleBoxTexture.new()
+	style.texture = load("res://assets/ui/bubble-player.png" if is_player else "res://assets/ui/bubble-survivor.png")
+	style.texture_margin_left = 70
+	style.texture_margin_right = 70
+	style.texture_margin_top = 36
+	style.texture_margin_bottom = 36
+	style.content_margin_left = 58 if not is_player else 30
+	style.content_margin_right = 58 if is_player else 30
+	style.content_margin_top = 30
+	style.content_margin_bottom = 30
 	panel.add_theme_stylebox_override("panel", style)
 	return panel
 
@@ -2357,22 +2358,6 @@ func _add_bubble(text: String, is_player: bool) -> void:
 	label.add_theme_font_size_override("font_size", 18)
 	label.add_theme_color_override("font_color", Color(0.90, 0.97, 0.94) if is_player else Color(0.96, 0.93, 0.84))
 	panel.add_child(label)
-	# 말풍선 꼬리: 위쪽 모서리에서 화자 방향으로
-	var tail := Polygon2D.new()
-	var tail_color: Color = Color(0.08, 0.22, 0.18) if is_player else Color(0.16, 0.17, 0.15)
-	var tail_border: Color = C_ACCENT if is_player else Color(0.4, 0.42, 0.38)
-	if is_player:
-		tail.polygon = PackedVector2Array([Vector2(452, 2), Vector2(472, -12), Vector2(466, 8)])
-	else:
-		tail.polygon = PackedVector2Array([Vector2(16, 2), Vector2(-4, -12), Vector2(2, 8)])
-	tail.color = tail_color
-	var tail_line := Line2D.new()
-	tail_line.points = tail.polygon
-	tail_line.closed = true
-	tail_line.width = 2.0
-	tail_line.default_color = tail_border
-	tail.add_child(tail_line)
-	panel.add_child(tail)
 	row.add_child(panel)
 	var rpad := Control.new()
 	rpad.custom_minimum_size = Vector2(14, 0)
