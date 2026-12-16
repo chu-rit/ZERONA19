@@ -2581,8 +2581,17 @@ func _refresh_notif_popup() -> void:
 		cv.add_child(pad_bottom)
 		notif_list.add_child(card)
 		return
-	# 모바일 알림 스타일 — 알림당 둥근 카드 하나
-	for i in range(notifications.size() - 1, -1, -1):
+	# 모바일 알림 스타일 — 알림당 둥근 카드 하나. 중요→경고→정보 순, 같은 등급 안에서는 최신 순
+	var rank := {"중요": 0, "경고": 1, "정보": 2}
+	var order: Array = range(notifications.size())
+	order.sort_custom(func(a, b):
+		var ra: int = rank.get(notifications[a].get("cat", "정보"), 2)
+		var rb: int = rank.get(notifications[b].get("cat", "정보"), 2)
+		if ra != rb:
+			return ra < rb
+		return a > b
+	)
+	for i in order:
 		var n: Dictionary = notifications[i]
 		var cat: String = n.get("cat", "정보")
 		var important: bool = cat == "중요"
@@ -2603,21 +2612,17 @@ func _refresh_notif_popup() -> void:
 		var cv := VBoxContainer.new()
 		cv.add_theme_constant_override("separation", 2)
 		card.add_child(cv)
-		if cat != "정보":
-			var tag := Label.new()
-			tag.text = cat
-			tag.add_theme_font_override("font", font_bold)
-			tag.add_theme_font_size_override("font_size", FONT_XS)
-			tag.add_theme_color_override("font_color", C_RED_SOFT if cat == "중요" else C_AMBER)
-			cv.add_child(tag)
+		# 헤더 줄 — 캡션이 있으면 캡션, 없으면 등급(중요/경고). 둘 다 없으면(정보+무캡션) 생략
 		var cap: String = n.get("caption", "")
-		if cap != "":
-			var capl := Label.new()
-			capl.text = cap
-			capl.add_theme_font_override("font", font_bold)
-			capl.add_theme_font_size_override("font_size", FONT_LG)
-			capl.add_theme_color_override("font_color", C_TEXT_BRIGHT)
-			cv.add_child(capl)
+		var head := cap if cap != "" else (cat if cat != "정보" else "")
+		if head != "":
+			var tag := Label.new()
+			tag.text = head
+			tag.add_theme_font_override("font", font_bold)
+			tag.add_theme_font_size_override("font_size", FONT_SM)
+			var head_color := C_RED_SOFT if cat == "중요" else (C_AMBER if cat == "경고" else C_TEXT_SOFT)
+			tag.add_theme_color_override("font_color", head_color)
+			cv.add_child(tag)
 		var item := Label.new()
 		item.text = n.text
 		item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
