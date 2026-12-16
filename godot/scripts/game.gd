@@ -531,22 +531,34 @@ func _ready() -> void:
 	timer.timeout.connect(_check_llm_status)
 	add_child(timer)
 
-func _zebra_row(list: VBoxContainer) -> HBoxContainer:
-	# 행마다 교대 배경 — 버튼이 어느 행 소속인지 구분되게
+func _zebra_row(list: VBoxContainer, status_color: Color = Color(0.24, 0.78, 0.72, 0.55)) -> HBoxContainer:
+	# 행마다 교대 배경 + 왼쪽 상태 색상 바 (시안 1안 목록 행)
 	var wrap := PanelContainer.new()
 	var st := StyleBoxFlat.new()
-	st.bg_color = Color(1, 1, 1, 0.055) if list.get_child_count() % 2 == 0 else Color(1, 1, 1, 0.0)
-	st.content_margin_left = 6
+	st.bg_color = Color(0.24, 0.78, 0.72, 0.07) if list.get_child_count() % 2 == 0 else Color(1, 1, 1, 0.02)
+	st.border_color = Color(0.24, 0.78, 0.72, 0.18)
+	st.border_width_bottom = 1
+	st.content_margin_left = 0
 	st.content_margin_right = 6
-	st.content_margin_top = 2
-	st.content_margin_bottom = 2
+	st.content_margin_top = 3
+	st.content_margin_bottom = 3
 	wrap.add_theme_stylebox_override("panel", st)
 	list.add_child(wrap)
+	var outer := HBoxContainer.new()
+	outer.add_theme_constant_override("separation", 8)
+	wrap.add_child(outer)
+	var bar := ColorRect.new()
+	bar.color = status_color
+	bar.custom_minimum_size = Vector2(4, 0)
+	bar.mouse_filter = Control.MOUSE_FILTER_PASS
+	outer.add_child(bar)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
-	wrap.add_child(row)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	outer.add_child(row)
 	# 행 배경·행 자체는 손가락을 통과시킨다 — 막으면 ScrollContainer가 끌기를 못 받는다
 	wrap.mouse_filter = Control.MOUSE_FILTER_PASS
+	outer.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	return row
 
@@ -740,6 +752,86 @@ func _refresh_help_projection() -> void:
 	]
 
 
+
+# === 공용 레이어 박스: 제목 바 + 상태 배지 (시안 1안 단말기 스타일) ===
+const C_ACCENT: Color = Color(0.24, 0.78, 0.72)
+const C_TITLE_BG: Color = Color(0.05, 0.16, 0.15, 0.95)
+
+func _title_bar(parent: VBoxContainer, title_text: String, on_close: Callable, accent: Color = C_ACCENT) -> Label:
+	var bar := PanelContainer.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = C_TITLE_BG
+	st.border_color = accent
+	st.border_width_bottom = 2
+	st.content_margin_left = 12
+	st.content_margin_right = 8
+	st.content_margin_top = 6
+	st.content_margin_bottom = 6
+	bar.add_theme_stylebox_override("panel", st)
+	parent.add_child(bar)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	bar.add_child(col)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
+	col.add_child(top)
+	var led := Label.new()
+	led.text = "●"
+	led.add_theme_font_override("font", font_regular)
+	led.add_theme_font_size_override("font_size", FONT_SM)
+	led.add_theme_color_override("font_color", accent)
+	led.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(led)
+	var title := Label.new()
+	title.text = title_text
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	title.add_theme_font_override("font", font_bold)
+	title.add_theme_font_size_override("font_size", FONT_TITLE)
+	title.add_theme_color_override("font_color", C_TEXT_BRIGHT)
+	top.add_child(title)
+	if on_close.is_valid():
+		var close_btn := _make_button("X 닫기", font_regular, 14)
+		close_btn.custom_minimum_size = Vector2(90, 40)
+		close_btn.pressed.connect(on_close)
+		top.add_child(close_btn)
+	# 경고 스트라이프 — 노랑/검정 교대 세그먼트
+	var stripe := HBoxContainer.new()
+	stripe.add_theme_constant_override("separation", 0)
+	stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(stripe)
+	for i in range(28):
+		var seg := ColorRect.new()
+		seg.color = Color(0.85, 0.68, 0.18, 0.85) if i % 2 == 0 else Color(0.08, 0.09, 0.08, 0.9)
+		seg.custom_minimum_size = Vector2(0, 5)
+		seg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		seg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		stripe.add_child(seg)
+	return title
+
+func _status_badge(text: String, color: Color) -> PanelContainer:
+	var badge := PanelContainer.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(color, 0.12)
+	st.border_color = color
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(4)
+	st.content_margin_left = 10
+	st.content_margin_right = 10
+	st.content_margin_top = 3
+	st.content_margin_bottom = 3
+	badge.add_theme_stylebox_override("panel", st)
+	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	badge.mouse_filter = Control.MOUSE_FILTER_PASS
+	var label := Label.new()
+	label.text = "● " + text
+	label.add_theme_font_override("font", font_bold)
+	label.add_theme_font_size_override("font_size", FONT_SM)
+	label.add_theme_color_override("font_color", color)
+	label.mouse_filter = Control.MOUSE_FILTER_PASS
+	badge.add_child(label)
+	return badge
+
 func _build_help_popup() -> void:
 	help_popup = PanelContainer.new()
 	help_popup.position = Vector2(490, 130)
@@ -750,19 +842,7 @@ func _build_help_popup() -> void:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 8)
 	help_popup.add_child(vb)
-	var top := HBoxContainer.new()
-	vb.add_child(top)
-	var title := Label.new()
-	title.text = "HELP — 직업 정보"
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_override("font", font_bold)
-	title.add_theme_font_size_override("font_size", FONT_TITLE)
-	title.add_theme_color_override("font_color", C_TEXT_BRIGHT)
-	top.add_child(title)
-	var close_btn := _make_button("X 닫기", font_regular, 14)
-	close_btn.custom_minimum_size = Vector2(90, 44)
-	close_btn.pressed.connect(func(): help_popup.visible = false)
-	top.add_child(close_btn)
+	_title_bar(vb, "HELP — 직업 정보", func(): help_popup.visible = false)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(scroll)
@@ -985,19 +1065,8 @@ func _build_item_popup() -> void:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 14)
 	item_popup.add_child(vb)
-	var top := HBoxContainer.new()
-	vb.add_child(top)
-	item_popup_title = Label.new()
-	item_popup_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	item_popup_title.add_theme_font_override("font", font_bold)
-	item_popup_title.add_theme_font_size_override("font_size", FONT_TITLE)
-	item_popup_title.add_theme_color_override("font_color", C_TEXT_BRIGHT)
-	top.add_child(item_popup_title)
-	var close_btn := _make_button("X 닫기", font_regular, 14)
-	close_btn.custom_minimum_size = Vector2(90, 44)
-	close_btn.pressed.connect(func(): item_popup.visible = false)
+	item_popup_title = _title_bar(vb, "", func(): item_popup.visible = false)
 	_register_outside_close(item_popup)
-	top.add_child(close_btn)
 	item_popup_icon = TextureRect.new()
 	item_popup_icon.custom_minimum_size = Vector2(256, 256)
 	item_popup_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -1258,19 +1327,7 @@ func _build_bunker_popup(mode: String) -> void:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 10)
 	popup.add_child(vb)
-	var top := HBoxContainer.new()
-	vb.add_child(top)
-	var title := Label.new()
-	title.text = "숙소" if mode == "residents" else "격리실"
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_override("font", font_bold)
-	title.add_theme_font_size_override("font_size", FONT_TITLE)
-	title.add_theme_color_override("font_color", C_TEXT_BRIGHT)
-	top.add_child(title)
-	var close_btn := _make_button("X 닫기", font_regular, 14)
-	close_btn.custom_minimum_size = Vector2(90, 44)
-	close_btn.pressed.connect(func(): popup.visible = false)
-	top.add_child(close_btn)
+	_title_bar(vb, "숙소" if mode == "residents" else "격리실", func(): popup.visible = false)
 	var summary := Label.new()
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	summary.add_theme_font_override("font", font_regular)
@@ -1461,7 +1518,6 @@ func _refresh_bunker_popup(mode: String) -> void:
 					note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 					hrow.add_child(note)
 			for v in occ:
-				var row := _zebra_row(list)
 				var info := Label.new()
 				var status := ""
 				var status_color := Color(0.6, 0.7, 0.6)
@@ -1482,12 +1538,15 @@ func _refresh_bunker_popup(mode: String) -> void:
 						status_color = C_TEXT
 					else:
 						status = "관찰 %d일차" % observed
-				info.text = "   %s   %d세   %s   [%s]" % [v.name, v.age, v.job, status]
+				var row := _zebra_row(list, status_color)
+				info.text = "%s   %d세   %s" % [v.name, v.age, v.job]
 				info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 				info.add_theme_font_override("font", font_regular)
 				info.add_theme_font_size_override("font_size", FONT_MD)
-				info.add_theme_color_override("font_color", status_color)
+				info.add_theme_color_override("font_color", C_TEXT)
 				row.add_child(info)
+				row.add_child(_status_badge(status, status_color))
 				var acc := _make_button("수용", font_bold, 12)
 				acc.custom_minimum_size = Vector2(64, 40)
 				acc.disabled = GameState.accepted.size() >= GameState.resident_capacity()
@@ -1519,25 +1578,28 @@ func _refresh_bunker_popup(mode: String) -> void:
 	mspacer.custom_minimum_size = Vector2(120, 40)
 	mrow.add_child(mspacer)
 	for v in source:
-		var row := _zebra_row(list)
 		var info := Label.new()
 		var tag := ""
 		var tag_color := C_TEXT_SOFT
 		if v.get("manifested", false):
-			tag = "   [증상 발현]"
+			tag = "증상 발현"
 			tag_color = C_RED
 		elif v.get("hungry", false):
-			tag = "   [배고픔]"
+			tag = "배고픔"
 			tag_color = C_YELLOW
 		elif GameState.in_training(v):
-			tag = "   [교육 중 · %s %d일]" % [v.get("train_job", ""), int(v.get("train_days", 0))]
+			tag = "교육 중 · %s %d일" % [v.get("train_job", ""), int(v.get("train_days", 0))]
 			tag_color = C_CYAN
-		info.text = "%s   %d세   %s%s" % [v.name, v.age, v.job, tag]
+		var row := _zebra_row(list, tag_color if tag != "" else Color(0.24, 0.78, 0.72, 0.55))
+		info.text = "%s   %d세   %s" % [v.name, v.age, v.job]
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		info.add_theme_font_override("font", font_regular)
 		info.add_theme_font_size_override("font_size", FONT_MD)
-		info.add_theme_color_override("font_color", tag_color)
+		info.add_theme_color_override("font_color", C_TEXT)
 		row.add_child(info)
+		if tag != "":
+			row.add_child(_status_badge(tag, tag_color))
 		var vv = v
 		var iso := _make_button("격리", font_bold, 12)
 		iso.custom_minimum_size = Vector2(64, 40)
@@ -1581,19 +1643,7 @@ func _build_training_popup() -> void:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 10)
 	popup.add_child(vb)
-	var top := HBoxContainer.new()
-	vb.add_child(top)
-	var title := Label.new()
-	title.text = "교육 시설"
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_override("font", font_bold)
-	title.add_theme_font_size_override("font_size", FONT_TITLE)
-	title.add_theme_color_override("font_color", C_TEXT_BRIGHT)
-	top.add_child(title)
-	var close_btn := _make_button("X 닫기", font_regular, 14)
-	close_btn.custom_minimum_size = Vector2(90, 44)
-	close_btn.pressed.connect(func(): popup.visible = false)
-	top.add_child(close_btn)
+	_title_bar(vb, "교육 시설", func(): popup.visible = false)
 	training_summary = Label.new()
 	training_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	training_summary.add_theme_font_override("font", font_regular)
@@ -1970,20 +2020,8 @@ func _build_outbreak_popup() -> void:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 10)
 	outbreak_popup.add_child(vb)
-	var top := HBoxContainer.new()
-	vb.add_child(top)
-	var title := Label.new()
-	title.text = "감염 발생 — 접촉자를 어떻게 할까요?"
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_override("font", font_bold)
-	title.add_theme_font_size_override("font_size", FONT_INPUT)
-	title.add_theme_color_override("font_color", Color(1.0, 0.75, 0.7))
-	top.add_child(title)
-	var close_btn := _make_button("X 닫기", font_regular, 14)
-	close_btn.custom_minimum_size = Vector2(90, 44)
-	close_btn.pressed.connect(func(): outbreak_popup.visible = false)
+	_title_bar(vb, "감염 발생 — 접촉자를 어떻게 할까요?", func(): outbreak_popup.visible = false, C_RED)
 	_register_outside_close(outbreak_popup)
-	top.add_child(close_btn)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -2350,6 +2388,11 @@ func _build_notif_popup() -> void:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 8)
 	notif_popup.add_child(vb)
+	_title_bar(vb, "알림", func():
+		notif_popup.visible = false
+		notif_backdrop.visible = false
+		_refresh_notif_button()
+	)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -3111,19 +3154,7 @@ func _build_save_popup() -> void:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 8)
 	save_popup.add_child(vb)
-	var top := HBoxContainer.new()
-	vb.add_child(top)
-	var title := Label.new()
-	title.text = "저장 / 불러오기"
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_override("font", font_bold)
-	title.add_theme_font_size_override("font_size", FONT_TITLE)
-	title.add_theme_color_override("font_color", C_TEXT_BRIGHT)
-	top.add_child(title)
-	var close_btn := _make_button("X 닫기", font_regular, 14)
-	close_btn.custom_minimum_size = Vector2(90, 44)
-	close_btn.pressed.connect(func(): save_popup.visible = false)
-	top.add_child(close_btn)
+	_title_bar(vb, "저장 / 불러오기", func(): save_popup.visible = false)
 	var note := Label.new()
 	note.text = "저장은 항상 그날 시작 시점의 상태로 기록됩니다. 슬롯 1은 매일 자동으로 덮어씌워집니다."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
