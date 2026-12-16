@@ -834,7 +834,7 @@ func _refresh_help_projection() -> void:
 const C_ACCENT: Color = Color(0.24, 0.78, 0.72)
 const C_TITLE_BG: Color = Color(0.05, 0.16, 0.15, 0.95)
 
-func _title_bar(parent: VBoxContainer, title_text: String, on_close: Callable, accent: Color = C_ACCENT) -> Label:
+func _title_bar(parent: VBoxContainer, title_text: String, on_close: Callable, accent: Color = C_ACCENT, stripe_on: bool = true) -> Label:
 	var bar := PanelContainer.new()
 	var st := StyleBoxFlat.new()
 	st.bg_color = C_TITLE_BG
@@ -872,6 +872,8 @@ func _title_bar(parent: VBoxContainer, title_text: String, on_close: Callable, a
 		close_btn.custom_minimum_size = Vector2(90, 40)
 		close_btn.pressed.connect(on_close)
 		top.add_child(close_btn)
+	if not stripe_on:
+		return title
 	# 경고 스트라이프 — 노랑/검정 교대 세그먼트
 	var stripe := HBoxContainer.new()
 	stripe.add_theme_constant_override("separation", 0)
@@ -2500,7 +2502,7 @@ func _build_notif_popup() -> void:
 	notif_popup.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	notif_popup.offset_left = -460
 	notif_popup.offset_right = -10
-	notif_popup.offset_top = 52
+	notif_popup.offset_top = 92
 	notif_popup.offset_bottom = 520
 	notif_popup.visible = false
 	notif_popup.z_index = Z_DROPDOWN
@@ -2512,7 +2514,7 @@ func _build_notif_popup() -> void:
 		notif_popup.visible = false
 		notif_backdrop.visible = false
 		_refresh_notif_button()
-	)
+	, C_ACCENT, false)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
