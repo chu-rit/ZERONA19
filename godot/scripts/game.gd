@@ -3100,7 +3100,7 @@ func _process(delta: float) -> void:
 				base_rain_overlay.visible = raining
 			for b in [base_dorm, base_quar, base_train]:
 				if b != null:
-					b.modulate = Color(0.70, 0.76, 0.90) if raining else Color.WHITE
+					b.modulate = Color(0.86, 0.89, 0.97) if raining else Color.WHITE
 					b.material = base_grain_material if raining else null
 	if "--autochat" in OS.get_cmdline_args() and not _autochat_sent and _shot_elapsed > 1.0:
 		_autochat_sent = true
