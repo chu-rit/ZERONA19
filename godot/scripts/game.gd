@@ -41,6 +41,13 @@ const Z_DROPDOWN := 70   # 알림 드롭다운
 const Z_OVERLAY := 100   # 페이드·전체화면 오버레이
 const Z_CUTSCENE := 120  # 하루 넘김 연출
 
+# ── 터치/드래그 스크롤 ──
+# 모바일·PWA에서는 손가락 이벤트가 먼저 행 배경(PanelContainer)이나 그 안의 버튼에 닿아
+# ScrollContainer까지 오지 않는다. 그래서 손가락이 보이는 스크롤 영역 안에서 시작하면
+# 이 컨트롤러가 직접 스크롤을 굴린다. DEADZONE 안쪽의 짧은 탭은 그대로 버튼·바깥 클릭에 넘긴다.
+const TOUCH_SCROLL_DEADZONE := 8.0        # 이만큼 세로로 움직이기 전까지는 탭으로 본다
+const TOUCH_SCROLL_BAR_MIN_WIDTH := 14.0  # 모바일에서 보이고 잡히는 스크롤바 두께
+
 # ── 날짜 넘김 연출(컷신) 팔레트 ──
 const DAY_TYPE_COLOR: Color = Color(1.00, 1.00, 1.00)     # 타자 문자 (흰색)
 const DAY_DAWN_TEXT: Color = Color(1.00, 1.00, 1.00)      # 상단 날짜 강조 (흰색)
@@ -126,6 +133,15 @@ var base_train_tag: Label
 var llm_probe: HTTPRequest
 
 var bgm_player: AudioStreamPlayer
+
+# 터치 스크롤 상태 — 등록된 스크롤과 그 주인(팝업, null이면 기지의 채팅)
+var touch_scrolls: Array = []
+var _ts_pointer := -1            # 손가락 index (마우스는 -2), -1 = 없음
+var _ts_mouse_guard := false      # 끌기가 끝난 뒤 따라오는 에뮬레이션 마우스 이벤트를 삼킬지
+var _ts_scroll: ScrollContainer = null
+var _ts_start := Vector2.ZERO
+var _ts_last := Vector2.ZERO
+var _ts_dragging := false
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -391,6 +407,7 @@ func _ready() -> void:
 	chat_log.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	chat_log.add_theme_constant_override("separation", 6)
 	chat_scroll.add_child(chat_log)
+	_register_touch_scroll(chat_scroll, null)
 
 	thinking_label = Label.new()
 	thinking_label.text = ""
@@ -528,7 +545,158 @@ func _zebra_row(list: VBoxContainer) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	wrap.add_child(row)
+	# 행 배경·행 자체는 손가락을 통과시킨다 — 막으면 ScrollContainer가 끌기를 못 받는다
+	wrap.mouse_filter = Control.MOUSE_FILTER_PASS
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	return row
+
+func _register_touch_scroll(scroll: ScrollContainer, host: Control) -> void:
+	# 팝업마다 스크롤 영역을 등록한다 — 엔진 기본 터치 끌기와 같은 문턱을 쓰고, 스크롤바를 두껍게
+	if scroll == null:
+		return
+	for e in touch_scrolls:
+		if e.scroll == scroll:
+			e.host = host
+			return
+	touch_scrolls.append({"scroll": scroll, "host": host})
+	scroll.scroll_deadzone = int(TOUCH_SCROLL_DEADZONE)
+	scroll.get_v_scroll_bar().custom_minimum_size.x = TOUCH_SCROLL_BAR_MIN_WIDTH
+
+func _touch_scroll_at(pos: Vector2) -> ScrollContainer:
+	# 지금 화면에 떠 있는 스크롤 영역 중 이 지점을 덮는 것 — 가려진 아래쪽 것은 건드리지 않는다
+	var host := _top_touch_scroll_host()
+	for e in touch_scrolls:
+		var s: ScrollContainer = e.scroll
+		if s == null or not is_instance_valid(s) or e.host != host:
+			continue
+		if not s.is_visible_in_tree():
+			continue
+		if s.get_global_rect().has_point(pos):
+			return s
+	return null
+
+func _top_touch_scroll_host() -> Control:
+	# 열려 있는 팝업 중 가장 위에 그려지는 것 — 아무 팝업도 없으면 기지(채팅) 화면
+	var best: Control = null
+	var best_rank := -1
+	for e in touch_scrolls:
+		var h: Control = e.host
+		if h == null or not is_instance_valid(h) or not h.is_visible_in_tree():
+			continue
+		var rank := _paint_rank(h)
+		if rank > best_rank:
+			best_rank = rank
+			best = h
+	return best
+
+func _paint_rank(target: Control) -> int:
+	# 트리 그리기 순서 — 자식은 부모 뒤, 형제는 뒤쪽이 위. 겹칠 때 위에 있는 쪽을 고르는 데 쓴다
+	var counter := [0]
+	var found := [-1]
+	_rank_walk(self, target, counter, found)
+	return found[0]
+
+func _rank_walk(node: Node, target: Control, counter: Array, found: Array) -> void:
+	for child in node.get_children():
+		var c := child as Control
+		if c != null:
+			if not c.visible:
+				continue
+			counter[0] += 1
+			if c == target:
+				found[0] = counter[0]
+		_rank_walk(child, target, counter, found)
+
+func _input(event: InputEvent) -> void:
+	_handle_touch_scroll(event)
+
+func _handle_touch_scroll(event: InputEvent) -> void:
+	if day_overlay != null and day_overlay.visible:
+		_ts_reset()   # 날짜 연출 중에는 스크롤 제스처를 받지 않는다
+		return
+	if event is InputEventScreenTouch:
+		var t := event as InputEventScreenTouch
+		if t.pressed:
+			_ts_begin(t.index, t.position)
+		elif t.index == _ts_pointer:
+			_ts_end()
+	elif event is InputEventScreenDrag:
+		var d := event as InputEventScreenDrag
+		if d.index == _ts_pointer:
+			_ts_move(d.position)
+	elif event is InputEventMouseButton:
+		# emulate_mouse_from_touch가 켜진 환경과 데스크톱 드래그도 같은 규칙으로
+		var mb := event as InputEventMouseButton
+		if mb.button_index != MOUSE_BUTTON_LEFT:
+			return
+		if mb.pressed:
+			_ts_mouse_guard = false   # 새 제스처 — 지난 끌기의 놓기 삼키기는 여기서 끝난다
+			_ts_begin(-2, mb.position)
+		elif _ts_mouse_guard:
+			# 손가락 끌기가 남긴 에뮬레이션 마우스 놓기 — 버튼을 누른 것으로 처리되지 않게 삼킨다
+			_ts_mouse_guard = false
+			get_viewport().set_input_as_handled()
+			if _ts_pointer == -2:
+				_ts_reset()
+		elif _ts_pointer == -2:
+			_ts_end()
+	elif event is InputEventMouseMotion:
+		var mm := event as InputEventMouseMotion
+		if _ts_mouse_guard:
+			get_viewport().set_input_as_handled()
+		elif _ts_pointer == -2 and (mm.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+			_ts_move(mm.position)
+
+func _ts_begin(pointer: int, pos: Vector2) -> void:
+	if _ts_pointer != -1 and _ts_pointer != pointer:
+		return   # 이미 다른 포인터로 제스처 중 (터치 → 에뮬레이션 마우스 중복)
+	_ts_mouse_guard = false
+	_ts_pointer = pointer
+	_ts_scroll = _touch_scroll_at(pos)
+	_ts_start = pos
+	_ts_last = pos
+	_ts_dragging = false
+
+func _ts_move(pos: Vector2) -> void:
+	if _ts_scroll == null or not is_instance_valid(_ts_scroll) or not _ts_scroll.is_visible_in_tree():
+		_ts_reset()
+		return
+	if not _ts_dragging:
+		var total := pos - _ts_start
+		# 세로로 충분히 끌었을 때만 스크롤 — 그 전에는 탭(버튼·바깥 클릭) 후보로 남긴다
+		if absf(total.y) < TOUCH_SCROLL_DEADZONE or absf(total.y) <= absf(total.x):
+			return
+		_ts_dragging = true
+		_ts_mouse_guard = _ts_pointer >= 0   # 터치면 바로 뒤에 따라오는 에뮬레이션 마우스도 막는다
+		_ts_cancel_pressed_button()
+	var dy := pos.y - _ts_last.y
+	_ts_last = pos
+	if dy != 0.0:
+		_ts_scroll.scroll_vertical = int(round(float(_ts_scroll.scroll_vertical) - dy))
+	# 드래그로 판정한 뒤에는 버튼·배경이 이 이벤트를 가져가지 못하게 한다
+	get_viewport().set_input_as_handled()
+
+func _ts_end() -> void:
+	if _ts_dragging:
+		# 스크롤을 끝낸 손가락이 행 안 버튼을 누른 것으로 처리되지 않게 놓기 이벤트를 삼킨다
+		get_viewport().set_input_as_handled()
+	_ts_reset()
+
+func _ts_cancel_pressed_button() -> void:
+	# 끌기를 시작한 순간 누르고 있던 버튼은 취소한다 — 손을 떼었을 때 눌린 것으로 처리되지 않게
+	var hovered := get_viewport().gui_get_hovered_control()
+	var node: Node = hovered
+	while node != null:
+		var b := node as BaseButton
+		if b != null:
+			b.notification(NOTIFICATION_MOUSE_EXIT)
+			return
+		node = node.get_parent()
+
+func _ts_reset() -> void:
+	_ts_pointer = -1
+	_ts_scroll = null
+	_ts_dragging = false
 
 func _make_panel(alpha: float = 0.85) -> PanelContainer:
 	var panel := PanelContainer.new()
@@ -602,6 +770,7 @@ func _build_help_popup() -> void:
 	body.add_theme_constant_override("separation", 9)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(body)
+	_register_touch_scroll(scroll, help_popup)
 	var jobs := [
 		["의사", "치료제 연구의 핵심 인력. 하루마다 연구를 진행합니다 (기한이 짧을수록 1인당 진행 속도는 빨라집니다). 연구 100%가 승리 조건입니다."],
 		["간호사", "치료제 연구를 보조합니다 (의사의 30% 속도). 또한 의료물품을 하루 3개씩 생산합니다."],
@@ -1128,6 +1297,7 @@ func _build_bunker_popup(mode: String) -> void:
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 4)
 	scroll.add_child(list)
+	_register_touch_scroll(scroll, popup)
 	bunker_lists[mode] = list
 	add_child(popup)
 	bunker_popups[mode] = popup
@@ -1444,6 +1614,7 @@ func _build_training_popup() -> void:
 	training_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	training_list.add_theme_constant_override("separation", 4)
 	scroll.add_child(training_list)
+	_register_touch_scroll(scroll, popup)
 	add_child(popup)
 	training_popup = popup
 
@@ -1817,6 +1988,7 @@ func _build_outbreak_popup() -> void:
 	outbreak_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	outbreak_list.add_theme_constant_override("separation", 6)
 	scroll.add_child(outbreak_list)
+	_register_touch_scroll(scroll, outbreak_popup)
 	add_child(outbreak_popup)
 
 func _outbreak_row(v: Dictionary, note: String) -> HBoxContainer:
@@ -2182,6 +2354,7 @@ func _build_notif_popup() -> void:
 	notif_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	notif_list.add_theme_constant_override("separation", 8)
 	scroll.add_child(notif_list)
+	_register_touch_scroll(scroll, notif_popup)
 	add_child(notif_popup)
 
 func _refresh_notif_popup() -> void:
@@ -2966,6 +3139,7 @@ func _build_save_popup() -> void:
 	save_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	save_list.add_theme_constant_override("separation", 6)
 	scroll.add_child(save_list)
+	_register_touch_scroll(scroll, save_popup)
 	add_child(save_popup)
 
 func _refresh_save_popup() -> void:
