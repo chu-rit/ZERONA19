@@ -105,9 +105,9 @@ var cons_label: Label
 var notif_button: Button
 var notif_badge: Label
 var bg_rect: TextureRect
-var rain_frames: Array[Texture2D] = []
-var rain_frame_index := 0
-var rain_frame_timer := 0.0
+var base_bg_rect: TextureRect
+var base_rain_particles: CPUParticles2D
+var base_rain_applied := false
 var notif_popup: PanelContainer = null
 var notif_list: VBoxContainer = null
 var notifications: Array = []
@@ -170,9 +170,6 @@ func _ready() -> void:
 	bg_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bg_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg_rect)
-	# 타이틀 화면 비 내리는 배경 프레임 재사용 (호우인 날 배경에만 적용)
-	for i in range(1, 13):
-		rain_frames.append(load("res://assets/title/title-frame-%d.webp" % i))
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.25)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1252,19 +1249,40 @@ func _build_base_view() -> void:
 	# GUI picking은 z_index가 아니라 트리 순서를 따름 — 상단 UI를 기지 뷰 위로 올림
 	move_child(get_node("header"), -1)
 	move_child(get_node("endday_button"), -1)
-	var bg := TextureRect.new()
-	bg.texture = load("res://assets/base/base-bg-empty.png")
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bg.stretch_mode = TextureRect.STRETCH_SCALE
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	base_view.add_child(bg)
+	base_bg_rect = TextureRect.new()
+	base_bg_rect.texture = load("res://assets/base/base-bg-empty.png")
+	base_bg_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	base_bg_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	base_bg_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	base_bg_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	base_view.add_child(base_bg_rect)
 	# 어둡게 — 검문소와 같은 톤
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.12)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	base_view.add_child(dim)
+	# 호우 빗줄기: 벙커 배경 위, 건물 아래에만 표시
+	base_rain_particles = CPUParticles2D.new()
+	base_rain_particles.amount = 420
+	base_rain_particles.lifetime = 0.7
+	base_rain_particles.preprocess = 0.7
+	base_rain_particles.position = Vector2(800, -20)
+	base_rain_particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	base_rain_particles.emission_rect_extents = Vector2(850, 10)
+	base_rain_particles.direction = Vector2(-0.18, 1)
+	base_rain_particles.spread = 4.0
+	base_rain_particles.gravity = Vector2.ZERO
+	base_rain_particles.initial_velocity_min = 950.0
+	base_rain_particles.initial_velocity_max = 1250.0
+	base_rain_particles.scale_amount_min = 0.7
+	base_rain_particles.scale_amount_max = 1.3
+	base_rain_particles.color = Color(0.65, 0.8, 0.95, 0.4)
+	var rain_img := Image.create(2, 18, false, Image.FORMAT_RGBA8)
+	rain_img.fill(Color(1, 1, 1, 0.9))
+	base_rain_particles.texture = ImageTexture.create_from_image(rain_img)
+	base_rain_particles.visible = false
+	base_view.add_child(base_rain_particles)
 	# 건물 스프라이트
 	base_dorm = TextureRect.new()
 	base_dorm.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -3066,16 +3084,14 @@ var _shot_elapsed := 0.0
 var _autochat_sent := false
 
 func _process(delta: float) -> void:
-	# 호우: 배경만 타이틀 비 프레임 애니메이션으로 교체
-	if bg_rect != null and not rain_frames.is_empty():
-		if GameState.is_raining():
-			rain_frame_timer += delta
-			if rain_frame_timer >= 0.09:
-				rain_frame_timer -= 0.09
-				rain_frame_index = (rain_frame_index + 1) % rain_frames.size()
-				bg_rect.texture = rain_frames[rain_frame_index]
-		elif bg_rect.texture in rain_frames:
-			bg_rect.texture = load("res://assets/ui/checkpoint-bg.png")
+	# 호우: 벙커 배경을 젖은 버전으로 교체 + 배경 빗줄기
+	if base_bg_rect != null:
+		var raining: bool = GameState.is_raining()
+		if raining != base_rain_applied:
+			base_rain_applied = raining
+			base_bg_rect.texture = load("res://assets/base/base-bg-rain.png" if raining else "res://assets/base/base-bg-empty.png")
+			if base_rain_particles != null:
+				base_rain_particles.visible = raining
 	if "--autochat" in OS.get_cmdline_args() and not _autochat_sent and _shot_elapsed > 1.0:
 		_autochat_sent = true
 		_on_send("어디서 오셨나요?")
