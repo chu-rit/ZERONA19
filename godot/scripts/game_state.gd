@@ -764,7 +764,7 @@ var last_day_report := ""
 
 func start_next_day() -> void:
 	day += 1
-	weather = "rain" if randf() < 0.30 else "clear"
+	weather = "rain" if randf() < 0.35 else "clear"
 	var prev_food := food
 	var prev_ing := ingredients
 	var prev_meds := med_supplies
