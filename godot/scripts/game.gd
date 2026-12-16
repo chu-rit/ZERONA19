@@ -2486,13 +2486,6 @@ func _on_notif_toggle() -> void:
 		_build_notif_popup()
 	if not notif_popup.visible:
 		_refresh_notif_popup()
-		# 레이아웃 완료 후 실제 렌더링 높이로 스냅 (자동줄바꿈 라벨은 사전 측정 불가)
-		notif_popup.visible = true
-		await get_tree().process_frame
-		await get_tree().process_frame
-		var real_h: float = notif_list.size.y + 24
-		notif_popup.offset_bottom = 52 + clampf(real_h, 80, 470)
-		notif_popup.visible = false
 	notif_popup.visible = not notif_popup.visible
 	if notif_backdrop != null:
 		notif_backdrop.visible = notif_popup.visible
@@ -2523,7 +2516,7 @@ func _build_notif_popup() -> void:
 	notif_popup.offset_left = -460
 	notif_popup.offset_right = -10
 	notif_popup.offset_top = 92
-	notif_popup.offset_bottom = 520
+	notif_popup.offset_bottom = 580
 	notif_popup.visible = false
 	notif_popup.z_index = Z_DROPDOWN
 	notif_popup.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), C_BORDER))
