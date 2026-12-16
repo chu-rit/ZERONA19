@@ -451,6 +451,34 @@ var weather := "clear"   # "clear" | "rain" — 날마다 35% 확률로 호우
 var clear_streak := 0    # 연속 맑은 날 — 6일이면 가뭄 이벤트
 var drought_today := false
 var force_rain_next := false
+var rain_streak := 0     # 연속 호우 — 3일이면 누수 이벤트
+var force_clear_next := false
+# 누수: 격리실 1칸 또는 교육 자리 1개 사용 불가, 기술자 투입 수리 3일
+var leak_count := 0
+var leak_active := false
+var leak_target := ""    # "qroom" | "training"
+var leak_room := -1
+var leak_days_left := 0
+var leak_techs := 0
+
+func leak_techs_required() -> int:
+	return 2 + leak_count
+
+func _trigger_leak() -> void:
+	leak_count += 1
+	leak_active = true
+	leak_days_left = 3
+	leak_techs = 0
+	force_clear_next = true
+	var room_names := ["A", "B", "C", "D", "E", "F"]
+	if randf() < 0.5:
+		leak_target = "qroom"
+		leak_room = randi() % qroom_count()
+		day_report.append("누수 — 3일 연속 호우로 격리 %s실에 물이 새어 사용할 수 없습니다. 수리에는 기술자 %d명이 필요합니다 (3일 소요)." % [room_names[leak_room], leak_techs_required()])
+	else:
+		leak_target = "training"
+		leak_room = -1
+		day_report.append("누수 — 3일 연속 호우로 교육 시설이 침수되어 훈련 자리 1개를 사용할 수 없습니다. 수리에는 기술자 %d명이 필요합니다 (3일 소요)." % leak_techs_required())
 # 새 게임으로 1일차에 진입했는지 — consume_fresh_start()가 한 번 읽으면 지워진다
 var fresh_start := false
 const SPREAD_CONTACTS_MIN := 2
@@ -496,10 +524,15 @@ func qroom_occupants(idx: int) -> Array:
 	return quarantined.filter(func(v): return v.get("qroom", 0) == idx)
 
 func qroom_free(idx: int) -> bool:
+	if leak_active and leak_target == "qroom" and leak_room == idx:
+		return false
 	return qroom_occupants(idx).size() < 2
 
 func quarantine_capacity() -> int:
-	return 2 * qroom_count()
+	var c := 2 * qroom_count()
+	if leak_active and leak_target == "qroom":
+		c -= 2
+	return maxi(0, c)
 
 func quarantine_visitor(room_idx: int) -> void:
 	visitor["qroom"] = room_idx
@@ -561,7 +594,7 @@ func isolate_resident(v: Dictionary) -> bool:
 	for i in range(qroom_count()):
 		if i in contaminated_rooms:
 			continue
-		if qroom_occupants(i).size() < 2:
+		if qroom_free(i):
 			idx = i
 			break
 	if idx == -1:
@@ -624,8 +657,8 @@ func laborer_count() -> int:
 const TRAINING_JOBS := {"의사": 3, "간호사": 2, "기술자": 2, "요리사": 2, "농부": 1, "일반 노동자": 0}
 
 func training_capacity() -> int:
-	# Lv.1부터 1명, 레벨마다 +1 (Lv.5 = 5명)
-	return training_level
+	# Lv.1부터 1명, 레벨마다 +1 (Lv.5 = 5명) — 누수 시 자리 1개 불가
+	return maxi(0, training_level - (1 if leak_active and leak_target == "training" else 0))
 
 func in_training(v: Dictionary) -> bool:
 	return String(v.get("train_job", "")) != ""
@@ -767,12 +800,19 @@ var last_day_report := ""
 
 func start_next_day() -> void:
 	day += 1
-	weather = "rain" if force_rain_next or randf() < 0.35 else "clear"
+	day_report = []
+	weather = "rain" if (force_rain_next or randf() < 0.35) and not force_clear_next else "clear"
 	force_rain_next = false
+	force_clear_next = false
 	drought_today = false
 	if weather == "rain":
 		clear_streak = 0
+		rain_streak += 1
+		if rain_streak >= 3 and not leak_active:
+			_trigger_leak()
+			rain_streak = 0
 	else:
+		rain_streak = 0
 		clear_streak += 1
 		if clear_streak >= 6:
 			drought_today = true
@@ -839,8 +879,16 @@ func start_next_day() -> void:
 			construction_active = false
 			construction_progress = 0
 			construction_laborers = 0
+	# 누수 수리 — 요구 인원만큼 기술자가 배정되면 하루 1일 진행, 3일이면 완료
+	if leak_active and leak_techs >= leak_techs_required():
+		leak_days_left -= 1
+		if leak_days_left <= 0:
+			leak_active = false
+			leak_target = ""
+			leak_room = -1
+			leak_techs = 0
+			day_report.append("누수 수리 완료 — 시설을 다시 사용할 수 있습니다.")
 	# 격리 진행: 잠복기가 지난 감염자는 증상 발현, 같은 실 사람은 그 시점에 이미 감염
-	day_report = []
 	if not hungry_names.is_empty():
 		day_report.append("식량 부족 — %s: 배고픔 상태입니다. 일을 하지 못하며, 내일도 못 먹으면 아사합니다." % ", ".join(hungry_names))
 	if starved_today > 0:
@@ -1009,6 +1057,9 @@ func _make_save_data() -> Dictionary:
 		"disease_id": disease.get("id", ""),
 		"day": day, "visitors_done": visitors_done, "visitors_total": visitors_total,
 		"weather": weather, "clear_streak": clear_streak, "force_rain_next": force_rain_next,
+		"rain_streak": rain_streak, "force_clear_next": force_clear_next,
+		"leak_count": leak_count, "leak_active": leak_active, "leak_target": leak_target,
+		"leak_room": leak_room, "leak_days_left": leak_days_left, "leak_techs": leak_techs,
 		"cure_progress": cure_progress, "food": food, "ingredients": ingredients, "med_supplies": med_supplies,
 		"bunker_level": bunker_level, "quarantine_level": quarantine_level,
 		"training_level": training_level,
@@ -1067,6 +1118,14 @@ func load_slot(n: int) -> bool:
 	weather = data.get("weather", "clear")
 	clear_streak = int(data.get("clear_streak", 0))
 	force_rain_next = bool(data.get("force_rain_next", false))
+	rain_streak = int(data.get("rain_streak", 0))
+	force_clear_next = bool(data.get("force_clear_next", false))
+	leak_count = int(data.get("leak_count", 0))
+	leak_active = bool(data.get("leak_active", false))
+	leak_target = data.get("leak_target", "")
+	leak_room = int(data.get("leak_room", -1))
+	leak_days_left = int(data.get("leak_days_left", 0))
+	leak_techs = int(data.get("leak_techs", 0))
 	visitors_done = int(data.visitors_done)
 	visitors_total = int(data.visitors_total)
 	cure_progress = float(data.cure_progress)

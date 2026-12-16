@@ -1646,6 +1646,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 		list.add_child(empty)
 		return
 	if mode == "quarantine":
+		_leak_repair_row(list, func(): _refresh_bunker_popup("quarantine"))
 		var room_names := ["A", "B", "C", "D", "E", "F"]
 		for i in range(GameState.qroom_count()):
 			var occ: Array = GameState.qroom_occupants(i)
@@ -1654,11 +1655,12 @@ func _refresh_bunker_popup(mode: String) -> void:
 			hrow.add_theme_constant_override("separation", 8)
 			list.add_child(hrow)
 			var head := Label.new()
-			head.text = "— %s실   %d/2%s —" % [room_names[i], occ.size(), "   ※ 오염됨" if contaminated else ""]
+			var leaking := GameState.leak_active and GameState.leak_target == "qroom" and GameState.leak_room == i
+			head.text = "— %s실   %d/2%s —" % [room_names[i], occ.size(), "   ※ 누수" if leaking else ("   ※ 오염됨" if contaminated else "")]
 			head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			head.add_theme_font_override("font", font_bold)
 			head.add_theme_font_size_override("font_size", FONT_MD)
-			head.add_theme_color_override("font_color", C_RED if contaminated else C_YELLOW)
+			head.add_theme_color_override("font_color", C_RED if (contaminated or leaking) else C_YELLOW)
 			hrow.add_child(head)
 			if contaminated:
 				var room_i := i
@@ -1837,11 +1839,48 @@ func _build_training_popup() -> void:
 	add_child(popup)
 	training_popup = popup
 
+func _leak_repair_row(parent: Control, refresh_cb: Callable) -> void:
+	# 누수 수리 배정 — 기술자 N명 필요, 3일 소요. 인원 미달 시 진행 정지
+	if not GameState.leak_active:
+		return
+	var hrow := HBoxContainer.new()
+	hrow.add_theme_constant_override("separation", 8)
+	parent.add_child(hrow)
+	var info := Label.new()
+	var target_name := "격리 %s실" % ["ABCDEF"[GameState.leak_room]] if GameState.leak_target == "qroom" else "교육 시설"
+	var need := GameState.leak_techs_required()
+	if GameState.leak_techs >= need:
+		info.text = "누수 수리 중: %s — 기술자 %d/%d명 배정, 앞으로 %d일" % [target_name, GameState.leak_techs, need, GameState.leak_days_left]
+	else:
+		info.text = "누수 수리: %s — 기술자 %d/%d명 배정 (인원 미달 시 진행 안 됨)" % [target_name, GameState.leak_techs, need]
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	info.add_theme_font_override("font", font_regular)
+	info.add_theme_font_size_override("font_size", FONT_MD)
+	info.add_theme_color_override("font_color", C_RED if GameState.leak_techs < need else C_CYAN)
+	hrow.add_child(info)
+	var minus := _make_chip_button("-")
+	minus.custom_minimum_size = Vector2(40, 40)
+	minus.pressed.connect(func():
+		GameState.leak_techs = maxi(0, GameState.leak_techs - 1)
+		refresh_cb.call()
+	)
+	hrow.add_child(minus)
+	var plus := _make_chip_button("+")
+	plus.custom_minimum_size = Vector2(40, 40)
+	plus.disabled = GameState.leak_techs >= GameState.tech_count()
+	plus.pressed.connect(func():
+		GameState.leak_techs = mini(GameState.tech_count(), GameState.leak_techs + 1)
+		refresh_cb.call()
+	)
+	hrow.add_child(plus)
+
 func _training_cons() -> VBoxContainer:
 	# 확장 공사 — 숙소/격리실과 같은 방식(기술자 조건 + 노동자 배정 + 작업량)
 	var cons := training_cons
 	for child in cons.get_children():
 		child.queue_free()
+	_leak_repair_row(cons, _refresh_training_popup)
 	var target := "training"
 	var lvl: int = GameState.training_level
 	if lvl >= 5:
@@ -2399,9 +2438,10 @@ func _build_room_picker() -> void:
 	for i in range(GameState.qroom_count()):
 		var occ: int = GameState.qroom_occupants(i).size()
 		var contaminated: bool = GameState.is_room_contaminated(i)
-		var btn := _make_chip_button("%s실   %d/2%s" % [room_names[i], occ, "   ※ 오염됨 — 방역 필요" if contaminated else ""])
+		var leaking := GameState.leak_active and GameState.leak_target == "qroom" and GameState.leak_room == i
+		var btn := _make_chip_button("%s실   %d/2%s" % [room_names[i], occ, "   ※ 누수 — 수리 필요" if leaking else ("   ※ 오염됨 — 방역 필요" if contaminated else "")])
 		btn.custom_minimum_size = Vector2(0, 44)
-		btn.disabled = occ >= 2 or contaminated
+		btn.disabled = occ >= 2 or contaminated or leaking
 		var idx := i
 		btn.pressed.connect(func(): _on_room_chosen(idx))
 		vb.add_child(btn)
