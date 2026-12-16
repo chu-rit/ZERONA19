@@ -2662,9 +2662,12 @@ func _add_system_log(text: String, color: Color, in_chat: bool = true) -> void:
 	# 알림 기록 — 드롭다운이 닫혀 있으면 미확인 카운트 증가
 	if text.begins_with("— ") or notifications.any(func(n): return n.text == text and n.day == GameState.day):
 		return
-	# 카테고리: 증상 발현은 격리/퇴출 행동이 필요하니 중요, 아사는 경고, 나머지는 정보
+	# 카테고리 — 중요: 지금 행동이 필요한 것(격리/심사/생산 조치) / 경고: 이미 벌어진 나쁜 일 / 정보: 단순 기록
+	# 아사 문구는 "식량 부족"을 포함하니 중요보다 먼저 판정해야 한다
 	var cat := "정보"
-	if "증상" in text or "찾아왔습니다" in text or "식량 부족" in text or "고갈 위험" in text:
+	if "아사했습니다" in text:
+		cat = "경고"
+	elif "증상" in text or "찾아왔습니다" in text or "식량 부족" in text or "고갈 위험" in text or "감염되었을 가능성" in text:
 		cat = "중요"
 	notifications.append({"day": GameState.day, "text": text, "color": color, "cat": cat})
 	if notifications.size() > 60:
