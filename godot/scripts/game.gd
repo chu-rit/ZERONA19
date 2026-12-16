@@ -109,6 +109,7 @@ var base_bg_rect: TextureRect
 var base_rain_frames: Array[Texture2D] = []
 var base_rain_index := 0
 var base_rain_timer := 0.0
+var base_light_time := 0.0
 var base_rain_applied := false
 var notif_popup: PanelContainer = null
 var notif_list: VBoxContainer = null
@@ -3069,6 +3070,11 @@ var _autochat_sent := false
 
 func _process(delta: float) -> void:
 	# 호우: 벙커 배경을 젖은 비 프레임 애니메이션으로 교체
+	# 배경 불빛이 살아있는 것처럼 은은하게 밝기 변화
+	if base_bg_rect != null:
+		base_light_time += delta
+		var glow: float = 1.0 + sin(base_light_time * 1.7) * 0.025 + sin(base_light_time * 4.3) * 0.012
+		base_bg_rect.modulate = Color(glow, glow, glow * 1.01)
 	if base_bg_rect != null and not base_rain_frames.is_empty():
 		if GameState.is_raining():
 			base_rain_applied = true
