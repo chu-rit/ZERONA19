@@ -791,7 +791,7 @@ func _title_bar(parent: VBoxContainer, title_text: String, on_close: Callable, a
 	title.add_theme_color_override("font_color", C_TEXT_BRIGHT)
 	top.add_child(title)
 	if on_close.is_valid():
-		var close_btn := _make_button("X 닫기", font_regular, 14)
+		var close_btn := _make_chip_button("X 닫기")
 		close_btn.custom_minimum_size = Vector2(90, 40)
 		close_btn.pressed.connect(on_close)
 		top.add_child(close_btn)
@@ -1057,7 +1057,7 @@ func _make_button(text: String, font: Font, font_size: int) -> Button:
 
 
 # 심플한 칩 버튼 — 작은 선택 버튼용 (직업 선택 등). 금속 텍스처 대신 플랫 스타일
-func _make_chip_button(text: String) -> Button:
+func _make_chip_button(text: String, accent: Color = C_ACCENT) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.custom_minimum_size = Vector2(66, 36)
@@ -1065,7 +1065,7 @@ func _make_chip_button(text: String) -> Button:
 	button.add_theme_font_size_override("font_size", 12)
 	var normal := StyleBoxFlat.new()
 	normal.bg_color = Color(0.07, 0.14, 0.13, 0.9)
-	normal.border_color = Color(0.24, 0.78, 0.72, 0.55)
+	normal.border_color = Color(accent, 0.55)
 	normal.set_border_width_all(1)
 	normal.set_corner_radius_all(6)
 	normal.content_margin_left = 10
@@ -1073,11 +1073,11 @@ func _make_chip_button(text: String) -> Button:
 	normal.content_margin_top = 6
 	normal.content_margin_bottom = 6
 	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.10, 0.28, 0.26, 0.95)
-	hover.border_color = C_ACCENT
+	hover.bg_color = Color(accent, 0.28)
+	hover.border_color = accent
 	var pressed := normal.duplicate() as StyleBoxFlat
-	pressed.bg_color = C_ACCENT
-	pressed.border_color = C_ACCENT
+	pressed.bg_color = accent
+	pressed.border_color = accent
 	var disabled := normal.duplicate() as StyleBoxFlat
 	disabled.bg_color = Color(0.08, 0.09, 0.09, 0.6)
 	disabled.border_color = Color(0.4, 0.45, 0.42, 0.4)
@@ -1448,7 +1448,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 		linfo.add_theme_font_size_override("font_size", FONT_SM)
 		linfo.add_theme_color_override("font_color", C_TEXT_SOFT)
 		lrow.add_child(linfo)
-		var minus := _make_button("-", font_bold, 13)
+		var minus := _make_chip_button("-")
 		minus.custom_minimum_size = Vector2(40, 40)
 		minus.pressed.connect(func():
 			GameState.construction_laborers = maxi(0, GameState.construction_laborers - 1)
@@ -1456,7 +1456,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 			_refresh_day()
 		)
 		lrow.add_child(minus)
-		var plus := _make_button("+", font_bold, 13)
+		var plus := _make_chip_button("+")
 		plus.custom_minimum_size = Vector2(40, 40)
 		plus.pressed.connect(func():
 			GameState.construction_laborers = mini(GameState.laborer_count(), GameState.construction_laborers + 1)
@@ -1479,7 +1479,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 		req.add_theme_color_override("font_color", C_TEXT_SOFT if GameState.can_upgrade(target) else C_YELLOW)
 		req.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		cons.add_child(req)
-		var up := _make_button("확장 공사 시작하기" if GameState.can_upgrade(target) else "기술자가 부족해 시작할 수 없습니다", font_bold, 13)
+		var up := _make_chip_button("확장 공사 시작하기" if GameState.can_upgrade(target) else "기술자가 부족해 시작할 수 없습니다")
 		up.custom_minimum_size = Vector2(0, 36)
 		up.disabled = not GameState.can_upgrade(target)
 		up.pressed.connect(func():
@@ -1535,7 +1535,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 			if contaminated:
 				var room_i := i
 				if occ.is_empty():
-					var dis := _make_button("방역 (의료물품 2)", font_bold, 12)
+					var dis := _make_chip_button("방역 (의료물품 2)")
 					dis.custom_minimum_size = Vector2(150, 32)
 					dis.tooltip_text = "의료물품 2 소모 — 오염된 격리실을 방역해 다시 수용할 수 있게 합니다"
 					dis.disabled = GameState.med_supplies < 2
@@ -1584,7 +1584,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 				info.add_theme_color_override("font_color", C_TEXT)
 				row.add_child(info)
 				row.add_child(_status_badge(status, status_color))
-				var acc := _make_button("수용", font_bold, 12)
+				var acc := _make_chip_button("수용")
 				acc.custom_minimum_size = Vector2(64, 40)
 				acc.disabled = GameState.accepted.size() >= GameState.resident_capacity()
 				var vv = v
@@ -1593,7 +1593,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 						_refresh_bunker_popup("quarantine")
 				)
 				row.add_child(acc)
-				var exp := _make_button("퇴출", font_bold, 12)
+				var exp := _make_chip_button("퇴출", C_RED)
 				exp.custom_minimum_size = Vector2(64, 40)
 				exp.pressed.connect(func():
 					GameState.expel_from_quarantine(vv)
@@ -1638,7 +1638,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 		if tag != "":
 			row.add_child(_status_badge(tag, tag_color))
 		var vv = v
-		var iso := _make_button("격리", font_bold, 12)
+		var iso := _make_chip_button("격리")
 		iso.custom_minimum_size = Vector2(64, 40)
 		iso.disabled = GameState.quarantined.size() >= GameState.quarantine_capacity()
 		iso.pressed.connect(func():
@@ -1647,7 +1647,7 @@ func _refresh_bunker_popup(mode: String) -> void:
 				_refresh_bunker_popup("residents")
 		)
 		row.add_child(iso)
-		var exp := _make_button("퇴출", font_bold, 12)
+		var exp := _make_chip_button("퇴출", C_RED)
 		exp.custom_minimum_size = Vector2(64, 40)
 		exp.pressed.connect(func():
 			GameState.expel_resident(vv)
@@ -1753,7 +1753,7 @@ func _training_cons() -> VBoxContainer:
 		linfo.add_theme_font_size_override("font_size", FONT_SM)
 		linfo.add_theme_color_override("font_color", C_TEXT_SOFT)
 		lrow.add_child(linfo)
-		var minus := _make_button("-", font_bold, 13)
+		var minus := _make_chip_button("-")
 		minus.custom_minimum_size = Vector2(40, 40)
 		minus.pressed.connect(func():
 			GameState.construction_laborers = maxi(0, GameState.construction_laborers - 1)
@@ -1761,7 +1761,7 @@ func _training_cons() -> VBoxContainer:
 			_refresh_day()
 		)
 		lrow.add_child(minus)
-		var plus := _make_button("+", font_bold, 13)
+		var plus := _make_chip_button("+")
 		plus.custom_minimum_size = Vector2(40, 40)
 		plus.pressed.connect(func():
 			GameState.construction_laborers = mini(GameState.laborer_count(), GameState.construction_laborers + 1)
@@ -1784,7 +1784,7 @@ func _training_cons() -> VBoxContainer:
 		req.add_theme_color_override("font_color", C_TEXT_SOFT if GameState.can_upgrade(target) else C_YELLOW)
 		req.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		cons.add_child(req)
-		var up := _make_button("확장 공사 시작하기" if GameState.can_upgrade(target) else "기술자가 부족해 시작할 수 없습니다", font_bold, 13)
+		var up := _make_chip_button("확장 공사 시작하기" if GameState.can_upgrade(target) else "기술자가 부족해 시작할 수 없습니다")
 		up.custom_minimum_size = Vector2(0, 36)
 		up.disabled = not GameState.can_upgrade(target)
 		up.pressed.connect(func():
@@ -1838,7 +1838,7 @@ func _refresh_training_popup() -> void:
 		info.add_theme_color_override("font_color", C_CYAN)
 		row.add_child(info)
 		var vv = v
-		var stop := _make_button("중단", font_bold, 12)
+		var stop := _make_chip_button("중단")
 		stop.custom_minimum_size = Vector2(64, 40)
 		stop.pressed.connect(func():
 			var tname: String = vv.get("train_job", "")
@@ -2086,7 +2086,7 @@ func _outbreak_row(v: Dictionary, note: String) -> HBoxContainer:
 	info.add_theme_color_override("font_color", tag_color)
 	row.add_child(info)
 	var vv = v
-	var iso := _make_button("격리", font_bold, 12)
+	var iso := _make_chip_button("격리")
 	iso.custom_minimum_size = Vector2(64, 40)
 	iso.disabled = GameState.quarantined.size() >= GameState.quarantine_capacity()
 	iso.pressed.connect(func():
@@ -2094,7 +2094,7 @@ func _outbreak_row(v: Dictionary, note: String) -> HBoxContainer:
 			_refresh_outbreak_popup()
 	)
 	row.add_child(iso)
-	var exp := _make_button("퇴출", font_bold, 12)
+	var exp := _make_chip_button("퇴출", C_RED)
 	exp.custom_minimum_size = Vector2(64, 40)
 	exp.pressed.connect(func():
 		GameState.expel_resident(vv)
@@ -2271,7 +2271,7 @@ func _build_room_picker() -> void:
 	for i in range(GameState.qroom_count()):
 		var occ: int = GameState.qroom_occupants(i).size()
 		var contaminated: bool = GameState.is_room_contaminated(i)
-		var btn := _make_button("%s실   %d/2%s" % [room_names[i], occ, "   ※ 오염됨 — 방역 필요" if contaminated else ""], font_bold, 15)
+		var btn := _make_chip_button("%s실   %d/2%s" % [room_names[i], occ, "   ※ 오염됨 — 방역 필요" if contaminated else ""])
 		btn.custom_minimum_size = Vector2(0, 44)
 		btn.disabled = occ >= 2 or contaminated
 		var idx := i
@@ -3240,12 +3240,12 @@ func _refresh_save_popup() -> void:
 		info.add_theme_font_size_override("font_size", FONT_LG)
 		row.add_child(info)
 		if n > 1:
-			var sbtn := _make_button("저장" if data.is_empty() else "덮어쓰기", font_regular, 13)
+			var sbtn := _make_chip_button("저장" if data.is_empty() else "덮어쓰기")
 			sbtn.custom_minimum_size = Vector2(84, 32)
 			sbtn.pressed.connect(_on_slot_save.bind(n, sbtn))
 			row.add_child(sbtn)
 		if not data.is_empty():
-			var lbtn := _make_button("불러오기", font_regular, 13)
+			var lbtn := _make_chip_button("불러오기")
 			lbtn.custom_minimum_size = Vector2(84, 32)
 			lbtn.pressed.connect(_on_slot_load.bind(n, lbtn))
 			row.add_child(lbtn)
