@@ -3101,6 +3101,18 @@ func _process(delta: float) -> void:
 				if b != null:
 					b.modulate = Color(0.70, 0.76, 0.90) if raining else Color.WHITE
 					b.material = base_grain_material if raining else null
+	# 호우: 젖은 배경 + 건물 톤 다운/그레인 + 빗줄기 레이어
+	if base_bg_rect != null:
+		var raining: bool = GameState.is_raining()
+		if raining != base_rain_applied:
+			base_rain_applied = raining
+			base_bg_rect.texture = load("res://assets/base/base-bg-rain2.webp" if raining else "res://assets/base/base-bg-empty.png")
+			if base_rain_overlay != null:
+				base_rain_overlay.visible = raining
+			for b in [base_dorm, base_quar, base_train]:
+				if b != null:
+					b.modulate = Color(0.70, 0.76, 0.90) if raining else Color.WHITE
+					b.material = base_grain_material if raining else null
 	if "--autochat" in OS.get_cmdline_args() and not _autochat_sent and _shot_elapsed > 1.0:
 		_autochat_sent = true
 		_on_send("어디서 오셨나요?")
