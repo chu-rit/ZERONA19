@@ -173,10 +173,19 @@ func _ready() -> void:
 	# 헤더바: 전폭 상단 바 — 일차/기한/자원/치료제/공사 + 알림 + 유틸 버튼
 	var header := PanelContainer.new()
 	header.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	header.custom_minimum_size = Vector2(0, 46)
+	header.custom_minimum_size = Vector2(0, 58)
 	header.z_index = Z_FLOAT
 	header.name = "header"
-	header.add_theme_stylebox_override("panel", _pixel_style(Color(0.07, 0.09, 0.09, 0.95), Color(0.4, 0.5, 0.42)))
+	# 헤더는 전폭 바 — 패널 프레임 대신 플랫 바 + 아래 강조선, 좌우 여백 확보
+	var header_st := StyleBoxFlat.new()
+	header_st.bg_color = Color(0.04, 0.09, 0.09, 0.96)
+	header_st.border_color = Color(0.24, 0.78, 0.72, 0.6)
+	header_st.border_width_bottom = 2
+	header_st.content_margin_left = 20
+	header_st.content_margin_right = 16
+	header_st.content_margin_top = 7
+	header_st.content_margin_bottom = 7
+	header.add_theme_stylebox_override("panel", header_st)
 	add_child(header)
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 16)
@@ -273,28 +282,28 @@ func _ready() -> void:
 	hpad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_child(hpad)
 	var help_button := _make_button("HELP", font_bold, 13)
-	help_button.custom_minimum_size = Vector2(70, 44)
+	help_button.custom_minimum_size = Vector2(70, 42)
 	help_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	help_button.pressed.connect(_on_help_toggle)
 	hb.add_child(help_button)
 	notif_button = _make_button("알림", font_bold, 13)
-	notif_button.custom_minimum_size = Vector2(90, 44)
+	notif_button.custom_minimum_size = Vector2(90, 42)
 	notif_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	notif_button.pressed.connect(_on_notif_toggle)
 	hb.add_child(notif_button)
 	llm_button = _make_button("서버", font_bold, 13)
-	llm_button.custom_minimum_size = Vector2(110, 44)
+	llm_button.custom_minimum_size = Vector2(110, 42)
 	llm_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	llm_button.pressed.connect(_on_llm_toggle)
 	if not OS.has_feature("web"):
 		hb.add_child(llm_button)
 	var save_button := _make_button("세이브", font_bold, 13)
-	save_button.custom_minimum_size = Vector2(80, 44)
+	save_button.custom_minimum_size = Vector2(80, 42)
 	save_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	save_button.pressed.connect(_on_save_menu)
 	hb.add_child(save_button)
 	back_button = _make_button("돌아가기", font_bold, 13)
-	back_button.custom_minimum_size = Vector2(100, 44)
+	back_button.custom_minimum_size = Vector2(100, 42)
 	back_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	back_button.pressed.connect(func():
 		if base_view != null and base_view.visible:
@@ -1031,7 +1040,13 @@ func _tex_style(path: String, margin: float) -> StyleBoxTexture:
 
 # 생성된 판넬 텍스처로 통일 — 색상 인자는 하위호환용으로만 남김
 func _pixel_style(_bg: Color, _border: Color) -> StyleBoxTexture:
-	return _tex_style("res://assets/ui/panel.png", 36.0)
+	var st := _tex_style("res://assets/ui/panel.png", 36.0)
+	# 프레임 두께만큼 안쪽 여백 — 글씨가 벽에 붙지 않게
+	st.content_margin_left = 28
+	st.content_margin_right = 28
+	st.content_margin_top = 22
+	st.content_margin_bottom = 22
+	return st
 
 func _make_button(text: String, font: Font, font_size: int) -> Button:
 	var button := Button.new()
