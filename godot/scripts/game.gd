@@ -2131,7 +2131,7 @@ func _refresh_day() -> void:
 func _announce_day() -> void:
 	notifications.clear()
 	if GameState.last_day_report != "":
-		notifications.append({"day": GameState.day, "text": "자원 보고 — " + GameState.last_day_report, "cat": "정보"})
+		notifications.append({"day": GameState.day, "text": GameState.last_day_report, "cat": "정보", "caption": "자원 보고"})
 	_refresh_notif_button()
 	_add_system_log("— %d일차 —" % GameState.day, Color(0.95, 0.85, 0.4))
 	if GameState.bunker_upgraded_today:
@@ -2610,6 +2610,14 @@ func _refresh_notif_popup() -> void:
 			tag.add_theme_font_size_override("font_size", FONT_XS)
 			tag.add_theme_color_override("font_color", C_RED_SOFT if cat == "중요" else C_AMBER)
 			cv.add_child(tag)
+		var cap: String = n.get("caption", "")
+		if cap != "":
+			var capl := Label.new()
+			capl.text = cap
+			capl.add_theme_font_override("font", font_bold)
+			capl.add_theme_font_size_override("font_size", FONT_LG)
+			capl.add_theme_color_override("font_color", C_TEXT_BRIGHT)
+			cv.add_child(capl)
 		var item := Label.new()
 		item.text = n.text
 		item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2627,7 +2635,7 @@ func _clear_notifications_for(v: Dictionary) -> void:
 		if notif_popup != null and notif_popup.visible:
 			_refresh_notif_popup()
 
-func _add_system_log(text: String, color: Color, in_chat: bool = true, force_cat: String = "") -> void:
+func _add_system_log(text: String, color: Color, in_chat: bool = true, force_cat: String = "", caption: String = "") -> void:
 	if in_chat:
 		var row := HBoxContainer.new()
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2660,7 +2668,15 @@ func _add_system_log(text: String, color: Color, in_chat: bool = true, force_cat
 		await get_tree().process_frame
 		chat_scroll.scroll_vertical = chat_scroll.get_v_scroll_bar().max_value
 	# 알림 기록 — 드롭다운이 닫혀 있으면 미확인 카운트 증가
-	if text.begins_with("— ") or notifications.any(func(n): return n.text == text and n.day == GameState.day):
+	if text.begins_with("— "):
+		return
+	# 캡션 분리 — 명시되지 않으면 "캡션 — 본문" 형식의 앞부분을 캡션으로
+	var body := text
+	if caption == "" and " — " in text:
+		var cut: int = text.find(" — ")
+		caption = text.substr(0, cut)
+		body = text.substr(cut + 3)
+	if notifications.any(func(n): return n.text == body and n.day == GameState.day):
 		return
 	# 카테고리 — 중요: 지금 행동이 필요한 것(격리/심사/생산 조치) / 경고: 이미 벌어진 나쁜 일 / 정보: 단순 기록
 	# 아사 문구는 "식량 부족"을 포함하니 중요보다 먼저 판정해야 한다
@@ -2671,7 +2687,7 @@ func _add_system_log(text: String, color: Color, in_chat: bool = true, force_cat
 			cat = "경고"
 		elif "증상" in text or "찾아왔습니다" in text or "식량 부족" in text or "고갈 위험" in text or "감염되었을 가능성" in text:
 			cat = "중요"
-	notifications.append({"day": GameState.day, "text": text, "cat": cat})
+	notifications.append({"day": GameState.day, "text": body, "cat": cat, "caption": caption})
 	if notifications.size() > 60:
 		notifications.pop_front()
 	if notif_popup == null or not notif_popup.visible:
@@ -3153,9 +3169,9 @@ func _process(delta: float) -> void:
 	if "--testnotif" in OS.get_cmdline_args() and not _autochat_sent:
 		_autochat_sent = true
 		await get_tree().create_timer(1.5).timeout
-		notifications.append({"day": 2, "text": "벙커 확장 공사 완료 — 수용 용량이 17명으로 늘었습니다.", "cat": "정보"})
+		notifications.append({"day": 2, "text": "수용 용량이 17명으로 늘었습니다.", "cat": "정보", "caption": "벙커 확장 공사 완료"})
 		notifications.append({"day": 2, "text": "격리 B실: 김철수에게 증상이 나타났습니다 (발열)", "cat": "중요"})
-		notifications.append({"day": 3, "text": "식량 부족 — 김철수: 아사했습니다.", "cat": "경고"})
+		notifications.append({"day": 3, "text": "김철수: 아사했습니다.", "cat": "경고", "caption": "식량 부족"})
 		_on_notif_toggle()
 	if "--testqsym" in OS.get_cmdline_args() and not _autochat_sent:
 		_autochat_sent = true
