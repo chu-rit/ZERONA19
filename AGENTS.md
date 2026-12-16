@@ -15,3 +15,8 @@
 - 웹 빌드 LLM 경로: 127.0.0.1:3000/llm/ 프록시 경유 (web-chat.js 서버 필요) → llama-server 8085
 - gh-pages 브랜치가 Pages 소스. 배포: godot 웹 익스포트(docs/) → gh-pages 브랜치에 복사 후 푸시
 - Godot 재익스포트 후에는 --import 또는 에디터 임포트 필요 (에셋 캐시)
+
+## 비주얼 테스트 훅
+
+- `--autostart --test<이름> --shot` 조합으로 화면 캡처 (shot-game.png)
+- 캡처 후 창 유지하려면 `--keepopen` 필수 — 없으면 캡처 직후 종료됨. 사용자가 같이 보는 경우 반드시 붙일 것
