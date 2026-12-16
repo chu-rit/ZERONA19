@@ -2131,7 +2131,7 @@ func _refresh_day() -> void:
 func _announce_day() -> void:
 	notifications.clear()
 	if GameState.last_day_report != "":
-		notifications.append({"day": GameState.day, "text": "자원 보고 — " + GameState.last_day_report, "color": C_TEXT_SOFT, "cat": "정보"})
+		notifications.append({"day": GameState.day, "text": "자원 보고 — " + GameState.last_day_report, "cat": "정보"})
 	_refresh_notif_button()
 	_add_system_log("— %d일차 —" % GameState.day, Color(0.95, 0.85, 0.4))
 	if GameState.bunker_upgraded_today:
@@ -2584,7 +2584,8 @@ func _refresh_notif_popup() -> void:
 	# 모바일 알림 스타일 — 알림당 둥근 카드 하나
 	for i in range(notifications.size() - 1, -1, -1):
 		var n: Dictionary = notifications[i]
-		var important: bool = n.get("cat", "정보") == "중요"
+		var cat: String = n.get("cat", "정보")
+		var important: bool = cat == "중요"
 		var card := PanelContainer.new()
 		var cs := StyleBoxFlat.new()
 		# 중요 알림은 붉은 띠 — 어두운 붉은 배경 + 굵은 빨간 강조선
@@ -2594,15 +2595,14 @@ func _refresh_notif_popup() -> void:
 		cs.content_margin_right = 12
 		cs.content_margin_top = 9
 		cs.content_margin_bottom = 9
-		# 왼쪽 강조선 — 중요는 빨강 고정, 나머지는 심각도 색상
-		cs.border_color = C_RED_SOFT if important else n.color
+		# 왼쪽 강조선 — 등급에서 도출: 중요 빨강 / 경고 주황 / 정보 어두운 회녹색
+		cs.border_color = C_RED_SOFT if important else (C_AMBER if cat == "경고" else Color(0.35, 0.45, 0.4))
 		cs.border_width_left = 5 if important else 3
 		card.add_theme_stylebox_override("panel", cs)
 		notif_list.add_child(card)
 		var cv := VBoxContainer.new()
 		cv.add_theme_constant_override("separation", 2)
 		card.add_child(cv)
-		var cat: String = n.get("cat", "정보")
 		if cat != "정보":
 			var tag := Label.new()
 			tag.text = cat
@@ -2627,7 +2627,7 @@ func _clear_notifications_for(v: Dictionary) -> void:
 		if notif_popup != null and notif_popup.visible:
 			_refresh_notif_popup()
 
-func _add_system_log(text: String, color: Color, in_chat: bool = true) -> void:
+func _add_system_log(text: String, color: Color, in_chat: bool = true, force_cat: String = "") -> void:
 	if in_chat:
 		var row := HBoxContainer.new()
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2664,12 +2664,14 @@ func _add_system_log(text: String, color: Color, in_chat: bool = true) -> void:
 		return
 	# 카테고리 — 중요: 지금 행동이 필요한 것(격리/심사/생산 조치) / 경고: 이미 벌어진 나쁜 일 / 정보: 단순 기록
 	# 아사 문구는 "식량 부족"을 포함하니 중요보다 먼저 판정해야 한다
-	var cat := "정보"
-	if "아사했습니다" in text:
-		cat = "경고"
-	elif "증상" in text or "찾아왔습니다" in text or "식량 부족" in text or "고갈 위험" in text or "감염되었을 가능성" in text:
-		cat = "중요"
-	notifications.append({"day": GameState.day, "text": text, "color": color, "cat": cat})
+	var cat := force_cat
+	if cat == "":
+		cat = "정보"
+		if "아사했습니다" in text:
+			cat = "경고"
+		elif "증상" in text or "찾아왔습니다" in text or "식량 부족" in text or "고갈 위험" in text or "감염되었을 가능성" in text:
+			cat = "중요"
+	notifications.append({"day": GameState.day, "text": text, "cat": cat})
 	if notifications.size() > 60:
 		notifications.pop_front()
 	if notif_popup == null or not notif_popup.visible:
@@ -3151,9 +3153,9 @@ func _process(delta: float) -> void:
 	if "--testnotif" in OS.get_cmdline_args() and not _autochat_sent:
 		_autochat_sent = true
 		await get_tree().create_timer(1.5).timeout
-		notifications.append({"day": 2, "text": "벙커 확장 공사 완료 — 수용 용량이 17명으로 늘었습니다.", "color": C_CYAN, "cat": "정보"})
-		notifications.append({"day": 2, "text": "격리 B실: 김철수에게 증상이 나타났습니다 (발열)", "color": C_RED_SOFT, "cat": "중요"})
-		notifications.append({"day": 3, "text": "식량 부족으로 수용자 1명이 아사했습니다.", "color": C_RED, "cat": "경고"})
+		notifications.append({"day": 2, "text": "벙커 확장 공사 완료 — 수용 용량이 17명으로 늘었습니다.", "cat": "정보"})
+		notifications.append({"day": 2, "text": "격리 B실: 김철수에게 증상이 나타났습니다 (발열)", "cat": "중요"})
+		notifications.append({"day": 3, "text": "식량 부족 — 김철수: 아사했습니다.", "cat": "경고"})
 		_on_notif_toggle()
 	if "--testqsym" in OS.get_cmdline_args() and not _autochat_sent:
 		_autochat_sent = true
