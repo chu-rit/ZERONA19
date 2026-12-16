@@ -174,8 +174,7 @@ func create_visitor() -> Dictionary:
 	var infected: bool = rng.randf() < infected_rate
 	var symptoms: Array = []
 	var sym_infected: float = disease.symptomaticWhenInfected if diff().asymptomatic else 1.0
-	# 호우인 날은 비에 젖고 추워서 일반 질환 증상이 더 잘 나타난다 (오탐 증가)
-	var symptomatic_chance: float = sym_infected if infected else (0.30 if is_raining() else chances.symptomaticWhenNotInfected)
+	var symptomatic_chance: float = sym_infected if infected else chances.symptomaticWhenNotInfected
 	if rng.randf() < symptomatic_chance:
 		var table: Dictionary = disease.symptomChances if infected else chances.commonIllness
 		for id in table:
@@ -782,8 +781,7 @@ func start_next_day() -> void:
 	# 간호사: 의료물품 2 생산
 	med_supplies += 3 * nurse_count()
 	# 농부: 식재료 2 생산
-	# 호우인 날은 농부 1명당 식재료 +1 추가 생산
-	ingredients += (3 if is_raining() else 2) * farmer_count()
+	ingredients += 2 * farmer_count()
 	# 요리사: 식재료 1 -> 식량 3 (재료가 있는 만큼만)
 	for i in range(cook_count()):
 		if ingredients <= 0:
@@ -910,8 +908,6 @@ func start_next_day() -> void:
 				_infect_resident(u)
 	visitors_done = 0
 	visitors_total = rng.randi_range(3, 5)
-	if is_raining():
-		visitors_total = maxi(2, visitors_total - 1) # 호우에는 찾아오는 생존자가 줄어든다
 	start_new_visitor()
 	_capture_snapshot()
 	save_slot(1) # 슬롯1 = 자동 저장, 매일 시작 시 덮어씀

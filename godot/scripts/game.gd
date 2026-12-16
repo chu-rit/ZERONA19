@@ -104,6 +104,7 @@ var bunker_cons := {}
 var cons_label: Label
 var notif_button: Button
 var notif_badge: Label
+var rain_particles: CPUParticles2D
 var notif_popup: PanelContainer = null
 var notif_list: VBoxContainer = null
 var notifications: Array = []
@@ -170,6 +171,28 @@ func _ready() -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
+	# 호우 그래픽 효과: 화면 전체 빗줄기 파티클
+	rain_particles = CPUParticles2D.new()
+	rain_particles.amount = 420
+	rain_particles.lifetime = 0.7
+	rain_particles.preprocess = 0.7
+	rain_particles.position = Vector2(800, -20)
+	rain_particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	rain_particles.emission_rect_extents = Vector2(850, 10)
+	rain_particles.direction = Vector2(-0.18, 1)
+	rain_particles.spread = 4.0
+	rain_particles.gravity = Vector2.ZERO
+	rain_particles.initial_velocity_min = 950.0
+	rain_particles.initial_velocity_max = 1250.0
+	rain_particles.scale_amount_min = 0.7
+	rain_particles.scale_amount_max = 1.3
+	rain_particles.color = Color(0.65, 0.8, 0.95, 0.45)
+	var rain_img := Image.create(2, 18, false, Image.FORMAT_RGBA8)
+	rain_img.fill(Color(1, 1, 1, 0.9))
+	rain_particles.texture = ImageTexture.create_from_image(rain_img)
+	rain_particles.z_index = Z_FLOAT - 5
+	rain_particles.visible = false
+	add_child(rain_particles)
 
 	# 헤더바: 시안 2안 심플 플랫으로 새로 구성
 	var header := PanelContainer.new()
@@ -2105,6 +2128,8 @@ func _check_resource_risk() -> void:
 		_add_system_log("고갈 위험 — 의료물품이 10개 이하입니다. 간호사가 하루 3개씩 생산합니다.", Color(0.95, 0.75, 0.4), false)
 
 func _refresh_day() -> void:
+	if rain_particles != null:
+		rain_particles.visible = GameState.is_raining()
 	day_label.text = "%d일차  ·  생존자 %d/%d  ·  %s" % [GameState.day, mini(GameState.visitors_done + 1, GameState.visitors_total), GameState.visitors_total, "🌧 호우" if GameState.is_raining() else "☀ 맑음"]
 	var left := maxi(0, GameState.deadline_days() - GameState.day)
 	deadline_label.text = "D-%d" % left
@@ -2142,7 +2167,7 @@ func _announce_day() -> void:
 		var report_color: Color = C_CYAN if "교육을 마쳤습니다" in line else (C_RED_SOFT if "증상" in line else Color(0.95, 0.75, 0.5))
 		_add_system_log(line, report_color, false)
 	if GameState.is_raining():
-		_add_system_log("🌧 호우가 내리고 있습니다. 찾아오는 생존자가 줄고, 비에 젖은 방문자는 일반 질환 증상이 더 잘 나타납니다. 농부 식재료 생산 +1.", Color(0.65, 0.8, 0.95))
+		_add_system_log("🌧 호우가 내리고 있습니다.", Color(0.65, 0.8, 0.95))
 	_add_system_log("오늘은 %d명의 생존자가 찾아왔습니다." % GameState.visitors_total, Color(0.8, 0.95, 0.8))
 
 var outbreak_popup: PanelContainer = null
