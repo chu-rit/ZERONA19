@@ -447,7 +447,10 @@ func start_new_visitor() -> void:
 	tools_used = []
 
 var day := 0
-var weather := "clear"   # "clear" | "rain" — 날마다 30% 확률로 호우
+var weather := "clear"   # "clear" | "rain" — 날마다 35% 확률로 호우
+var clear_streak := 0    # 연속 맑은 날 — 6일이면 가뭄 이벤트
+var drought_today := false
+var force_rain_next := false
 # 새 게임으로 1일차에 진입했는지 — consume_fresh_start()가 한 번 읽으면 지워진다
 var fresh_start := false
 const SPREAD_CONTACTS_MIN := 2
@@ -764,7 +767,18 @@ var last_day_report := ""
 
 func start_next_day() -> void:
 	day += 1
-	weather = "rain" if randf() < 0.35 else "clear"
+	weather = "rain" if force_rain_next or randf() < 0.35 else "clear"
+	force_rain_next = false
+	drought_today = false
+	if weather == "rain":
+		clear_streak = 0
+	else:
+		clear_streak += 1
+		if clear_streak >= 6:
+			drought_today = true
+			force_rain_next = true
+			clear_streak = 0
+			day_report.append("가뭄 — 6일 연속 맑은 날로 농사가 말라 오늘 식재료 생산이 불가합니다. 내일은 호우가 옵니다.")
 	var prev_food := food
 	var prev_ing := ingredients
 	var prev_meds := med_supplies
@@ -776,8 +790,9 @@ func start_next_day() -> void:
 	cure_progress = minf(100.0, cure_progress + doctor_rate() * doctor_count() + nurse_rate() * nurse_count())
 	# 간호사: 의료물품 2 생산
 	med_supplies += 3 * nurse_count()
-	# 농부: 식재료 2 생산
-	ingredients += 2 * farmer_count()
+	# 농부: 식재료 2 생산 — 가뭄날은 생산 없음
+	if not drought_today:
+		ingredients += 2 * farmer_count()
 	# 요리사: 식재료 1 -> 식량 3 (재료가 있는 만큼만)
 	for i in range(cook_count()):
 		if ingredients <= 0:
@@ -993,7 +1008,7 @@ func _make_save_data() -> Dictionary:
 		"difficulty": difficulty,
 		"disease_id": disease.get("id", ""),
 		"day": day, "visitors_done": visitors_done, "visitors_total": visitors_total,
-		"weather": weather,
+		"weather": weather, "clear_streak": clear_streak, "force_rain_next": force_rain_next,
 		"cure_progress": cure_progress, "food": food, "ingredients": ingredients, "med_supplies": med_supplies,
 		"bunker_level": bunker_level, "quarantine_level": quarantine_level,
 		"training_level": training_level,
@@ -1050,6 +1065,8 @@ func load_slot(n: int) -> bool:
 			_set_disease(v)
 	day = int(data.day)
 	weather = data.get("weather", "clear")
+	clear_streak = int(data.get("clear_streak", 0))
+	force_rain_next = bool(data.get("force_rain_next", false))
 	visitors_done = int(data.visitors_done)
 	visitors_total = int(data.visitors_total)
 	cure_progress = float(data.cure_progress)
