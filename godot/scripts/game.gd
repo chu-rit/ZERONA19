@@ -865,7 +865,7 @@ func _title_bar(parent: VBoxContainer, title_text: String, on_close: Callable, a
 	stripe.add_theme_constant_override("separation", 0)
 	stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(stripe)
-	for i in range(28):
+	for i in range(64):
 		var seg := ColorRect.new()
 		seg.color = Color(0.85, 0.68, 0.18, 0.85) if i % 2 == 0 else Color(0.08, 0.09, 0.08, 0.9)
 		seg.custom_minimum_size = Vector2(0, 5)
@@ -1098,10 +1098,10 @@ func _tex_style(path: String, margin: float) -> StyleBoxTexture:
 func _pixel_style(_bg: Color, _border: Color) -> StyleBoxTexture:
 	var st := _tex_style("res://assets/ui/panel.png", 36.0)
 	# 프레임 두께만큼 안쪽 여백 — 글씨가 벽에 붙지 않게
-	st.content_margin_left = 28
-	st.content_margin_right = 28
-	st.content_margin_top = 22
-	st.content_margin_bottom = 22
+	st.content_margin_left = 38
+	st.content_margin_right = 38
+	st.content_margin_top = 30
+	st.content_margin_bottom = 30
 	return st
 
 func _make_button(text: String, font: Font, font_size: int) -> Button:
