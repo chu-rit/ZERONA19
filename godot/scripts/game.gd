@@ -607,7 +607,7 @@ func _ready() -> void:
 	var skip_base := false
 	for arg in OS.get_cmdline_args():
 		if arg.begins_with("--test") or arg == "--autochat":
-			if arg != "--testbase" and arg != "--testhover" and arg != "--testnotif" and arg != "--testrain":
+			if arg != "--testbase" and arg != "--testhover" and arg != "--testnotif":
 				skip_base = true
 	if skip_base:
 		_build_base_view()
@@ -1267,7 +1267,7 @@ func _build_base_view() -> void:
 	base_view.add_child(dim)
 	# 호우 비 프레임 (타이틀과 같은 프레임 애니메이션 방식)
 	for i in range(1, 13):
-		base_rain_frames.append(load("res://assets/base/rain/base-rain-%d.webp" % i))
+		base_rain_frames.append(load("res://assets/base/rain/base-rain2-%d.webp" % i))
 	# 건물 스프라이트
 	base_dorm = TextureRect.new()
 	base_dorm.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -3066,7 +3066,6 @@ func _stop_llm() -> void:
 				break
 
 var _shot_elapsed := 0.0
-var _shot_taken := false
 var _autochat_sent := false
 
 func _process(delta: float) -> void:
@@ -3181,11 +3180,6 @@ func _process(delta: float) -> void:
 		var f := FileAccess.open("C:/Work/ZERONA19/hover-result.txt", FileAccess.WRITE)
 		f.store_string(" > ".join(path))
 		f.close()
-	if "--testrain" in OS.get_cmdline_args() and not _autochat_sent:
-		_autochat_sent = true
-		await get_tree().create_timer(2.0).timeout
-		GameState.weather = "호우"
-		_refresh_day()
 	if "--testnotif" in OS.get_cmdline_args() and not _autochat_sent:
 		_autochat_sent = true
 		await get_tree().create_timer(1.5).timeout
@@ -3298,12 +3292,10 @@ func _process(delta: float) -> void:
 	if "--shot" in OS.get_cmdline_args():
 		_shot_elapsed += delta
 		var wait := 14.0 if "--autochat" in OS.get_cmdline_args() or "--testclose" in OS.get_cmdline_args() else 7.5  # 1일차 인트로 연출(약 5초)이 끝난 뒤 캡처
-		if _shot_elapsed > wait and not _shot_taken:
-			_shot_taken = true
+		if _shot_elapsed > wait:
 			var img := get_viewport().get_texture().get_image()
 			img.save_png("C:/Work/ZERONA19/shot-game.png")
-			if "--keepopen" not in OS.get_cmdline_args():
-				get_tree().quit()
+			get_tree().quit()
 
 func _on_save_menu() -> void:
 	if save_popup == null:
