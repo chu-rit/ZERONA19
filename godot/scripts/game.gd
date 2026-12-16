@@ -215,11 +215,25 @@ func _ready() -> void:
 		"res-medsupply": "의료물품 — 진단 도구 1회 사용 시 1 소모. 간호사 1명이 하루 3 생산",
 	}
 	for key in ["res-food", "res-ingredient", "res-medsupply"]:
+		# 자원 칩 배지 (헤더 2안 심플 플랫)
+		var chip := PanelContainer.new()
+		var chip_st := StyleBoxFlat.new()
+		chip_st.bg_color = Color(1, 1, 1, 0.04)
+		chip_st.border_color = Color(0.24, 0.78, 0.72, 0.35)
+		chip_st.set_border_width_all(1)
+		chip_st.set_corner_radius_all(6)
+		chip_st.content_margin_left = 10
+		chip_st.content_margin_right = 10
+		chip_st.content_margin_top = 4
+		chip_st.content_margin_bottom = 4
+		chip.add_theme_stylebox_override("panel", chip_st)
+		chip.tooltip_text = res_tips[key]
+		chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hb.add_child(chip)
 		var pair := HBoxContainer.new()
 		pair.add_theme_constant_override("separation", 5)
 		pair.tooltip_text = res_tips[key]
-		pair.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		hb.add_child(pair)
+		chip.add_child(pair)
 		var icon := TextureRect.new()
 		icon.texture = load("res://assets/icons/%s.png" % key)
 		icon.tooltip_text = res_tips[key]
@@ -255,11 +269,13 @@ func _ready() -> void:
 	cure_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var bar_bg := StyleBoxFlat.new()
 	bar_bg.bg_color = Color(0.05, 0.09, 0.1)
-	bar_bg.border_color = Color(0.3, 0.45, 0.5)
+	bar_bg.border_color = Color(0.24, 0.78, 0.72, 0.45)
 	bar_bg.set_border_width_all(1)
+	bar_bg.set_corner_radius_all(3)
 	cure_bar.add_theme_stylebox_override("background", bar_bg)
 	var bar_fill := StyleBoxFlat.new()
-	bar_fill.bg_color = Color(0.3, 0.7, 0.85)
+	bar_fill.bg_color = Color(0.24, 0.78, 0.72)
+	bar_fill.set_corner_radius_all(3)
 	cure_bar.add_theme_stylebox_override("fill", bar_fill)
 	hb.add_child(cure_bar)
 	res_labels["res-cure"] = Label.new()
@@ -281,28 +297,28 @@ func _ready() -> void:
 	var hpad := Control.new()
 	hpad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_child(hpad)
-	var help_button := _make_button("HELP", font_bold, 13)
+	var help_button := _make_chip_button("HELP")
 	help_button.custom_minimum_size = Vector2(70, 42)
 	help_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	help_button.pressed.connect(_on_help_toggle)
 	hb.add_child(help_button)
-	notif_button = _make_button("알림", font_bold, 13)
+	notif_button = _make_chip_button("알림")
 	notif_button.custom_minimum_size = Vector2(90, 42)
 	notif_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	notif_button.pressed.connect(_on_notif_toggle)
 	hb.add_child(notif_button)
-	llm_button = _make_button("서버", font_bold, 13)
+	llm_button = _make_chip_button("서버")
 	llm_button.custom_minimum_size = Vector2(110, 42)
 	llm_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	llm_button.pressed.connect(_on_llm_toggle)
 	if not OS.has_feature("web"):
 		hb.add_child(llm_button)
-	var save_button := _make_button("세이브", font_bold, 13)
+	var save_button := _make_chip_button("세이브")
 	save_button.custom_minimum_size = Vector2(80, 42)
 	save_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	save_button.pressed.connect(_on_save_menu)
 	hb.add_child(save_button)
-	back_button = _make_button("돌아가기", font_bold, 13)
+	back_button = _make_chip_button("돌아가기")
 	back_button.custom_minimum_size = Vector2(100, 42)
 	back_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	back_button.pressed.connect(func():
