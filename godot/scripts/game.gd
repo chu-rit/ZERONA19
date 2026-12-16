@@ -104,7 +104,10 @@ var bunker_cons := {}
 var cons_label: Label
 var notif_button: Button
 var notif_badge: Label
-var rain_particles: CPUParticles2D
+var bg_rect: TextureRect
+var rain_frames: Array[Texture2D] = []
+var rain_frame_index := 0
+var rain_frame_timer := 0.0
 var notif_popup: PanelContainer = null
 var notif_list: VBoxContainer = null
 var notifications: Array = []
@@ -160,39 +163,21 @@ func _ready() -> void:
 	font_large = load("res://assets/fonts/Galmuri14.ttf")
 
 	# 배경: 검문소
-	var bg := TextureRect.new()
-	bg.texture = load("res://assets/ui/checkpoint-bg.png")
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
+	bg_rect = TextureRect.new()
+	bg_rect.texture = load("res://assets/ui/checkpoint-bg.png")
+	bg_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg_rect)
+	# 타이틀 화면 비 내리는 배경 프레임 재사용 (호우인 날 배경에만 적용)
+	for i in range(1, 13):
+		rain_frames.append(load("res://assets/title/title-frame-%d.webp" % i))
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.25)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
-	# 호우 그래픽 효과: 화면 전체 빗줄기 파티클
-	rain_particles = CPUParticles2D.new()
-	rain_particles.amount = 420
-	rain_particles.lifetime = 0.7
-	rain_particles.preprocess = 0.7
-	rain_particles.position = Vector2(800, -20)
-	rain_particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	rain_particles.emission_rect_extents = Vector2(850, 10)
-	rain_particles.direction = Vector2(-0.18, 1)
-	rain_particles.spread = 4.0
-	rain_particles.gravity = Vector2.ZERO
-	rain_particles.initial_velocity_min = 950.0
-	rain_particles.initial_velocity_max = 1250.0
-	rain_particles.scale_amount_min = 0.7
-	rain_particles.scale_amount_max = 1.3
-	rain_particles.color = Color(0.65, 0.8, 0.95, 0.45)
-	var rain_img := Image.create(2, 18, false, Image.FORMAT_RGBA8)
-	rain_img.fill(Color(1, 1, 1, 0.9))
-	rain_particles.texture = ImageTexture.create_from_image(rain_img)
-	rain_particles.z_index = Z_FLOAT - 5
-	rain_particles.visible = false
-	add_child(rain_particles)
 
 	# 헤더바: 시안 2안 심플 플랫으로 새로 구성
 	var header := PanelContainer.new()
@@ -2128,8 +2113,6 @@ func _check_resource_risk() -> void:
 		_add_system_log("고갈 위험 — 의료물품이 10개 이하입니다. 간호사가 하루 3개씩 생산합니다.", Color(0.95, 0.75, 0.4), false)
 
 func _refresh_day() -> void:
-	if rain_particles != null:
-		rain_particles.visible = GameState.is_raining()
 	day_label.text = "%d일차  ·  생존자 %d/%d  ·  %s" % [GameState.day, mini(GameState.visitors_done + 1, GameState.visitors_total), GameState.visitors_total, "🌧 호우" if GameState.is_raining() else "☀ 맑음"]
 	var left := maxi(0, GameState.deadline_days() - GameState.day)
 	deadline_label.text = "D-%d" % left
@@ -3080,10 +3063,19 @@ func _stop_llm() -> void:
 				break
 
 var _shot_elapsed := 0.0
-var _shot_taken := false
 var _autochat_sent := false
 
 func _process(delta: float) -> void:
+	# 호우: 배경만 타이틀 비 프레임 애니메이션으로 교체
+	if bg_rect != null and not rain_frames.is_empty():
+		if GameState.is_raining():
+			rain_frame_timer += delta
+			if rain_frame_timer >= 0.09:
+				rain_frame_timer -= 0.09
+				rain_frame_index = (rain_frame_index + 1) % rain_frames.size()
+				bg_rect.texture = rain_frames[rain_frame_index]
+		elif bg_rect.texture in rain_frames:
+			bg_rect.texture = load("res://assets/ui/checkpoint-bg.png")
 	if "--autochat" in OS.get_cmdline_args() and not _autochat_sent and _shot_elapsed > 1.0:
 		_autochat_sent = true
 		_on_send("어디서 오셨나요?")
@@ -3178,11 +3170,6 @@ func _process(delta: float) -> void:
 		var f := FileAccess.open("C:/Work/ZERONA19/hover-result.txt", FileAccess.WRITE)
 		f.store_string(" > ".join(path))
 		f.close()
-	if "--testrain" in OS.get_cmdline_args() and not _autochat_sent:
-		_autochat_sent = true
-		await get_tree().create_timer(2.0).timeout
-		GameState.weather = "호우"
-		_refresh_day()
 	if "--testnotif" in OS.get_cmdline_args() and not _autochat_sent:
 		_autochat_sent = true
 		await get_tree().create_timer(1.5).timeout
@@ -3295,12 +3282,10 @@ func _process(delta: float) -> void:
 	if "--shot" in OS.get_cmdline_args():
 		_shot_elapsed += delta
 		var wait := 14.0 if "--autochat" in OS.get_cmdline_args() or "--testclose" in OS.get_cmdline_args() else 7.5  # 1일차 인트로 연출(약 5초)이 끝난 뒤 캡처
-		if _shot_elapsed > wait and not _shot_taken:
-			_shot_taken = true
+		if _shot_elapsed > wait:
 			var img := get_viewport().get_texture().get_image()
 			img.save_png("C:/Work/ZERONA19/shot-game.png")
-			if "--keepopen" not in OS.get_cmdline_args():
-				get_tree().quit()
+			get_tree().quit()
 
 func _on_save_menu() -> void:
 	if save_popup == null:
