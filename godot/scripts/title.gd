@@ -43,7 +43,7 @@ var fs_off_btn: Button
 var fs_on_btn: Button
 var diff_panel: Panel
 var diff_backdrop: ColorRect
-var cont_panel: Panel
+var cont_panel: PanelContainer
 var cont_backdrop: ColorRect
 var cont_list: VBoxContainer
 var diff_pending := false
@@ -986,50 +986,172 @@ func _on_difficulty_picked(lv: int) -> void:
 	else:
 		_on_start_pressed()
 
+# === 이어하기 화면 (시안: 단말기 프레임 + 제목 바 + 슬롯 카드 + 칩 버튼) ===
+const COL_CONT_ACCENT := Color(0.24, 0.78, 0.72)
+const COL_CONT_TEXT := Color(0.84, 0.89, 0.87)
+const COL_CONT_DIM := Color(0.45, 0.55, 0.52)
+const COL_CONT_YELLOW := Color(0.91, 0.77, 0.28)
+
+func _cont_chip_button(text: String) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(130, 44)
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_override("font", menu_font)
+	button.add_theme_font_size_override("font_size", 16)
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.07, 0.14, 0.13, 0.9)
+	normal.border_color = Color(COL_CONT_ACCENT, 0.55)
+	normal.set_border_width_all(1)
+	normal.set_corner_radius_all(6)
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(COL_CONT_ACCENT, 0.28)
+	hover.border_color = COL_CONT_ACCENT
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = COL_CONT_ACCENT
+	pressed.border_color = COL_CONT_ACCENT
+	var disabled := normal.duplicate() as StyleBoxFlat
+	disabled.bg_color = Color(0.08, 0.09, 0.09, 0.6)
+	disabled.border_color = Color(0.4, 0.45, 0.42, 0.4)
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_stylebox_override("disabled", disabled)
+	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	button.add_theme_color_override("font_color", Color(0.85, 0.95, 0.92))
+	button.add_theme_color_override("font_hover_color", Color(1, 1, 1))
+	button.add_theme_color_override("font_pressed_color", Color(0.03, 0.10, 0.09))
+	button.add_theme_color_override("font_disabled_color", Color(0.5, 0.55, 0.52))
+	return button
+
+func _cont_badge(text: String, color: Color) -> PanelContainer:
+	var badge := PanelContainer.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(color, 0.12)
+	st.border_color = color
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(4)
+	st.content_margin_left = 10
+	st.content_margin_right = 10
+	st.content_margin_top = 3
+	st.content_margin_bottom = 3
+	badge.add_theme_stylebox_override("panel", st)
+	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_override("font", settings_small_font)
+	label.add_theme_font_size_override("font_size", 13)
+	label.add_theme_color_override("font_color", color)
+	badge.add_child(label)
+	return badge
+
 func _open_continue() -> void:
 	if cont_panel == null:
 		cont_backdrop = ColorRect.new()
-		cont_backdrop.color = Color(0.012, 0.02, 0.016, 0.96)
+		cont_backdrop.color = Color(0.012, 0.02, 0.016, 0.82)
 		cont_backdrop.position = Vector2.ZERO
 		cont_backdrop.size = Vector2(1600, 900)
 		cont_backdrop.z_index = 46
 		cont_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
 		add_child(cont_backdrop)
 
-		cont_panel = Panel.new()
-		cont_panel.position = Vector2.ZERO
-		cont_panel.size = Vector2(1600, 900)
+		cont_panel = PanelContainer.new()
+		cont_panel.position = Vector2(310, 60)
+		cont_panel.size = Vector2(980, 780)
 		cont_panel.z_index = 47
-		cont_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cont_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		var panel_st := StyleBoxTexture.new()
+		panel_st.texture = load("res://assets/ui/panel.png")
+		panel_st.texture_margin_left = 36
+		panel_st.texture_margin_right = 36
+		panel_st.texture_margin_top = 36
+		panel_st.texture_margin_bottom = 36
+		panel_st.content_margin_left = 28
+		panel_st.content_margin_right = 28
+		panel_st.content_margin_top = 22
+		panel_st.content_margin_bottom = 22
+		cont_panel.add_theme_stylebox_override("panel", panel_st)
+		var vb := VBoxContainer.new()
+		vb.add_theme_constant_override("separation", 12)
+		cont_panel.add_child(vb)
 
+		# 제목 바
+		var bar := PanelContainer.new()
+		var bar_st := StyleBoxFlat.new()
+		bar_st.bg_color = Color(0.05, 0.16, 0.15, 0.95)
+		bar_st.border_color = COL_CONT_ACCENT
+		bar_st.border_width_bottom = 2
+		bar_st.content_margin_left = 12
+		bar_st.content_margin_right = 8
+		bar_st.content_margin_top = 6
+		bar_st.content_margin_bottom = 6
+		bar.add_theme_stylebox_override("panel", bar_st)
+		vb.add_child(bar)
+		var bar_col := VBoxContainer.new()
+		bar_col.add_theme_constant_override("separation", 6)
+		bar.add_child(bar_col)
+		var top := HBoxContainer.new()
+		top.add_theme_constant_override("separation", 10)
+		bar_col.add_child(top)
+		var led := Label.new()
+		led.text = "●"
+		led.add_theme_font_override("font", settings_small_font)
+		led.add_theme_font_size_override("font_size", 13)
+		led.add_theme_color_override("font_color", COL_CONT_ACCENT)
+		led.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(led)
 		var head := Label.new()
 		head.text = "이어하기"
-		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		head.position = Vector2(0, 60)
-		head.size = Vector2(1600, 44)
 		head.add_theme_font_override("font", menu_font)
-		head.add_theme_font_size_override("font_size", 34)
-		head.add_theme_color_override("font_color", COL_SET_CREAM)
-		head.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cont_panel.add_child(head)
-		var sub := Label.new()
-		sub.text = "슬롯 1은 매일 시작 시 자동으로 덮어씌워지는 자동 저장입니다   ·   ESC: 돌아가기"
-		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		sub.position = Vector2(0, 112)
-		sub.size = Vector2(1600, 24)
-		sub.add_theme_font_override("font", settings_small_font)
-		sub.add_theme_font_size_override("font_size", 15)
-		sub.add_theme_color_override("font_color", COL_SET_NOTE)
-		sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cont_panel.add_child(sub)
+		head.add_theme_font_size_override("font_size", 30)
+		head.add_theme_color_override("font_color", COL_CONT_TEXT)
+		head.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(head)
+		var sub_en := Label.new()
+		sub_en.text = "CONTINUE"
+		sub_en.add_theme_font_override("font", settings_small_font)
+		sub_en.add_theme_font_size_override("font_size", 14)
+		sub_en.add_theme_color_override("font_color", COL_CONT_ACCENT)
+		sub_en.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		sub_en.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(sub_en)
+		var close_btn := _cont_chip_button("X 닫기")
+		close_btn.custom_minimum_size = Vector2(100, 40)
+		close_btn.pressed.connect(_close_continue)
+		top.add_child(close_btn)
+		var stripe := HBoxContainer.new()
+		stripe.add_theme_constant_override("separation", 0)
+		stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bar_col.add_child(stripe)
+		for i in range(36):
+			var seg := ColorRect.new()
+			seg.color = Color(0.85, 0.68, 0.18, 0.85) if i % 2 == 0 else Color(0.08, 0.09, 0.08, 0.9)
+			seg.custom_minimum_size = Vector2(0, 5)
+			seg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			seg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			stripe.add_child(seg)
 
+		var note := Label.new()
+		note.text = "슬롯 1은 매일 시작 시 자동으로 덮어씌워지는 자동 저장입니다."
+		note.add_theme_font_override("font", settings_small_font)
+		note.add_theme_font_size_override("font_size", 15)
+		note.add_theme_color_override("font_color", COL_CONT_DIM)
+		vb.add_child(note)
+
+		var scroll := ScrollContainer.new()
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		vb.add_child(scroll)
 		cont_list = VBoxContainer.new()
-		cont_list.position = Vector2(430, 170)
-		cont_list.size = Vector2(740, 640)
+		cont_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cont_list.add_theme_constant_override("separation", 10)
-		cont_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cont_panel.add_child(cont_list)
+		scroll.add_child(cont_list)
+
+		var foot := Label.new()
+		foot.text = "ESC : 돌아가기"
+		foot.add_theme_font_override("font", settings_small_font)
+		foot.add_theme_font_size_override("font_size", 14)
+		foot.add_theme_color_override("font_color", COL_CONT_DIM)
+		vb.add_child(foot)
 		add_child(cont_panel)
 	_refresh_continue()
 	cont_backdrop.visible = true
@@ -1040,33 +1162,73 @@ func _refresh_continue() -> void:
 		child.queue_free()
 	for n in range(1, GameState.SAVE_SLOTS + 1):
 		var data: Dictionary = GameState.slot_info(n)
-		var b := Button.new()
-		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(740, 52)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var head := "  슬롯 %d" % n
+		var empty: bool = data.is_empty()
+		var wrap := PanelContainer.new()
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color(0.24, 0.78, 0.72, 0.07) if n % 2 == 1 else Color(1, 1, 1, 0.02)
+		st.border_color = Color(0.24, 0.78, 0.72, 0.18)
+		st.border_width_bottom = 1
+		st.content_margin_left = 0
+		st.content_margin_right = 14
+		st.content_margin_top = 10
+		st.content_margin_bottom = 10
+		wrap.add_theme_stylebox_override("panel", st)
+		cont_list.add_child(wrap)
+		var outer := HBoxContainer.new()
+		outer.add_theme_constant_override("separation", 14)
+		wrap.add_child(outer)
+		var bar := ColorRect.new()
+		bar.color = Color(0.4, 0.45, 0.42, 0.4) if empty else COL_CONT_ACCENT
+		bar.custom_minimum_size = Vector2(4, 0)
+		outer.add_child(bar)
+		var slot_label := Label.new()
+		slot_label.text = "슬롯 %d" % n
+		slot_label.custom_minimum_size = Vector2(110, 0)
+		slot_label.add_theme_font_override("font", menu_font)
+		slot_label.add_theme_font_size_override("font_size", 22)
+		slot_label.add_theme_color_override("font_color", COL_CONT_DIM if empty else COL_CONT_TEXT)
+		slot_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		outer.add_child(slot_label)
 		if n == 1:
-			head += " [자동 저장]"
-		if data.is_empty():
-			b.text = head + "   — 비어 있음 —"
-			b.disabled = true
-			b.add_theme_color_override("font_color", COL_SET_NOTE)
-			b.add_theme_color_override("font_disabled_color", COL_SET_NOTE)
+			outer.add_child(_cont_badge("자동 저장", COL_CONT_YELLOW))
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		info.add_theme_constant_override("separation", 2)
+		outer.add_child(info)
+		if empty:
+			var empty_label := Label.new()
+			empty_label.text = "— 비어 있음 —"
+			empty_label.add_theme_font_override("font", settings_small_font)
+			empty_label.add_theme_font_size_override("font_size", 16)
+			empty_label.add_theme_color_override("font_color", COL_CONT_DIM)
+			info.add_child(empty_label)
 		else:
 			var dname: String = GameState.DIFFICULTIES[int(data.get("difficulty", 1))].dname
 			var when: String = str(data.get("saved_at", "")).substr(5, 11).replace("T", " ")
-			b.text = "%s      %d일차 · %s · %s" % [head, int(data.get("day", 0)), dname, when]
-			b.add_theme_color_override("font_color", COL_SET_CREAM if n > 1 else Color(0.95, 0.85, 0.55))
-			b.add_theme_color_override("font_hover_color", Color(1, 1, 1))
-			b.pressed.connect(_on_continue_slot.bind(n))
-		b.add_theme_font_override("font", settings_small_font)
-		b.add_theme_font_size_override("font_size", 18)
-		b.add_theme_stylebox_override("normal", _settings_button_style(Color(0.055, 0.082, 0.068, 0.92), COL_SET_BOX_EDGE))
-		b.add_theme_stylebox_override("hover", _settings_button_style(Color(0.13, 0.19, 0.15, 0.95), COL_SET_CREAM))
-		b.add_theme_stylebox_override("pressed", _settings_button_style(Color(0.09, 0.14, 0.11, 0.95), COL_SET_CREAM))
-		b.add_theme_stylebox_override("disabled", _settings_button_style(Color(0.04, 0.06, 0.05, 0.9), COL_SET_BOX_EDGE))
-		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-		cont_list.add_child(b)
+			var main_label := Label.new()
+			main_label.text = "%d일차 · %s · %s" % [int(data.get("day", 0)), dname, when]
+			main_label.add_theme_font_override("font", settings_small_font)
+			main_label.add_theme_font_size_override("font_size", 18)
+			main_label.add_theme_color_override("font_color", COL_CONT_TEXT)
+			info.add_child(main_label)
+			var sub_label := Label.new()
+			sub_label.text = "생존자 %d명 · 격리 %d명 · 치료제 %.1f%% · 식량 %d" % [
+				(data.get("accepted", []) as Array).size(),
+				(data.get("quarantined", []) as Array).size(),
+				float(data.get("cure_progress", 0.0)),
+				int(data.get("food", 0)),
+			]
+			sub_label.add_theme_font_override("font", settings_small_font)
+			sub_label.add_theme_font_size_override("font_size", 14)
+			sub_label.add_theme_color_override("font_color", COL_CONT_DIM)
+			info.add_child(sub_label)
+		var load_btn := _cont_chip_button("이어하기 ▶")
+		load_btn.disabled = empty
+		load_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		if not empty:
+			load_btn.pressed.connect(_on_continue_slot.bind(n))
+		outer.add_child(load_btn)
 
 func _on_continue_slot(n: int) -> void:
 	if GameState.load_slot(n):
