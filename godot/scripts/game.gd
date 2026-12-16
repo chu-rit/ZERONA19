@@ -106,10 +106,8 @@ var notif_button: Button
 var notif_badge: Label
 var bg_rect: TextureRect
 var base_bg_rect: TextureRect
-var base_rain_frames: Array[Texture2D] = []
-var base_rain_index := 0
-var base_rain_timer := 0.0
-var base_light_time := 0.0
+var base_rain_overlay: CPUParticles2D
+var base_grain_material: ShaderMaterial
 var base_rain_applied := false
 var notif_popup: PanelContainer = null
 var notif_list: VBoxContainer = null
@@ -607,7 +605,7 @@ func _ready() -> void:
 	var skip_base := false
 	for arg in OS.get_cmdline_args():
 		if arg.begins_with("--test") or arg == "--autochat":
-			if arg != "--testbase" and arg != "--testhover" and arg != "--testnotif" and arg != "--testrain":
+			if arg != "--testbase" and arg != "--testhover" and arg != "--testnotif":
 				skip_base = true
 	if skip_base:
 		_build_base_view()
@@ -1265,9 +1263,6 @@ func _build_base_view() -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	base_view.add_child(dim)
-	# 호우 비 프레임 (타이틀과 같은 프레임 애니메이션 방식)
-	for i in range(1, 13):
-		base_rain_frames.append(load("res://assets/base/rain/base-rain2-%d.webp" % i))
 	# 건물 스프라이트
 	base_dorm = TextureRect.new()
 	base_dorm.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -1320,6 +1315,31 @@ func _build_base_view() -> void:
 	base_gate.position = Vector2(0, 535.6)
 	base_gate.size = Vector2(401.9, 364.4)
 	base_view.add_child(base_gate)
+	# 호우: 건물 위 빗줄기 레이어 + 건물 그레인 필터
+	base_rain_overlay = CPUParticles2D.new()
+	base_rain_overlay.amount = 300
+	base_rain_overlay.lifetime = 0.65
+	base_rain_overlay.preprocess = 0.65
+	base_rain_overlay.position = Vector2(800, -30)
+	base_rain_overlay.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	base_rain_overlay.emission_rect_extents = Vector2(850, 10)
+	base_rain_overlay.direction = Vector2(-0.16, 1)
+	base_rain_overlay.spread = 3.0
+	base_rain_overlay.gravity = Vector2.ZERO
+	base_rain_overlay.initial_velocity_min = 850.0
+	base_rain_overlay.initial_velocity_max = 1150.0
+	base_rain_overlay.scale_amount_min = 0.6
+	base_rain_overlay.scale_amount_max = 1.1
+	base_rain_overlay.color = Color(0.72, 0.82, 0.92, 0.35)
+	var streak := Image.create(1, 26, false, Image.FORMAT_RGBA8)
+	streak.fill(Color(1, 1, 1, 0.85))
+	base_rain_overlay.texture = ImageTexture.create_from_image(streak)
+	base_rain_overlay.visible = false
+	base_view.add_child(base_rain_overlay)
+	var grain_shader := Shader.new()
+	grain_shader.code = "shader_type canvas_item;\nuniform float grain_amount = 0.09;\nfloat hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nvoid fragment(){ vec4 c = texture(TEXTURE, UV); float n = hash(floor(UV * vec2(900.0, 700.0)) + floor(TIME * 12.0)); c.rgb += (n - 0.5) * grain_amount; float sp = step(0.997, hash(floor(UV * vec2(700.0, 550.0)) + 7.0)); c.rgb += sp * 0.18; COLOR = c * COLOR; }"
+	base_grain_material = ShaderMaterial.new()
+	base_grain_material.shader = grain_shader
 	base_dorm_tag = _make_building_tag(Vector2(450, 470))
 	base_quar_tag = _make_building_tag(Vector2(1150, 480))
 	base_train_tag = _make_building_tag(Vector2(936, 722))
@@ -3066,27 +3086,21 @@ func _stop_llm() -> void:
 				break
 
 var _shot_elapsed := 0.0
-var _shot_taken := false
 var _autochat_sent := false
 
 func _process(delta: float) -> void:
-	# 호우: 벙커 배경을 젖은 비 프레임 애니메이션으로 교체
-	# 배경 불빛이 살아있는 것처럼 은은하게 밝기 변화
+	# 호우: 젖은 배경 + 건물 톤 다운/그레인 + 빗줄기 레이어
 	if base_bg_rect != null:
-		base_light_time += delta
-		var glow: float = 1.0 + sin(base_light_time * 1.7) * 0.025 + sin(base_light_time * 4.3) * 0.012
-		base_bg_rect.modulate = Color(glow, glow, glow * 1.01)
-	if base_bg_rect != null and not base_rain_frames.is_empty():
-		if GameState.is_raining():
-			base_rain_applied = true
-			base_rain_timer += delta
-			if base_rain_timer >= 0.09:
-				base_rain_timer -= 0.09
-				base_rain_index = (base_rain_index + 1) % base_rain_frames.size()
-				base_bg_rect.texture = base_rain_frames[base_rain_index]
-		elif base_rain_applied:
-			base_rain_applied = false
-			base_bg_rect.texture = load("res://assets/base/base-bg-empty.png")
+		var raining: bool = GameState.is_raining()
+		if raining != base_rain_applied:
+			base_rain_applied = raining
+			base_bg_rect.texture = load("res://assets/base/base-bg-rain2.webp" if raining else "res://assets/base/base-bg-empty.png")
+			if base_rain_overlay != null:
+				base_rain_overlay.visible = raining
+			for b in [base_dorm, base_quar, base_train]:
+				if b != null:
+					b.modulate = Color(0.70, 0.76, 0.90) if raining else Color.WHITE
+					b.material = base_grain_material if raining else null
 	if "--autochat" in OS.get_cmdline_args() and not _autochat_sent and _shot_elapsed > 1.0:
 		_autochat_sent = true
 		_on_send("어디서 오셨나요?")
@@ -3181,11 +3195,6 @@ func _process(delta: float) -> void:
 		var f := FileAccess.open("C:/Work/ZERONA19/hover-result.txt", FileAccess.WRITE)
 		f.store_string(" > ".join(path))
 		f.close()
-	if "--testrain" in OS.get_cmdline_args() and not _autochat_sent:
-		_autochat_sent = true
-		await get_tree().create_timer(2.0).timeout
-		GameState.weather = "호우"
-		_refresh_day()
 	if "--testnotif" in OS.get_cmdline_args() and not _autochat_sent:
 		_autochat_sent = true
 		await get_tree().create_timer(1.5).timeout
@@ -3298,12 +3307,10 @@ func _process(delta: float) -> void:
 	if "--shot" in OS.get_cmdline_args():
 		_shot_elapsed += delta
 		var wait := 14.0 if "--autochat" in OS.get_cmdline_args() or "--testclose" in OS.get_cmdline_args() else 7.5  # 1일차 인트로 연출(약 5초)이 끝난 뒤 캡처
-		if _shot_elapsed > wait and not _shot_taken:
-			_shot_taken = true
+		if _shot_elapsed > wait:
 			var img := get_viewport().get_texture().get_image()
 			img.save_png("C:/Work/ZERONA19/shot-game.png")
-			if "--keepopen" not in OS.get_cmdline_args():
-				get_tree().quit()
+			get_tree().quit()
 
 func _on_save_menu() -> void:
 	if save_popup == null:
