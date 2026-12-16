@@ -3080,6 +3080,7 @@ func _stop_llm() -> void:
 				break
 
 var _shot_elapsed := 0.0
+var _shot_taken := false
 var _autochat_sent := false
 
 func _process(delta: float) -> void:
@@ -3177,6 +3178,11 @@ func _process(delta: float) -> void:
 		var f := FileAccess.open("C:/Work/ZERONA19/hover-result.txt", FileAccess.WRITE)
 		f.store_string(" > ".join(path))
 		f.close()
+	if "--testrain" in OS.get_cmdline_args() and not _autochat_sent:
+		_autochat_sent = true
+		await get_tree().create_timer(2.0).timeout
+		GameState.weather = "호우"
+		_refresh_day()
 	if "--testnotif" in OS.get_cmdline_args() and not _autochat_sent:
 		_autochat_sent = true
 		await get_tree().create_timer(1.5).timeout
@@ -3289,10 +3295,12 @@ func _process(delta: float) -> void:
 	if "--shot" in OS.get_cmdline_args():
 		_shot_elapsed += delta
 		var wait := 14.0 if "--autochat" in OS.get_cmdline_args() or "--testclose" in OS.get_cmdline_args() else 7.5  # 1일차 인트로 연출(약 5초)이 끝난 뒤 캡처
-		if _shot_elapsed > wait:
+		if _shot_elapsed > wait and not _shot_taken:
+			_shot_taken = true
 			var img := get_viewport().get_texture().get_image()
 			img.save_png("C:/Work/ZERONA19/shot-game.png")
-			get_tree().quit()
+			if "--keepopen" not in OS.get_cmdline_args():
+				get_tree().quit()
 
 func _on_save_menu() -> void:
 	if save_popup == null:

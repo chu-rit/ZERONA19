@@ -257,6 +257,7 @@ void fragment() {
 
 
 var _shot_elapsed := 0.0
+var _shot_taken := false
 var _settings_tested := false
 
 func _screenshot_check(delta: float) -> void:
@@ -271,10 +272,12 @@ func _screenshot_check(delta: float) -> void:
 	if "--testcont" in OS.get_cmdline_args() and _shot_elapsed > 5.5 and not _settings_tested:
 		_settings_tested = true
 		_open_continue()
-	if _shot_elapsed > 6.5:
+	if _shot_elapsed > 6.5 and not _shot_taken:
+		_shot_taken = true
 		var img := get_viewport().get_texture().get_image()
 		img.save_png("C:/Work/ZERONA19/shot-title.png")
-		get_tree().quit()
+		if "--keepopen" not in OS.get_cmdline_args():
+			get_tree().quit()
 
 var _autostart_done := false
 
