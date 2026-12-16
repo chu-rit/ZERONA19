@@ -1055,6 +1055,43 @@ func _make_button(text: String, font: Font, font_size: int) -> Button:
 	button.add_theme_color_override("font_disabled_color", Color(0.55, 0.6, 0.55))
 	return button
 
+
+# 심플한 칩 버튼 — 작은 선택 버튼용 (직업 선택 등). 금속 텍스처 대신 플랫 스타일
+func _make_chip_button(text: String) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(66, 36)
+	button.add_theme_font_override("font", font_bold)
+	button.add_theme_font_size_override("font_size", 12)
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.07, 0.14, 0.13, 0.9)
+	normal.border_color = Color(0.24, 0.78, 0.72, 0.55)
+	normal.set_border_width_all(1)
+	normal.set_corner_radius_all(6)
+	normal.content_margin_left = 10
+	normal.content_margin_right = 10
+	normal.content_margin_top = 6
+	normal.content_margin_bottom = 6
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(0.10, 0.28, 0.26, 0.95)
+	hover.border_color = C_ACCENT
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = C_ACCENT
+	pressed.border_color = C_ACCENT
+	var disabled := normal.duplicate() as StyleBoxFlat
+	disabled.bg_color = Color(0.08, 0.09, 0.09, 0.6)
+	disabled.border_color = Color(0.4, 0.45, 0.42, 0.4)
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_stylebox_override("disabled", disabled)
+	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	button.add_theme_color_override("font_color", Color(0.85, 0.95, 0.92))
+	button.add_theme_color_override("font_hover_color", Color(1, 1, 1))
+	button.add_theme_color_override("font_pressed_color", Color(0.03, 0.10, 0.09))
+	button.add_theme_color_override("font_disabled_color", Color(0.5, 0.55, 0.52))
+	return button
+
 func _build_item_popup() -> void:
 	item_popup = PanelContainer.new()
 	item_popup.position = Vector2(480, 180)
@@ -1849,8 +1886,8 @@ func _refresh_training_popup() -> void:
 		var can: bool = GameState.can_train(v)
 		for job in GameState.training_choices(v):
 			var days: int = int(GameState.TRAINING_JOBS[job])
-			var jb := _make_button("노동자" if job == "일반 노동자" else job, font_bold, 11)
-			jb.custom_minimum_size = Vector2(0, 40)
+			var job_label: String = "노동자" if job == "일반 노동자" else job
+			var jb := _make_chip_button("%s · %s" % [job_label, "즉시" if days <= 0 else "%d일" % days])
 			jb.tooltip_text = "즉시 전환 — 훈련 자리 불필요" if days <= 0 else "%s 교육 — %d일 소요, 교육 중 본래 일을 못 함" % [job, days]
 			jb.disabled = not can and days > 0
 			var job_name: String = job
