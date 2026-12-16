@@ -447,6 +447,7 @@ func start_new_visitor() -> void:
 	tools_used = []
 
 var day := 0
+var weather := "clear"   # "clear" | "rain" — 날마다 30% 확률로 호우
 # 새 게임으로 1일차에 진입했는지 — consume_fresh_start()가 한 번 읽으면 지워진다
 var fresh_start := false
 const SPREAD_CONTACTS_MIN := 2
@@ -763,6 +764,7 @@ var last_day_report := ""
 
 func start_next_day() -> void:
 	day += 1
+	weather = "rain" if randf() < 0.30 else "clear"
 	var prev_food := food
 	var prev_ing := ingredients
 	var prev_meds := med_supplies
@@ -991,6 +993,7 @@ func _make_save_data() -> Dictionary:
 		"difficulty": difficulty,
 		"disease_id": disease.get("id", ""),
 		"day": day, "visitors_done": visitors_done, "visitors_total": visitors_total,
+		"weather": weather,
 		"cure_progress": cure_progress, "food": food, "ingredients": ingredients, "med_supplies": med_supplies,
 		"bunker_level": bunker_level, "quarantine_level": quarantine_level,
 		"training_level": training_level,
@@ -1046,6 +1049,7 @@ func load_slot(n: int) -> bool:
 		if v.id == did:
 			_set_disease(v)
 	day = int(data.day)
+	weather = data.get("weather", "clear")
 	visitors_done = int(data.visitors_done)
 	visitors_total = int(data.visitors_total)
 	cure_progress = float(data.cure_progress)

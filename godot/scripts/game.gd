@@ -106,8 +106,12 @@ var notif_button: Button
 var notif_badge: Label
 var bg_rect: TextureRect
 var base_bg_rect: TextureRect
-var rain_on := false
+var rain_on := false        # --testrain 강제 훅
+var raining_now := false    # 실제 비 표현 적용 상태
 var base_rain_frames: Array = []
+var base_raino_frames: Array = []
+var base_rain_over: TextureRect
+var rain_player: AudioStreamPlayer
 var base_rain_index := 0
 var base_rain_t := 0.0
 var notif_popup: PanelContainer = null
@@ -1236,7 +1240,10 @@ func _set_base_view(on: bool) -> void:
 		_build_base_view()
 	if on:
 		_refresh_base_view()
+		_apply_rain()
 	base_view.visible = on
+	if rain_player != null:
+		rain_player.stream_paused = not on or not raining_now
 	endday_button.visible = on
 	# 검문 종료 오버레이(나가기 버튼)는 검문소 화면 전용 — 기지 뷰에서는 숨긴다
 	# (일정 마치기 버튼과 같은 자리·같은 크기라 남겨 두면 클릭을 가로챈다)
@@ -1318,11 +1325,16 @@ func _build_base_view() -> void:
 	base_gate.position = Vector2(0, 535.6)
 	base_gate.size = Vector2(401.9, 364.4)
 	base_view.add_child(base_gate)
-	# 호우 — 비 그려진 배경 프레임을 순환 (타이틀과 같은 베이크 방식)
-	if rain_on:
-		for i in range(1, 13):
-			base_rain_frames.append(load("res://assets/base/rain/base-rainfx-%d.webp" % i))
-		base_bg_rect.texture = base_rain_frames[0]
+	# 호우 근거리 빗줄기 오버레이 — 비 오는 날에만 표시 (건물 앞)
+	base_rain_over = TextureRect.new()
+	base_rain_over.set_anchors_preset(Control.PRESET_FULL_RECT)
+	base_rain_over.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	base_rain_over.stretch_mode = TextureRect.STRETCH_SCALE
+	base_rain_over.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	base_rain_over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	base_rain_over.visible = false
+	base_view.add_child(base_rain_over)
+	_apply_rain()
 	base_dorm_tag = _make_building_tag(Vector2(450, 470))
 	base_quar_tag = _make_building_tag(Vector2(1150, 480))
 	base_train_tag = _make_building_tag(Vector2(936, 722))
@@ -2120,6 +2132,8 @@ func _check_resource_risk() -> void:
 
 func _refresh_day() -> void:
 	day_label.text = "%d일차  ·  생존자 %d/%d" % [GameState.day, mini(GameState.visitors_done + 1, GameState.visitors_total), GameState.visitors_total]
+	if GameState.weather == "rain" or rain_on:
+		day_label.text += "  🌧 호우"
 	var left := maxi(0, GameState.deadline_days() - GameState.day)
 	deadline_label.text = "D-%d" % left
 	deadline_label.add_theme_color_override("font_color", Color(0.95, 0.45, 0.4) if left <= 20 else C_AMBER)
@@ -3108,13 +3122,44 @@ var _shot_elapsed := 0.0
 var _shot_taken := false
 var _autochat_sent := false
 
+func _apply_rain() -> void:
+	var want := rain_on or GameState.weather == "rain"
+	var nodes := [base_dorm, base_quar, base_train, base_gate, base_dorm_tarp, base_quar_tarp, base_train_tarp]
+	if want and base_rain_frames.is_empty():
+		for i in range(1, 13):
+			base_rain_frames.append(load("res://assets/base/rain/base-rainfx-%d.webp" % i))
+			base_raino_frames.append(load("res://assets/base/rain/base-rainfxo-%d.webp" % i))
+	if want and rain_player == null:
+		rain_player = AudioStreamPlayer.new()
+		rain_player.stream = load("res://assets/audio/rain-bgm.mp3")
+		rain_player.volume_db = -10.5
+		if rain_player.stream is AudioStreamMP3:
+			rain_player.stream.loop = true
+		add_child(rain_player)
+		rain_player.play()
+		rain_player.stream_paused = not base_view.visible
+	raining_now = want
+	if want:
+		base_bg_rect.texture = base_rain_frames[base_rain_index]
+		base_rain_over.texture = base_raino_frames[base_rain_index]
+		base_rain_over.visible = true
+		for b in nodes:
+			b.modulate = Color(0.80, 0.84, 0.92)
+	else:
+		base_bg_rect.texture = load("res://assets/base/base-bg-empty.png")
+		base_rain_over.visible = false
+		for b in nodes:
+			b.modulate = Color.WHITE
+
 func _process(delta: float) -> void:
-	if rain_on and not base_rain_frames.is_empty() and base_view != null and base_view.visible:
+	if raining_now and not base_rain_frames.is_empty() and base_view != null and base_view.visible:
 		base_rain_t += delta
 		if base_rain_t >= 0.09:
 			base_rain_t = 0.0
 			base_rain_index = (base_rain_index + 1) % base_rain_frames.size()
 			base_bg_rect.texture = base_rain_frames[base_rain_index]
+			if base_rain_over != null:
+				base_rain_over.texture = base_raino_frames[base_rain_index]
 	if "--autochat" in OS.get_cmdline_args() and not _autochat_sent and _shot_elapsed > 1.0:
 		_autochat_sent = true
 		_on_send("어디서 오셨나요?")
