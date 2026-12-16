@@ -500,7 +500,9 @@ func quarantine_capacity() -> int:
 func quarantine_visitor(room_idx: int) -> void:
 	visitor["qroom"] = room_idx
 	visitor["qday"] = day
-	if not visitor.symptoms.is_empty():
+	# 발현·오염은 ZERO-19 감염자에게만 해당한다. 일반 질환(commonIllness) 증상만으로는
+	# manifested를 세우거나 격리실을 오염시키지 않는다.
+	if visitor.infected and not visitor.symptoms.is_empty():
 		visitor["manifested"] = true
 		_contaminate_room(room_idx)
 	elif visitor.infected:
@@ -514,6 +516,9 @@ func roll_incubation() -> int:
 func release_from_quarantine(v: Dictionary) -> bool:
 	if accepted.size() >= resident_capacity():
 		return false
+	# 비감염자는 일반 질환 증상이 있어도 발현 상태가 아니다 (옛 세이브의 manifested도 정리)
+	if not v.get("infected", false):
+		v["manifested"] = false
 	quarantined.erase(v)
 	accepted.append(v)
 	return true
@@ -560,6 +565,9 @@ func isolate_resident(v: Dictionary) -> bool:
 	accepted.erase(v)
 	v["qroom"] = idx
 	v["qday"] = day
+	# 이미 발현한 감염 주민을 격리하면 그 실도 오염된다 (일반 질환 증상만으로는 오염되지 않음)
+	if v.get("infected", false) and v.get("manifested", false):
+		_contaminate_room(idx)
 	if v.infected and not v.get("manifested", false):
 		var remaining: int = v.get("incubation_total", 0) - v.get("infected_days", 0)
 		v["onset_day"] = day + max(remaining, 1)

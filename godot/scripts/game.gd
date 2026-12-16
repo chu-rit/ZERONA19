@@ -1468,6 +1468,10 @@ func _refresh_bunker_popup(mode: String) -> void:
 				if v.get("manifested", false):
 					status = "증상 발현"
 					status_color = C_RED
+				elif not v.get("symptoms", []).is_empty():
+					# 일반 질환일 수 있는 증상 — 발현 확정도, 관찰 완료도 아니다
+					status = "증상 있음"
+					status_color = C_YELLOW
 				elif v.get("hungry", false):
 					status = "배고픔"
 					status_color = C_YELLOW
@@ -2207,7 +2211,7 @@ func _on_room_chosen(idx: int) -> void:
 	GameState.decision_made = true
 	var day_over: bool = GameState.complete_visitor()
 	GameState.quarantine_visitor(idx)
-	# 증상 보유자는 격리 즉시 발현 확정이라 밤 정산 보고를 타지 않는다 — 여기서 직접 알림
+	# 감염 증상 보유자는 격리 즉시 발현 확정이라 밤 정산 보고를 타지 않는다 — 여기서 직접 알림 (일반 질환은 manifested가 서지 않음)
 	var qv: Dictionary = GameState.quarantined[-1] if not GameState.quarantined.is_empty() else {}
 	if not qv.is_empty() and qv.get("manifested", false) and not qv.get("symptoms", []).is_empty():
 		var room_names := ["A", "B", "C", "D", "E", "F"]

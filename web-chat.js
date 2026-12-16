@@ -26,11 +26,24 @@ function loadConfig() {
   const config = JSON.parse(fs.readFileSync(file, 'utf8'));
   const visitor = config.visitor;
 
-  requireArray(visitor.names, '생존자 이름');
+  requireArray(visitor.names_male, '남성 생존자 이름');
+  requireArray(visitor.names_female, '여성 생존자 이름');
+  // 설정 파일은 성별별 이름 목록을 쓰므로, 기존 코드가 쓰는 통합 목록으로 합쳐 둔다
+  visitor.names = [...visitor.names_male, ...visitor.names_female];
   requireArray(visitor.jobs, '직업');
   requireArray(visitor.personalities, '성격');
   requireArray(visitor.secrets, '비밀');
-  Object.entries(visitor.chances).forEach(([name, value]) => requireChance(value, name));
+  Object.entries(visitor.chances).forEach(([name, value]) => {
+    // commonIllness처럼 증상별 확률을 담은 중첩 객체는 안쪽까지 검사한다
+    if (value && typeof value === 'object') {
+      Object.entries(value).forEach(([id, chance]) => {
+        if (!visitor.symptoms[id]) throw new Error(`증상 설정에 없는 ${id}가 chances.${name}에 있습니다.`);
+        requireChance(chance, `${name}.${id}`);
+      });
+    } else {
+      requireChance(value, name);
+    }
+  });
   Object.entries(visitor.symptoms).forEach(([name, symptom]) => {
     if (!symptom.label) throw new Error(`${name} 증상 label이 없습니다.`);
   });
@@ -45,10 +58,16 @@ function loadConfig() {
     if (!Number.isInteger(variant.testFalseNegativeDays) || variant.testFalseNegativeDays < 0) {
       throw new Error(`${variant.name} 검사 음성 기간이 올바르지 않습니다.`);
     }
-    Object.entries(variant.symptomChances).forEach(([id, chance]) => {
+    requireArray(variant.signatures, `${variant.name} 대표 증상`);
+    variant.signatures.forEach((id) => {
       if (!visitor.symptoms[id]) throw new Error(`증상 설정에 없는 ${id}가 ${variant.name}에 있습니다.`);
-      requireChance(chance, `${variant.name} ${id} 증상`);
     });
+    // 설정 파일에는 대표 증상 목록만 있으므로, Godot 이지 모드와 같은
+    // 발현율(1.0 / 0.8)로 symptomChances를 만들어 기존 코드가 그대로 쓰게 한다
+    const signatureRates = [1.0, 0.8];
+    variant.symptomChances = Object.fromEntries(
+      variant.signatures.map((id, index) => [id, signatureRates[index] ?? 0.5]),
+    );
   });
 
   return config;
@@ -155,7 +174,9 @@ function createVisitor() {
 
   const symptomaticChance = infected ? disease.symptomaticWhenInfected : chances.symptomaticWhenNotInfected;
   if (Math.random() < symptomaticChance) {
-    Object.entries(disease.symptomChances).forEach(([id, chance]) => {
+    // 감염자는 질병 대표 증상, 비감염자는 일반 질환 증상표에서 뽑는다 (Godot과 동일)
+    const symptomTable = infected ? disease.symptomChances : (chances.commonIllness || disease.symptomChances);
+    Object.entries(symptomTable).forEach(([id, chance]) => {
       if (Math.random() < chance) symptoms.push(id);
     });
   }
@@ -185,7 +206,7 @@ function symptomLabel(id) {
 }
 
 function portraitPoolForName(name) {
-  const femaleNames = new Set(['이서연', '최지우', '윤채원', '한수진']);
+  const femaleNames = new Set(visitorConfig.names_female);
   const femalePortraits = Array.from({ length: 12 }, (_, i) => `portrait-female-${i + 1}.png`);
   const malePortraits = Array.from({ length: 12 }, (_, i) => `portrait-male-${i + 1}.png`);
   return femaleNames.has(name) ? femalePortraits : malePortraits;
@@ -1326,7 +1347,7 @@ if (process.argv.includes('--self-test')) {
     const exposed = publicVisitor(generated);
     assert.equal(typeof generated.infected, 'boolean');
     assert.equal(generated.age >= visitorConfig.age.min && generated.age <= visitorConfig.age.max, true);
-    generated.symptoms.forEach((id) => assert.equal(Boolean(disease.symptomChances[id]), true));
+    generated.symptoms.forEach((id) => assert.equal(Boolean(visitorConfig.symptoms[id]), true));
     assert.equal('infected' in exposed, false);
     assert.equal('secret' in exposed, false);
     assert.equal(systemPromptFor(generated).includes(generated.name), true);
