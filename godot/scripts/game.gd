@@ -106,7 +106,9 @@ var notif_button: Button
 var notif_badge: Label
 var bg_rect: TextureRect
 var base_bg_rect: TextureRect
-var base_rain_overlay: CPUParticles2D
+var base_rain_frames: Array[Texture2D] = []
+var base_rain_index := 0
+var base_rain_timer := 0.0
 var base_grain_material: ShaderMaterial
 var base_rain_applied := false
 var notif_popup: PanelContainer = null
@@ -1316,26 +1318,8 @@ func _build_base_view() -> void:
 	base_gate.size = Vector2(401.9, 364.4)
 	base_view.add_child(base_gate)
 	# 호우: 건물 위 빗줄기 레이어 + 건물 그레인 필터
-	base_rain_overlay = CPUParticles2D.new()
-	base_rain_overlay.amount = 300
-	base_rain_overlay.lifetime = 0.65
-	base_rain_overlay.preprocess = 0.65
-	base_rain_overlay.position = Vector2(800, -30)
-	base_rain_overlay.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	base_rain_overlay.emission_rect_extents = Vector2(850, 10)
-	base_rain_overlay.direction = Vector2(-0.16, 1)
-	base_rain_overlay.spread = 3.0
-	base_rain_overlay.gravity = Vector2.ZERO
-	base_rain_overlay.initial_velocity_min = 850.0
-	base_rain_overlay.initial_velocity_max = 1150.0
-	base_rain_overlay.scale_amount_min = 0.6
-	base_rain_overlay.scale_amount_max = 1.1
-	base_rain_overlay.color = Color(0.72, 0.82, 0.92, 0.35)
-	var streak := Image.create(1, 26, false, Image.FORMAT_RGBA8)
-	streak.fill(Color(1, 1, 1, 0.85))
-	base_rain_overlay.texture = ImageTexture.create_from_image(streak)
-	base_rain_overlay.visible = false
-	base_view.add_child(base_rain_overlay)
+	for i in range(1, 5):
+		base_rain_frames.append(load("res://assets/base/base-rainbg-%d.webp" % i))
 	var grain_shader := Shader.new()
 	grain_shader.code = "shader_type canvas_item;\nuniform float grain_amount = 0.09;\nfloat hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nvoid fragment(){ vec4 c = texture(TEXTURE, UV); float n = hash(floor(UV * vec2(900.0, 700.0)) + floor(TIME * 12.0)); c.rgb += (n - 0.5) * grain_amount; float sp = step(0.997, hash(floor(UV * vec2(700.0, 550.0)) + 7.0)); c.rgb += sp * 0.18; COLOR = c * COLOR; }"
 	base_grain_material = ShaderMaterial.new()
@@ -3093,11 +3077,16 @@ func _process(delta: float) -> void:
 	# 호우: 젖은 배경 + 건물 톤 다운/그레인 + 빗줄기 레이어
 	if base_bg_rect != null:
 		var raining: bool = GameState.is_raining()
+		if raining and not base_rain_frames.is_empty():
+			base_rain_timer += delta
+			if base_rain_timer >= 0.12:
+				base_rain_timer -= 0.12
+				base_rain_index = (base_rain_index + 1) % base_rain_frames.size()
+				base_bg_rect.texture = base_rain_frames[base_rain_index]
 		if raining != base_rain_applied:
 			base_rain_applied = raining
-			base_bg_rect.texture = load("res://assets/base/base-bg-rain2.webp" if raining else "res://assets/base/base-bg-empty.png")
-			if base_rain_overlay != null:
-				base_rain_overlay.visible = raining
+			if not raining:
+				base_bg_rect.texture = load("res://assets/base/base-bg-empty.png")
 			for b in [base_dorm, base_quar, base_train]:
 				if b != null:
 					b.modulate = Color(0.86, 0.89, 0.97) if raining else Color.WHITE
