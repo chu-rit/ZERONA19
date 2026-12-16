@@ -185,14 +185,14 @@ func _ready() -> void:
 	header_st.set_border_width_all(1)
 	header_st.border_width_bottom = 2
 	header_st.set_corner_radius_all(10)
-	header_st.content_margin_left = 22
-	header_st.content_margin_right = 18
+	header_st.content_margin_left = 18
+	header_st.content_margin_right = 14
 	header_st.content_margin_top = 10
 	header_st.content_margin_bottom = 10
 	header.add_theme_stylebox_override("panel", header_st)
 	add_child(header)
 	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 18)
+	hb.add_theme_constant_override("separation", 12)
 	header.add_child(hb)
 
 	# 일차 그룹: 달력 아이콘 + 일차/생존자 + 시계 + D-day
@@ -241,8 +241,8 @@ func _ready() -> void:
 		chip_st.border_color = Color(0.24, 0.78, 0.72, 0.4)
 		chip_st.set_border_width_all(1)
 		chip_st.set_corner_radius_all(8)
-		chip_st.content_margin_left = 14
-		chip_st.content_margin_right = 14
+		chip_st.content_margin_left = 11
+		chip_st.content_margin_right = 11
 		chip_st.content_margin_top = 6
 		chip_st.content_margin_bottom = 6
 		chip.add_theme_stylebox_override("panel", chip_st)
@@ -304,7 +304,7 @@ func _ready() -> void:
 	cure_col.add_child(cure_label)
 	cure_bar = ProgressBar.new()
 	cure_bar.tooltip_text = cure_icon.tooltip_text
-	cure_bar.custom_minimum_size = Vector2(170, 14)
+	cure_bar.custom_minimum_size = Vector2(135, 14)
 	cure_bar.max_value = 100.0
 	cure_bar.show_percentage = false
 	var bar_bg := StyleBoxFlat.new()
@@ -341,7 +341,7 @@ func _ready() -> void:
 	help_button.icon = load("res://assets/icons/header-help.png")
 	help_button.expand_icon = true
 	help_button.add_theme_constant_override("icon_max_width", 24)
-	help_button.custom_minimum_size = Vector2(104, 52)
+	help_button.custom_minimum_size = Vector2(92, 52)
 	help_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	help_button.pressed.connect(_on_help_toggle)
 	hb.add_child(help_button)
@@ -349,12 +349,12 @@ func _ready() -> void:
 	notif_button.icon = load("res://assets/icons/header-bell.png")
 	notif_button.expand_icon = true
 	notif_button.add_theme_constant_override("icon_max_width", 24)
-	notif_button.custom_minimum_size = Vector2(104, 52)
+	notif_button.custom_minimum_size = Vector2(92, 52)
 	notif_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	notif_button.pressed.connect(_on_notif_toggle)
 	hb.add_child(notif_button)
 	llm_button = _make_chip_button("서버")
-	llm_button.custom_minimum_size = Vector2(104, 52)
+	llm_button.custom_minimum_size = Vector2(92, 52)
 	llm_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	llm_button.pressed.connect(_on_llm_toggle)
 	if not OS.has_feature("web"):
@@ -363,7 +363,7 @@ func _ready() -> void:
 	save_button.icon = load("res://assets/icons/header-save.png")
 	save_button.expand_icon = true
 	save_button.add_theme_constant_override("icon_max_width", 24)
-	save_button.custom_minimum_size = Vector2(104, 52)
+	save_button.custom_minimum_size = Vector2(92, 52)
 	save_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	save_button.pressed.connect(_on_save_menu)
 	hb.add_child(save_button)
@@ -371,7 +371,7 @@ func _ready() -> void:
 	back_button.icon = load("res://assets/icons/exit.png")
 	back_button.expand_icon = true
 	back_button.add_theme_constant_override("icon_max_width", 24)
-	back_button.custom_minimum_size = Vector2(118, 52)
+	back_button.custom_minimum_size = Vector2(104, 52)
 	back_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	back_button.pressed.connect(func():
 		if base_view != null and base_view.visible:
