@@ -103,6 +103,7 @@ var bunker_summaries := {}
 var bunker_cons := {}
 var cons_label: Label
 var notif_button: Button
+var notif_badge: Label
 var notif_popup: PanelContainer = null
 var notif_list: VBoxContainer = null
 var notifications: Array = []
@@ -179,16 +180,16 @@ func _ready() -> void:
 	header.custom_minimum_size = Vector2(0, 78)
 	header.z_index = Z_FLOAT
 	header.name = "header"
-	var header_st := StyleBoxFlat.new()
-	header_st.bg_color = Color(0.03, 0.07, 0.07, 0.97)
-	header_st.border_color = Color(0.24, 0.78, 0.72, 0.5)
-	header_st.set_border_width_all(1)
-	header_st.border_width_bottom = 2
-	header_st.set_corner_radius_all(10)
-	header_st.content_margin_left = 18
-	header_st.content_margin_right = 14
-	header_st.content_margin_top = 10
-	header_st.content_margin_bottom = 10
+	var header_st := StyleBoxTexture.new()
+	header_st.texture = load("res://assets/ui/panel.png")
+	header_st.texture_margin_left = 36
+	header_st.texture_margin_right = 36
+	header_st.texture_margin_top = 36
+	header_st.texture_margin_bottom = 36
+	header_st.content_margin_left = 30
+	header_st.content_margin_right = 26
+	header_st.content_margin_top = 14
+	header_st.content_margin_bottom = 14
 	header.add_theme_stylebox_override("panel", header_st)
 	add_child(header)
 	var hb := HBoxContainer.new()
@@ -339,6 +340,28 @@ func _ready() -> void:
 	notif_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	notif_button.pressed.connect(_on_notif_toggle)
 	hb.add_child(notif_button)
+	# 새 알림 배지: 빨간 원형 숫자 배지 (시안 스타일)
+	notif_badge = Label.new()
+	notif_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	notif_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	notif_badge.add_theme_font_override("font", font_bold)
+	notif_badge.add_theme_font_size_override("font_size", 13)
+	notif_badge.add_theme_color_override("font_color", Color.WHITE)
+	var badge_st := StyleBoxFlat.new()
+	badge_st.bg_color = Color(0.85, 0.18, 0.18)
+	badge_st.set_corner_radius_all(11)
+	badge_st.border_color = Color(0.1, 0.05, 0.05)
+	badge_st.set_border_width_all(1)
+	notif_badge.add_theme_stylebox_override("normal", badge_st)
+	notif_badge.custom_minimum_size = Vector2(22, 22)
+	notif_badge.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	notif_badge.offset_left = -16
+	notif_badge.offset_right = 6
+	notif_badge.offset_top = -8
+	notif_badge.offset_bottom = 14
+	notif_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	notif_badge.visible = false
+	notif_button.add_child(notif_badge)
 	llm_button = _make_chip_button("서버")
 	llm_button.custom_minimum_size = Vector2(92, 52)
 	llm_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -2453,7 +2476,10 @@ func _refresh_notif_button() -> void:
 	if notif_button == null:
 		return
 	var important := notifications.filter(func(n): return n.get("cat", "정보") == "중요").size()
-	notif_button.text = "알림 %d" % important if important > 0 else "알림"
+	notif_button.text = "알림"
+	if notif_badge != null:
+		notif_badge.visible = important > 0
+		notif_badge.text = str(important)
 
 func _on_notif_toggle() -> void:
 	if notif_popup == null:
