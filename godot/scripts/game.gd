@@ -240,7 +240,17 @@ func _ready() -> void:
 		icon.custom_minimum_size = Vector2(22, 22)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		pair.add_child(icon)
+		var res_names := {"res-food": "식량", "res-ingredient": "식재료", "res-medsupply": "의료물품"}
+		var name_label := Label.new()
+		name_label.text = res_names[key]
+		name_label.tooltip_text = res_tips[key]
+		name_label.add_theme_font_override("font", font_regular)
+		name_label.add_theme_font_size_override("font_size", FONT_SM)
+		name_label.add_theme_color_override("font_color", Color(0.55, 0.7, 0.66))
+		name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pair.add_child(name_label)
 		var val := Label.new()
 		val.tooltip_text = res_tips[key]
 		val.add_theme_font_override("font", font_regular)
@@ -261,6 +271,14 @@ func _ready() -> void:
 	cure_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	cure_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hb.add_child(cure_icon)
+	var cure_label := Label.new()
+	cure_label.text = "치료제"
+	cure_label.tooltip_text = cure_icon.tooltip_text
+	cure_label.add_theme_font_override("font", font_regular)
+	cure_label.add_theme_font_size_override("font_size", FONT_SM)
+	cure_label.add_theme_color_override("font_color", Color(0.55, 0.7, 0.66))
+	cure_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hb.add_child(cure_label)
 	cure_bar = ProgressBar.new()
 	cure_bar.tooltip_text = cure_icon.tooltip_text
 	cure_bar.custom_minimum_size = Vector2(130, 14)
