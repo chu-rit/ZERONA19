@@ -196,7 +196,14 @@ func _ready() -> void:
 	hb.add_theme_constant_override("separation", 16)
 	header.add_child(hb)
 
-	# 일차 + 기한
+	# 일차 + 기한 (시안 아이콘)
+	var cal_icon := TextureRect.new()
+	cal_icon.texture = load("res://assets/icons/header-calendar.png")
+	cal_icon.custom_minimum_size = Vector2(26, 26)
+	cal_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	cal_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	cal_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hb.add_child(cal_icon)
 	day_label = Label.new()
 	day_label.add_theme_font_override("font", font_large)
 	day_label.add_theme_font_size_override("font_size", FONT_INPUT)
@@ -208,6 +215,13 @@ func _ready() -> void:
 	deadline_label.add_theme_font_size_override("font_size", FONT_LG)
 	deadline_label.add_theme_color_override("font_color", C_AMBER)
 	deadline_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var clock_icon := TextureRect.new()
+	clock_icon.texture = load("res://assets/icons/header-clock.png")
+	clock_icon.custom_minimum_size = Vector2(24, 24)
+	clock_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	clock_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	clock_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hb.add_child(clock_icon)
 	hb.add_child(deadline_label)
 
 	var hsep1 := VSeparator.new()
@@ -325,11 +339,17 @@ func _ready() -> void:
 	hb.add_child(hpad)
 	var help_button := _make_chip_button("HELP")
 	help_button.custom_minimum_size = Vector2(70, 50)
+	help_button.icon = load("res://assets/icons/header-help.png")
+	help_button.expand_icon = true
+	help_button.add_theme_constant_override("icon_max_width", 22)
 	help_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	help_button.pressed.connect(_on_help_toggle)
 	hb.add_child(help_button)
 	notif_button = _make_chip_button("알림")
 	notif_button.custom_minimum_size = Vector2(90, 50)
+	notif_button.icon = load("res://assets/icons/header-bell.png")
+	notif_button.expand_icon = true
+	notif_button.add_theme_constant_override("icon_max_width", 22)
 	notif_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	notif_button.pressed.connect(_on_notif_toggle)
 	hb.add_child(notif_button)
@@ -341,11 +361,17 @@ func _ready() -> void:
 		hb.add_child(llm_button)
 	var save_button := _make_chip_button("세이브")
 	save_button.custom_minimum_size = Vector2(80, 50)
+	save_button.icon = load("res://assets/icons/header-save.png")
+	save_button.expand_icon = true
+	save_button.add_theme_constant_override("icon_max_width", 22)
 	save_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	save_button.pressed.connect(_on_save_menu)
 	hb.add_child(save_button)
 	back_button = _make_chip_button("돌아가기")
 	back_button.custom_minimum_size = Vector2(100, 50)
+	back_button.icon = load("res://assets/icons/exit.png")
+	back_button.expand_icon = true
+	back_button.add_theme_constant_override("icon_max_width", 22)
 	back_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	back_button.pressed.connect(func():
 		if base_view != null and base_view.visible:
