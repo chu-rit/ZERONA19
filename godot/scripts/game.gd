@@ -843,10 +843,14 @@ func _refresh_help_projection() -> void:
 const C_ACCENT: Color = Color(0.24, 0.78, 0.72)
 const C_TITLE_BG: Color = Color(0.05, 0.16, 0.15, 0.95)
 
-func _title_bar(parent: VBoxContainer, title_text: String, on_close: Callable, accent: Color = C_ACCENT, stripe_on: bool = true) -> Label:
+func _title_bar(parent: VBoxContainer, title_text: String, on_close: Callable, accent: Color = C_ACCENT, stripe_on: bool = true, framed: bool = true) -> Label:
 	var bar := PanelContainer.new()
 	var st := StyleBoxFlat.new()
-	st.bg_color = C_TITLE_BG
+	if framed:
+		st.bg_color = C_TITLE_BG
+	else:
+		st.bg_color = Color(0, 0, 0, 0)
+	# 밑줄은 프레임 여부와 무관하게 — 제목과 내용 사이 구분선
 	st.border_color = accent
 	st.border_width_bottom = 2
 	st.content_margin_left = 12
@@ -2527,7 +2531,7 @@ func _build_notif_popup() -> void:
 		notif_popup.visible = false
 		notif_backdrop.visible = false
 		_refresh_notif_button()
-	, C_ACCENT, false)
+	, C_ACCENT, false, false)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
