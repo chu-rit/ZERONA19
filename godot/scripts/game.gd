@@ -88,7 +88,6 @@ var item_popup_desc: Label
 var chat_log: VBoxContainer
 var chat_scroll: ScrollContainer
 var input: LineEdit
-var send_button: Button
 var accept_button: Button
 var expel_button: Button
 var quarantine_button: Button
@@ -487,8 +486,9 @@ func _ready() -> void:
 
 	# 중앙 모니터 아래: 대화 + 입력 (모니터 베젤 아래, 화면 폭에 맞춤)
 	var bottom := _make_panel()
-	bottom.position = Vector2(486.9, 620)
-	bottom.size = Vector2(610.7, 266)
+	bottom.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), C_BORDER))
+	bottom.position = Vector2(486.9, 560)
+	bottom.size = Vector2(650.7, 326)
 	add_child(bottom)
 	var bottom_box := VBoxContainer.new()
 	bottom_box.add_theme_constant_override("separation", 6)
@@ -530,9 +530,6 @@ func _ready() -> void:
 	input.add_theme_color_override("caret_color", C_TEXT)
 	input.text_submitted.connect(_on_send)
 	input_row.add_child(input)
-	send_button = _make_button("전송", font_bold, 17)
-	send_button.pressed.connect(func(): _on_send(input.text))
-	input_row.add_child(send_button)
 	accept_button = _make_button("수용", font_bold, 17)
 	accept_button.position = Vector2(1160, 820)
 	accept_button.custom_minimum_size = Vector2(130, 56)
@@ -552,8 +549,9 @@ func _ready() -> void:
 	expel_button.pressed.connect(func(): _on_decision("expel"))
 	add_child(expel_button)
 
-	# 진단 도구 3종 (좌하단 콘솔 패널)
+	# 진단 도구 (좌하단 콘솔 패널) — HELP 창과 같은 패널 텍스처
 	var tools_panel := _make_panel(0.92)
+	tools_panel.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), C_BORDER))
 	tools_panel.position = Vector2(14, 754)
 	tools_panel.custom_minimum_size = Vector2(452, 0)
 	add_child(tools_panel)
@@ -571,7 +569,7 @@ func _ready() -> void:
 	tv.add_child(tools_row)
 	var tool_defs := [["thermometer", "체온계", "tool-thermometer"], ["bp", "혈압계", "tool-bp"], ["spo2", "산소포화도", "tool-spo2"], ["magnifier", "돋보기", "tool-magnifier"]]
 	for i in range(tool_defs.size()):
-		var tb := _make_button(tool_defs[i][1], font_bold, 14)
+		var tb := _make_chip_button(tool_defs[i][1], C_BLUE)
 		tb.custom_minimum_size = Vector2(0, 64)
 		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tb.icon = load("res://assets/icons/%s.png" % tool_defs[i][2])
@@ -2338,19 +2336,23 @@ func _add_bubble(text: String, is_player: bool) -> void:
 	panel.size_flags_horizontal = Control.SIZE_FILL
 	panel.custom_minimum_size = Vector2(0, 0)
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.1, 0.16, 0.13) if is_player else Color(0.13, 0.14, 0.12)
-	style.border_color = UI_BORDER
+	style.bg_color = Color(0.08, 0.22, 0.18) if is_player else Color(0.16, 0.17, 0.15)
+	style.border_color = C_ACCENT if is_player else Color(0.4, 0.42, 0.38)
 	style.set_border_width_all(2)
-	style.set_corner_radius_all(0)
-	style.content_margin_left = 10
-	style.content_margin_right = 10
-	style.content_margin_top = 6
-	style.content_margin_bottom = 6
+	style.set_corner_radius_all(10)
+	if is_player:
+		style.corner_radius_bottom_right = 2
+	else:
+		style.corner_radius_bottom_left = 2
+	style.content_margin_left = 14
+	style.content_margin_right = 14
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
 	panel.add_theme_stylebox_override("panel", style)
 	var label := Label.new()
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size = Vector2(480, 0)
+	label.custom_minimum_size = Vector2(440, 0)
 	label.add_theme_font_override("font", font_large)
 	label.add_theme_font_size_override("font_size", 18)
 	label.add_theme_color_override("font_color", Color(0.88, 0.95, 0.88) if is_player else Color(0.85, 0.87, 0.82))
@@ -2394,7 +2396,6 @@ func _on_send(text: String) -> void:
 func _set_thinking(on: bool) -> void:
 	thinking_label.text = "생존자가 대답하는 중..." if on else ""
 	input.editable = not on
-	send_button.disabled = on
 
 func _on_decision(choice: String) -> void:
 	if GameState.decision_made:
