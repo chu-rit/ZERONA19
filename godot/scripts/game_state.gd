@@ -163,6 +163,8 @@ func pick_job() -> String:
 			return j
 	return "일반 노동자"
 
+const CITIES := ["북부도시", "서부도시", "중앙도시", "동부도시", "남부도시", "항구도시"]
+
 func create_visitor() -> Dictionary:
 	var uid := _next_uid
 	_next_uid += 1
@@ -211,6 +213,7 @@ func create_visitor() -> Dictionary:
 		"name": vname,
 		"portrait": picked.path,
 		"age": age,
+		"origin": pick(CITIES),
 		"job": job,
 		"jobClaim": pick(other_jobs) if lies else job,
 		"personality": personality,
@@ -311,6 +314,11 @@ func pick_portrait_for(vname: String, age: int, personality: String) -> Dictiona
 		return {"path": "res://assets/portraits/portrait-female-4.png"}
 	return {"path": "res://assets/portraits/portrait-%s-%d.png" % [gender, chosen]}
 
+func _incubation_text() -> String:
+	var mn := int(disease.incubationDays.min)
+	var mx := int(disease.incubationDays.max)
+	return "%d일" % mn if mn == mx else "%d~%d일" % [mn, mx]
+
 func system_prompt_for(v: Dictionary) -> String:
 	var symptom_names: Array = []
 	for id in disease.symptomChances:
@@ -326,7 +334,7 @@ func system_prompt_for(v: Dictionary) -> String:
 		body_state = v_symptoms + " 증상을 실제로 겪고 있다"
 	var lines: Array[String] = [
 		"# 역할",
-		"당신은 생존자 %s. ZERO-19 감염병이 퍼진 세상에서 살아서 지하 벙커 입구까지 찾아왔다." % v.name,
+		"당신은 생존자 %s. ZERONA-19 감염병이 퍼진 세상에서 살아서 지하 벙커 입구까지 찾아왔다." % v.name,
 		"당신은 벙커 '밖'에 서 있고, 인터컴 너머의 심사 책임자(플레이어)에게 입장을 허락해 달라고 애원하는 중이다.",
 		"입장 여부를 결정하는 사람은 플레이어다. 당신에게는 결정권이 없다.",
 		"",
@@ -334,12 +342,13 @@ func system_prompt_for(v: Dictionary) -> String:
 		"- 질병: %s" % disease.name,
 		"- 전염 방식: %s" % disease.transmission,
 		"- 주요 증상: %s" % symptoms_text,
-		"- 잠복기: %d~%d일" % [disease.incubationDays.min, disease.incubationDays.max],
+		"- 잠복기: %s" % _incubation_text(),
 		"- 당신은 이 이상의 의학 지식은 모른다. 검사 전까지는 누구도 자신의 감염 여부를 확신할 수 없다.",
 		"",
 		"# 당신에 대한 사실 (절대 바꾸지 않음)",
 		"- 이름: %s / 나이: %d세 / 성격: %s" % [v.name, v.age, v.personality],
 		"- 실제 직업: %s / 플레이어에게 말한 직업: %s" % [v.job, v.jobClaim],
+		"- 출신 도시: %s — 어디서 왔냐는 질문에는 이 도시에서 왔다고 답한다" % v.get("origin", "알 수 없는 곳"),
 		"- 실제 감염 여부: %s" % ("감염됨" if v.infected else "감염되지 않음"),
 		"- 감염 인지: %s" % ("본인이 알고 있지만 숨기려 한다" if v.knowsInfection else "본인은 확실히 알지 못함"),
 		"- 현재 증상: %s / 본인이 느끼는 몸 상태: %s" % [v_symptoms, body_state],
@@ -421,7 +430,7 @@ func public_disease() -> Dictionary:
 	return {
 		"name": disease.name,
 		"transmission": disease.transmission,
-		"incubationDays": "%d~%d일" % [disease.incubationDays.min, disease.incubationDays.max],
+		"incubationDays": _incubation_text(),
 		"mainSymptoms": ", ".join(names),
 		"testLimit": "감염 후 %d일까지는 검사에서 발견되지 않을 수 있음" % disease.testFalseNegativeDays,
 	}
@@ -491,6 +500,12 @@ var cure_progress := 0.0
 var explore_progress := {"north": 0, "west": 0, "east": 0, "south": 0, "port": 0, "central": 0}
 var explore_last_day := -1
 var explore_pending_visitor := false
+# 정보 공개 순서 — 개발률 30/60/90% 도달 때마다 하나씩, 게임마다 셔플
+var cure_reveal_order: Array = ["transmission", "incubationDays", "testLimit"]
+
+func disease_field_unlocked(field: String) -> bool:
+	var idx: int = cure_reveal_order.find(field)
+	return idx >= 0 and cure_progress >= 30.0 * (idx + 1)
 var food := 12
 var ingredients := 6
 var med_supplies := 14
@@ -541,7 +556,7 @@ func quarantine_capacity() -> int:
 func quarantine_visitor(room_idx: int) -> void:
 	visitor["qroom"] = room_idx
 	visitor["qday"] = day
-	# 발현·오염은 ZERO-19 감염자에게만 해당한다. 일반 질환(commonIllness) 증상만으로는
+	# 발현·오염은 ZERONA-19 감염자에게만 해당한다. 일반 질환(commonIllness) 증상만으로는
 	# manifested를 세우거나 격리실을 오염시키지 않는다.
 	if visitor.infected and not visitor.symptoms.is_empty():
 		visitor["manifested"] = true
@@ -1013,6 +1028,8 @@ func start_new_game() -> void:
 		member.symptoms = []
 		accepted.append(member)
 	cure_progress = 0.0
+	cure_reveal_order = ["transmission", "incubationDays", "testLimit"]
+	cure_reveal_order.shuffle()
 	food = int(diff().food)
 	ingredients = int(diff().ingredients)
 	med_supplies = int(diff().meds)
@@ -1070,7 +1087,7 @@ func _make_save_data() -> Dictionary:
 		"rain_streak": rain_streak, "force_clear_next": force_clear_next,
 		"leak_count": leak_count, "leak_active": leak_active, "leak_target": leak_target,
 		"leak_room": leak_room, "leak_days_left": leak_days_left, "leak_techs": leak_techs,
-		"cure_progress": cure_progress, "food": food, "ingredients": ingredients, "med_supplies": med_supplies,
+		"cure_progress": cure_progress, "cure_reveal_order": cure_reveal_order.duplicate(), "food": food, "ingredients": ingredients, "med_supplies": med_supplies,
 		"bunker_level": bunker_level, "quarantine_level": quarantine_level,
 		"training_level": training_level,
 		"construction_active": construction_active, "construction_target": construction_target,
@@ -1142,6 +1159,8 @@ func load_slot(n: int) -> bool:
 	visitors_done = int(data.visitors_done)
 	visitors_total = int(data.visitors_total)
 	cure_progress = float(data.cure_progress)
+	if data.has("cure_reveal_order"):
+		cure_reveal_order = data.cure_reveal_order
 	food = int(data.food)
 	ingredients = int(data.ingredients)
 	med_supplies = int(data.med_supplies)

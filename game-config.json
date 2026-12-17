@@ -310,7 +310,7 @@
     "variants": [
       {
         "id": "contact-a",
-        "name": "ZERO-19 접촉형",
+        "name": "ZERONA-19 접촉형",
         "transmission": "사람 간 접촉",
         "incubationDays": {
           "min": 1,
@@ -325,7 +325,7 @@
       },
       {
         "id": "respiratory-b",
-        "name": "ZERO-19 호흡기형",
+        "name": "ZERONA-19 호흡기형",
         "transmission": "기침과 근접 대화를 통한 침방울",
         "incubationDays": {
           "min": 2,
@@ -340,7 +340,7 @@
       },
       {
         "id": "silent-c",
-        "name": "ZERO-19 잠복형",
+        "name": "ZERONA-19 잠복형",
         "transmission": "접촉 및 오염된 표면",
         "incubationDays": {
           "min": 3,
@@ -355,7 +355,7 @@
       },
       {
         "id": "blood-d",
-        "name": "ZERO-19 혈액형",
+        "name": "ZERONA-19 혈액형",
         "transmission": "혈액과 상처 접촉",
         "incubationDays": {
           "min": 1,
@@ -370,7 +370,7 @@
       },
       {
         "id": "water-e",
-        "name": "ZERO-19 수인성",
+        "name": "ZERONA-19 수인성",
         "transmission": "오염된 물과 음식",
         "incubationDays": {
           "min": 1,
@@ -385,7 +385,7 @@
       },
       {
         "id": "neuro-f",
-        "name": "ZERO-19 신경형",
+        "name": "ZERONA-19 신경형",
         "transmission": "접촉 및 오염된 표면",
         "incubationDays": {
           "min": 2,
@@ -400,7 +400,7 @@
       },
       {
         "id": "dermal-g",
-        "name": "ZERO-19 피부형",
+        "name": "ZERONA-19 피부형",
         "transmission": "피부 접촉과 오염된 표면",
         "incubationDays": {
           "min": 2,

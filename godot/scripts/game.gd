@@ -120,6 +120,7 @@ var notif_unread := 0
 var endday_button: Button
 var save_popup: PanelContainer
 var help_popup: PanelContainer
+var map_popup: PanelContainer
 var ck_closed: Control
 var dis_title: Label
 var items_title: Label
@@ -414,7 +415,7 @@ func _ready() -> void:
 
 	# 왼쪽 모니터 화면: img(114,250)-(282,378) -> game(135.7,290.5)-(335.7,442.9)
 	dis_title = Label.new()
-	dis_title.text = "- 공개 질병 정보 -"
+	dis_title.text = "- 제로나19 정보 -"
 	dis_title.position = Vector2(145.7, 300.5)
 	dis_title.size = Vector2(180, 16)
 	dis_title.add_theme_font_override("font", font_bold)
@@ -502,7 +503,7 @@ func _ready() -> void:
 	bottom_box.add_child(chat_scroll)
 	chat_log = VBoxContainer.new()
 	chat_log.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	chat_log.add_theme_constant_override("separation", 6)
+	chat_log.add_theme_constant_override("separation", -20)
 	chat_scroll.add_child(chat_log)
 	_register_touch_scroll(chat_scroll, null)
 
@@ -809,16 +810,15 @@ func _ts_reset() -> void:
 
 func _make_panel(alpha: float = 0.85) -> PanelContainer:
 	var panel := PanelContainer.new()
-	var style := StyleBoxTexture.new()
-	style.texture = load("res://assets/ui/bubble-player.png" if is_player else "res://assets/ui/bubble-survivor.png")
-	style.texture_margin_left = 70
-	style.texture_margin_right = 70
-	style.texture_margin_top = 36
-	style.texture_margin_bottom = 36
-	style.content_margin_left = 58 if not is_player else 30
-	style.content_margin_right = 58 if is_player else 30
-	style.content_margin_top = 30
-	style.content_margin_bottom = 30
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(UI_BG.r, UI_BG.g, UI_BG.b, alpha)
+	style.border_color = UI_BORDER
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(0)
+	style.content_margin_left = 14
+	style.content_margin_right = 14
+	style.content_margin_top = 12
+	style.content_margin_bottom = 12
 	panel.add_theme_stylebox_override("panel", style)
 	return panel
 
@@ -855,7 +855,7 @@ func _refresh_help_projection() -> void:
 const C_ACCENT: Color = Color(0.24, 0.78, 0.72)
 const C_TITLE_BG: Color = Color(0.05, 0.16, 0.15, 0.95)
 
-func _title_bar(parent: VBoxContainer, title_text: String, on_close: Callable, accent: Color = C_ACCENT, stripe_on: bool = true) -> Label:
+func _title_bar(parent: VBoxContainer, title_text: String, on_close: Callable, accent: Color = C_ACCENT, stripe_on: bool = true, extra_buttons: Array = []) -> Label:
 	var bar := PanelContainer.new()
 	var st := StyleBoxFlat.new()
 	st.bg_color = C_TITLE_BG
@@ -888,6 +888,11 @@ func _title_bar(parent: VBoxContainer, title_text: String, on_close: Callable, a
 	title.add_theme_font_size_override("font_size", FONT_TITLE)
 	title.add_theme_color_override("font_color", C_TEXT_BRIGHT)
 	top.add_child(title)
+	for eb in extra_buttons:
+		var extra_btn := _make_chip_button(eb[0])
+		extra_btn.custom_minimum_size = Vector2(90, 40)
+		extra_btn.pressed.connect(eb[1])
+		top.add_child(extra_btn)
 	if on_close.is_valid():
 		var close_btn := _make_chip_button("X 닫기")
 		close_btn.custom_minimum_size = Vector2(90, 40)
@@ -932,6 +937,27 @@ func _status_badge(text: String, color: Color) -> PanelContainer:
 	badge.add_child(label)
 	return badge
 
+func _show_map_popup() -> void:
+	if map_popup == null:
+		map_popup = PanelContainer.new()
+		map_popup.position = Vector2(340, 140)
+		map_popup.size = Vector2(920, 620)
+		map_popup.visible = false
+		map_popup.z_index = Z_POPUP + 1
+		map_popup.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), C_BORDER))
+		var vb := VBoxContainer.new()
+		vb.add_theme_constant_override("separation", 8)
+		map_popup.add_child(vb)
+		_title_bar(vb, "지도", func(): map_popup.visible = false)
+		var img := TextureRect.new()
+		img.texture = load("res://assets/ui/map-cities.png")
+		img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		img.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		vb.add_child(img)
+		add_child(map_popup)
+	map_popup.visible = true
+
 func _build_help_popup() -> void:
 	help_popup = PanelContainer.new()
 	help_popup.position = Vector2(490, 130)
@@ -942,7 +968,9 @@ func _build_help_popup() -> void:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 8)
 	help_popup.add_child(vb)
-	_title_bar(vb, "HELP — 직업 정보", func(): help_popup.visible = false)
+	_title_bar(vb, "HELP — 직업 정보", func(): help_popup.visible = false, C_ACCENT, true, [
+		["지도 보기", func(): _show_map_popup()],
+	])
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(scroll)
@@ -2013,7 +2041,10 @@ func _refresh_training_popup() -> void:
 			_refresh_training_popup()
 		)
 		row.add_child(stop)
-	list.add_child(_training_section("— 직업 변경 교육 —    의사 3일 · 간호사 2일 · 기술자 2일 · 요리사 2일 · 농부 1일 · 노동자 즉시"))
+	var sec := _training_section("— 직업 변경 교육 —   의사 3일 · 간호사 2일 · 기술자 2일 · 요리사 2일 · 농부 1일 · 노동자 즉시")
+	sec.autowrap_mode = TextServer.AUTOWRAP_OFF
+	sec.add_theme_font_size_override("font_size", FONT_SM)
+	list.add_child(sec)
 	var free_slots: int = GameState.training_free_slot()
 	if free_slots <= 0:
 		var full := Label.new()
@@ -2053,8 +2084,8 @@ func _refresh_training_popup() -> void:
 		for job in GameState.training_choices(v):
 			var days: int = int(GameState.TRAINING_JOBS[job])
 			var job_label: String = "노동자" if job == "일반 노동자" else job
-			var jb := _make_chip_button("%s · %s" % [job_label, "즉시" if days <= 0 else "%d일" % days])
-			jb.tooltip_text = "즉시 전환 — 훈련 자리 불필요" if days <= 0 else "%s 교육 — %d일 소요, 교육 중 본래 일을 못 함" % [job, days]
+			var jb := _make_chip_button(job_label)
+			jb.tooltip_text = "즉시 전환 — 훈련 자리 불필요" if days <= 0 else "%s 교육 — %d일 소요" % [job, days]
 			jb.disabled = not can and days > 0
 			var job_name: String = job
 			jb.pressed.connect(func():
@@ -2319,7 +2350,10 @@ func _load_visitor() -> void:
 	measure_results = []
 	_refresh_osd()
 	var d: Dictionary = GameState.public_disease()
-	disease_info.text = "%s\n전염: %s\n잠복기: %s\n증상: %s\n%s" % [d.name, d.transmission, d.incubationDays, d.mainSymptoms, d.testLimit]
+	var transmission: String = d.transmission if GameState.disease_field_unlocked("transmission") else "미확인"
+	var incubation: String = d.incubationDays if GameState.disease_field_unlocked("incubationDays") else "미확인"
+	var test_limit: String = d.testLimit if GameState.disease_field_unlocked("testLimit") else "검사 한계: 미확인"
+	disease_info.text = "증상: %s\n전염경로: %s\n잠복기: %s\n%s" % [d.mainSymptoms, transmission, incubation, test_limit]
 	var items: Array = GameState.visitor.get("items", [])
 	_refresh_items(GameState.visitor.get("items", []))
 
@@ -2337,19 +2371,27 @@ func _add_bubble(text: String, is_player: bool) -> void:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_FILL
 	panel.custom_minimum_size = Vector2(0, 0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.22, 0.18) if is_player else Color(0.16, 0.17, 0.15)
-	style.border_color = C_ACCENT if is_player else Color(0.4, 0.42, 0.38)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(14)
+	var style := StyleBoxTexture.new()
 	if is_player:
-		style.corner_radius_top_right = 3
+		style.texture = load("res://assets/ui/bubble-player.png")
+		style.texture_margin_left = 40
+		style.texture_margin_right = 65
+		style.texture_margin_top = 30
+		style.texture_margin_bottom = 40
+		style.content_margin_left = 68
+		style.content_margin_right = 44
+		style.content_margin_top = 32
+		style.content_margin_bottom = 40
 	else:
-		style.corner_radius_top_left = 3
-	style.content_margin_left = 14
-	style.content_margin_right = 14
-	style.content_margin_top = 8
-	style.content_margin_bottom = 8
+		style.texture = load("res://assets/ui/bubble-survivor.png")
+		style.texture_margin_left = 55
+		style.texture_margin_right = 40
+		style.texture_margin_top = 55
+		style.texture_margin_bottom = 35
+		style.content_margin_left = 62
+		style.content_margin_right = 44
+		style.content_margin_top = 34
+		style.content_margin_bottom = 40
 	panel.add_theme_stylebox_override("panel", style)
 	var label := Label.new()
 	label.text = text
@@ -2733,10 +2775,15 @@ func _clear_notifications_for(v: Dictionary) -> void:
 
 func _add_system_log(text: String, color: Color, in_chat: bool = true, force_cat: String = "", caption: String = "") -> void:
 	if in_chat:
+		var wrap := MarginContainer.new()
+		wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		wrap.add_theme_constant_override("margin_top", 16)
+		wrap.add_theme_constant_override("margin_bottom", 14)
+		chat_log.add_child(wrap)
 		var row := HBoxContainer.new()
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		chat_log.add_child(row)
+		wrap.add_child(row)
 		var panel := PanelContainer.new()
 		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var style := StyleBoxFlat.new()
@@ -2808,7 +2855,7 @@ func _show_game_over() -> void:
 	title.add_theme_color_override("font_color", Color(0.95, 0.4, 0.35))
 	vb.add_child(title)
 	var body := Label.new()
-	body.text = "치료제 개발은 완료되지 못했습니다.\nZERO-19는 돌연변이를 일으켰고, 인류는 멸망했습니다.\n\n치료제 개발 %.1f%%   수용자 %d명" % [GameState.cure_progress, GameState.accepted.size()]
+	body.text = "치료제 개발은 완료되지 못했습니다.\nZERONA-19는 돌연변이를 일으켰고, 인류는 멸망했습니다.\n\n치료제 개발 %.1f%%   수용자 %d명" % [GameState.cure_progress, GameState.accepted.size()]
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_theme_font_override("font", font_regular)
@@ -3161,6 +3208,7 @@ func _stop_llm() -> void:
 
 var _shot_elapsed := 0.0
 var _shot_taken := false
+var _chat_tested := false
 var _autochat_sent := false
 
 func _apply_rain() -> void:
@@ -3409,6 +3457,11 @@ func _process(delta: float) -> void:
 	if "--shot" in OS.get_cmdline_args():
 		_shot_elapsed += delta
 		var wait := 14.0 if "--autochat" in OS.get_cmdline_args() or "--testclose" in OS.get_cmdline_args() else 7.5  # 1일차 인트로 연출(약 5초)이 끝난 뒤 캡처
+		if "--testchat" in OS.get_cmdline_args() and _shot_elapsed > wait - 1.0 and not _chat_tested:
+			_chat_tested = true
+			_add_bubble("네, 알겠습니다. 들어가도 될까요?", true)
+			_add_bubble("감사합니다. 밖은 정말 위험해요.", false)
+			_add_bubble("증상은 없으신가요?", true)
 		if _shot_elapsed > wait and not _shot_taken:
 			_shot_taken = true
 			var img := get_viewport().get_texture().get_image()
