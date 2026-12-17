@@ -3537,6 +3537,45 @@ const EXPLORE_CITIES := [
 	{"id": "central", "name": "중앙도시", "pos": Vector2(800, 450), "scene": "res://assets/exploration/scene-central.png", "desc": "봉쇄 구역 내부. 조사할 곳을 눌러보자.", "reward": "cure"},
 ]
 
+
+const EXPLORE_EVENTS := {
+	"north": [
+		{"title": "민가 발견", "desc": "최근까지 사람이 생활했던 흔적이 남아 있는 민가를 발견했다.", "choices": ["내부를 조사한다", "주변을 먼저 살핀다"], "results": ["집 안에서 수상한 일지를 발견했다. 공식 발생 시점보다 약 2년 앞선 연구 기록이다.", "주변에 다른 생존자의 흔적은 없었다. 민가로 들어갔다."]},
+		{"title": "수상한 일지", "desc": "일지에는 처음 보는 연구팀 이름이 적혀 있다.", "choices": ["일지를 챙긴다", "잠긴 보관함을 찾는다"], "results": ["연구팀 이름 'ARCA'를 확인했다. 전염병을 만든 조직일까?", "잠긴 보관함을 발견했다."]},
+		{"title": "잠긴 보관함", "desc": "보관함 안에 무언가 들어 있다.", "choices": ["보관함을 연다", "의료물품을 써서 안전하게 연다"], "results": ["연구소 카드키를 발견했다. ARCA라고 적혀 있다.", "의료물품 -1. 카드키를 안전하게 회수했다."]},
+	],
+	"west": [
+		{"title": "대피소 조사", "desc": "주민들이 갑작스럽게 사라진 흔적이 남아 있다.", "choices": ["주택가를 조사한다", "대피소 기록을 찾는다"], "results": ["정부 발표를 믿고 대피를 기다리던 주민들의 흔적을 발견했다.", "구조가 오지 않았다는 기록을 발견했다."]},
+		{"title": "주민들의 기록", "desc": "서로 다른 주민들의 기록이 남아 있다.", "choices": ["기록을 비교한다", "식량을 챙긴다"], "results": ["정부가 발표한 감염 상황과 실제 상황이 일치하지 않는다.", "식량 +3을 획득했다."]},
+		{"title": "사라진 주민들", "desc": "전염병 초기부터 이미 심각한 상황이었을 가능성이 드러난다.", "choices": ["기록을 챙긴다", "생존자를 찾는다"], "results": ["정부의 발표를 의심하기 시작했다.", "생존자는 찾지 못했지만 기록을 회수했다."]},
+	],
+	"east": [
+		{"title": "연구시설 접근", "desc": "북부에서 발견한 카드키로 연구시설에 접근할 수 있다.", "choices": ["카드키로 들어간다", "주변을 살핀다"], "results": ["시설 내부로 들어갔다.", "습격의 흔적이 남아 있다."]},
+		{"title": "ARCA의 기록", "desc": "연구팀의 기록을 발견했다.", "choices": ["기록을 읽는다", "샘플을 찾는다"], "results": ["ARCA는 백신 개발을 담당하던 소규모 연구팀이었다.", "치료제 샘플을 회수했다. 연구가 진전됐다."]},
+		{"title": "마지막 기록", "desc": "연구 자료가 외부로 반출되었다는 내용이 남아 있다.", "choices": ["기록을 챙긴다", "연구원 흔적을 찾는다"], "results": ["정체를 알 수 없는 연구원 한 명의 흔적이 반복해서 나타난다.", "그 연구원이 자료를 빼낸 것으로 보인다."]},
+	],
+	"south": [
+		{"title": "농장 조사", "desc": "식량 생산은 가능했지만 외부 반출이 중단된 흔적이 있다.", "choices": ["저장 시설을 조사한다", "식재료를 챙긴다"], "results": ["특정 지역으로만 식량이 우선 공급된 기록을 발견했다.", "식재료 +3을 획득했다."]},
+		{"title": "물자 통제 기록", "desc": "전염병 확산과 동시에 물자 통제가 강화됐다.", "choices": ["기록을 읽는다", "창고를 뒤진다"], "results": ["정부의 통제와 대응 실패가 피해를 키웠다.", "식량 +3을 획득했다."]},
+		{"title": "무너진 공급망", "desc": "생존자와 식량을 둘러싼 갈등의 흔적이 남아 있다.", "choices": ["기록을 챙긴다", "생존자를 찾는다"], "results": ["사회가 무너진 과정을 이해하게 됐다.", "생존자의 흔적을 발견했다. 내일 검문소에 찾아올지도 모른다."]},
+	],
+	"port": [
+		{"title": "폐쇄된 항만", "desc": "연구소 습격 전후로 정체불명의 화물이 이동한 기록이 있다.", "choices": ["화물 시설을 조사한다", "기록을 찾는다"], "results": ["연구 자료를 외부로 반출하려던 인물이 있었다.", "화물 기록을 발견했다."]},
+		{"title": "화물 기록", "desc": "중앙도시로 향한 물품이 기록에 남아 있다.", "choices": ["기록을 비교한다", "컨테이너를 뒤진다"], "results": ["누군가 일부 자료를 연구소 밖으로 빼내는 데 성공했다.", "식량 +3을 획득했다."]},
+		{"title": "사라진 자료의 행방", "desc": "자료를 옮긴 사람이 누구인지 궁금해진다.", "choices": ["기록을 챙긴다", "항구를 떠난다"], "results": ["자료는 중앙도시로 향했다.", "중앙도시를 조사할 단서를 얻었다."]},
+	],
+	"central": [
+		{"title": "봉쇄 구역 개방", "desc": "벙커를 제외하고 봉쇄되어 있던 중앙도시 구역이 열렸다.", "choices": ["구역으로 들어간다", "기록을 다시 살펴본다"], "results": ["이상한 기시감이 든다.", "발견한 자료들이 하나로 연결되기 시작했다."]},
+		{"title": "잃어버린 기억", "desc": "특정 장소를 마주하자 잊었던 기억이 되살아난다.", "choices": ["기억을 떠올린다", "자료를 찾는다"], "results": ["자신이 과거 연구원이었다는 사실을 기억했다.", "자료를 숨겨둔 장소가 떠올랐다."]},
+		{"title": "최종 연구 자료", "desc": "중앙도시 깊숙한 곳에 숨겨둔 자료가 있다.", "choices": ["자료를 회수한다", "자료를 확인한다"], "results": ["최종 연구 자료를 회수했다. 치료제 연구가 크게 진전됐다.", "치료제 완성에 필요한 마지막 단서를 얻었다."]},
+	],
+}
+const EXPLORE_REPEAT := [
+	{"title": "보급 발견", "desc": "쓸 만한 보급품을 발견했다.", "choices": ["챙긴다", "주변을 더 뒤진다"], "results": ["자원을 획득했다.", "추가 자원을 획득했다."]},
+	{"title": "생존자의 흔적", "desc": "최근까지 사람이 머물렀던 흔적이 있다.", "choices": ["흔적을 따라간다", "메모를 남긴다"], "results": ["생존자가 내일 검문소에 찾아올지도 모른다.", "벙커 위치를 알리는 메모를 남겼다."]},
+	{"title": "위험한 구역", "desc": "감염 위험이 있어 보이는 구역이다.", "choices": ["의료물품을 써서 안전하게 조사한다", "돌아간다"], "results": ["의료물품 -1. 안전하게 자원을 회수했다.", "위험을 피하고 돌아왔다."]},
+]
+
 func _explore_unlocked(id: String) -> bool:
 	if id == "central":
 		for c in ["north", "west", "east", "south", "port"]:
@@ -3598,7 +3637,23 @@ func _open_exploration() -> void:
 		btn.pressed.connect(func(): _open_explore_scene(c))
 		explore_layer.add_child(btn)
 
+func _explore_fade(mid: Callable) -> void:
+	var fade := ColorRect.new()
+	fade.color = Color(0, 0, 0, 0)
+	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fade.z_index = 100
+	fade.mouse_filter = Control.MOUSE_FILTER_STOP
+	explore_layer.add_child(fade)
+	var tw := create_tween()
+	tw.tween_property(fade, "color:a", 1.0, 0.3)
+	tw.tween_callback(mid)
+	tw.tween_property(fade, "color:a", 0.0, 0.35)
+	tw.tween_callback(fade.queue_free)
+
 func _open_explore_scene(city: Dictionary) -> void:
+	_explore_fade(func(): _build_explore_scene(city))
+
+func _build_explore_scene(city: Dictionary) -> void:
 	for child in explore_layer.get_children():
 		child.queue_free()
 	var bg := TextureRect.new()
@@ -3619,8 +3674,10 @@ func _open_explore_scene(city: Dictionary) -> void:
 	bar.add_child(vb)
 	var stage: int = int(explore_progress[city["id"]])
 	var mode := "특별 사건 %d단계" % (stage + 1) if stage < 3 else "반복 탐사"
+	var ev: Dictionary = EXPLORE_EVENTS[city["id"]][stage] if stage < 3 else EXPLORE_REPEAT[randi() % EXPLORE_REPEAT.size()]
+	city["event"] = ev
 	var desc := Label.new()
-	desc.text = "%s · %s\n%s" % [city["name"], mode, city["desc"]]
+	desc.text = "%s · %s — %s\n%s" % [city["name"], mode, ev["title"], ev["desc"]]
 	desc.add_theme_font_override("font", font_regular)
 	desc.add_theme_font_size_override("font_size", 24)
 	desc.add_theme_color_override("font_color", C_TEXT)
@@ -3663,13 +3720,33 @@ func _open_explore_scene(city: Dictionary) -> void:
 	var back := _make_chip_button("지도로")
 	back.position = Vector2(1440, 24)
 	back.custom_minimum_size = Vector2(120, 48)
-	back.pressed.connect(_open_exploration)
+	back.pressed.connect(func(): _explore_fade(_open_exploration))
 	explore_layer.add_child(back)
 
 func _explore_result(city: Dictionary, spot: int, desc: Label) -> void:
 	if explore_last_day == GameState.day:
 		return
+	var ev: Dictionary = city.get("event", {})
+	if ev.is_empty():
+		return
+	desc.text = "%s — %s\n%s" % [city["name"], ev["title"], ev["desc"]]
+	var vb: VBoxContainer = desc.get_parent()
+	for i in ev["choices"].size():
+		var cb := _make_chip_button(ev["choices"][i])
+		cb.custom_minimum_size = Vector2(0, 44)
+		var ci := i
+		cb.pressed.connect(func(): _explore_apply(city, ci, desc))
+		vb.add_child(cb)
+
+func _explore_apply(city: Dictionary, choice: int, desc: Label) -> void:
+	if explore_last_day == GameState.day:
+		return
 	explore_last_day = GameState.day
+	var ev: Dictionary = city.get("event", {})
+	var vb: VBoxContainer = desc.get_parent()
+	for child in vb.get_children():
+		if child is Button:
+			child.queue_free()
 	var id: String = city["id"]
 	var stage: int = int(explore_progress[id])
 	if stage < 3:
@@ -3690,7 +3767,10 @@ func _explore_result(city: Dictionary, spot: int, desc: Label) -> void:
 			result = "치료제 연구가 진전됐다. (+2%)"
 	if stage >= 3 and spot == 2:
 		result += "\n생존자의 흔적을 발견했다. 내일 검문소에 찾아올지도 모른다."
-	desc.text = "%s 탐사 완료\n%s" % [city["name"], result]
+	var ev_result: String = ev["results"][choice] if not ev.is_empty() else ""
+	if ev_result.contains("의료물품 -1"):
+		GameState.med_supplies = maxi(0, GameState.med_supplies - 1)
+	desc.text = "%s 탐사 완료\n%s\n%s" % [city["name"], ev_result, result]
 	_refresh_day()
 	if explore_pending_endday:
 		var done_btn := _make_chip_button("하루 마치기")
@@ -3702,6 +3782,9 @@ func _explore_result(city: Dictionary, spot: int, desc: Label) -> void:
 func _finish_exploration_day() -> void:
 	explore_pending_endday = false
 	if explore_layer != null:
-		explore_layer.queue_free()
-		explore_layer = null
-	_on_next_visitor(true)
+		_explore_fade(func():
+			explore_layer.queue_free()
+			explore_layer = null
+			_on_next_visitor(true))
+	else:
+		_on_next_visitor(true)
