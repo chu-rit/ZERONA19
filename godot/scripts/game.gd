@@ -334,6 +334,11 @@ func _ready() -> void:
 	var hpad := Control.new()
 	hpad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_child(hpad)
+	var explore_button := _make_chip_button("탐사")
+	explore_button.custom_minimum_size = Vector2(92, 52)
+	explore_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	explore_button.pressed.connect(_open_exploration)
+	hb.add_child(explore_button)
 	var help_button := _make_chip_button("HELP")
 	help_button.icon = load("res://assets/icons/header-help.png")
 	help_button.expand_icon = true
@@ -3520,3 +3525,138 @@ func _on_slot_load(n: int, btn: Button) -> void:
 	else:
 		_save_confirm = key
 		btn.text = "정말?"
+
+
+# ===== 탐사 시스템 =====
+var explore_layer: Control = null
+var explore_progress := {"north": 0, "west": 0, "east": 0, "south": 0, "port": 0, "central": 0}
+var explore_last_day := -1
+const EXPLORE_CITIES := [
+	{"id": "north", "name": "북부도시", "pos": Vector2(650, 190), "scene": "res://assets/exploration/scene-north.png", "desc": "민가 내부. 조사할 곳을 눌러보자.", "reward": "med"},
+	{"id": "west", "name": "서부도시", "pos": Vector2(360, 400), "scene": "res://assets/exploration/scene-west.png", "desc": "대피소 내부. 조사할 곳을 눌러보자.", "reward": "food"},
+	{"id": "east", "name": "동부도시", "pos": Vector2(1200, 340), "scene": "res://assets/exploration/scene-east.png", "desc": "연구시설 내부. 조사할 곳을 눌러보자.", "reward": "cure"},
+	{"id": "south", "name": "남부도시", "pos": Vector2(820, 740), "scene": "res://assets/exploration/scene-south.png", "desc": "식량 창고 내부. 조사할 곳을 눌러보자.", "reward": "ing"},
+	{"id": "port", "name": "항구도시", "pos": Vector2(1250, 650), "scene": "res://assets/exploration/scene-port.png", "desc": "화물 보관 시설 내부. 조사할 곳을 눌러보자.", "reward": "food"},
+	{"id": "central", "name": "중앙도시", "pos": Vector2(800, 450), "scene": "res://assets/exploration/scene-central.png", "desc": "봉쇄 구역 내부. 조사할 곳을 눌러보자.", "reward": "cure"},
+]
+
+func _explore_unlocked(id: String) -> bool:
+	if id == "central":
+		for c in ["north", "west", "east", "south", "port"]:
+			if int(explore_progress[c]) < 3:
+				return false
+		return true
+	var order := ["north", "west", "east", "south", "port"]
+	var idx := order.find(id)
+	if idx <= 0:
+		return true
+	return int(explore_progress[order[idx - 1]]) >= 1
+
+func _open_exploration() -> void:
+	if explore_layer != null:
+		explore_layer.queue_free()
+	explore_layer = Control.new()
+	explore_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	explore_layer.z_index = Z_DROPDOWN
+	add_child(explore_layer)
+	var bg := TextureRect.new()
+	bg.texture = load("res://assets/exploration/map-exploration.png")
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	explore_layer.add_child(bg)
+	var title := Label.new()
+	title.text = "탐사" + ("  ·  오늘 탐사 완료" if explore_last_day == GameState.day else "  ·  오늘 탐사 가능")
+	title.position = Vector2(48, 28)
+	title.add_theme_font_override("font", font_bold)
+	title.add_theme_font_size_override("font_size", 36)
+	title.add_theme_color_override("font_color", C_TEXT)
+	explore_layer.add_child(title)
+	var close_btn := _make_chip_button("X 닫기")
+	close_btn.position = Vector2(1440, 24)
+	close_btn.custom_minimum_size = Vector2(120, 48)
+	close_btn.pressed.connect(func(): explore_layer.queue_free())
+	explore_layer.add_child(close_btn)
+	for city in EXPLORE_CITIES:
+		var id: String = city["id"]
+		var unlocked := _explore_unlocked(id)
+		if id == "central" and not unlocked:
+			continue  # 중앙도시는 이름만 (지도 이미지에 표시), 마커는 조건 달성 후
+		var pos: Vector2 = city["pos"]
+		var btn := _make_chip_button(city["name"] if unlocked else city["name"] + " (잠김)")
+		btn.position = pos - Vector2(70, 20)
+		btn.custom_minimum_size = Vector2(140, 44)
+		btn.disabled = not unlocked or explore_last_day == GameState.day
+		var c = city
+		btn.pressed.connect(func(): _open_explore_scene(c))
+		explore_layer.add_child(btn)
+
+func _open_explore_scene(city: Dictionary) -> void:
+	for child in explore_layer.get_children():
+		child.queue_free()
+	var bg := TextureRect.new()
+	bg.texture = load(city["scene"])
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	explore_layer.add_child(bg)
+	var bar := PanelContainer.new()
+	bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	bar.offset_left = 20
+	bar.offset_right = -20
+	bar.offset_top = -144
+	bar.offset_bottom = -16
+	bar.add_theme_stylebox_override("panel", _pixel_style(Color(0.05,0.1,0.1), C_ACCENT))
+	explore_layer.add_child(bar)
+	var vb := VBoxContainer.new()
+	bar.add_child(vb)
+	var stage: int = int(explore_progress[city["id"]])
+	var mode := "특별 사건 %d단계" % (stage + 1) if stage < 3 else "반복 탐사"
+	var desc := Label.new()
+	desc.text = "%s · %s\n%s" % [city["name"], mode, city["desc"]]
+	desc.add_theme_font_override("font", font_regular)
+	desc.add_theme_font_size_override("font_size", 24)
+	desc.add_theme_color_override("font_color", C_TEXT)
+	vb.add_child(desc)
+	var spots := [Vector2(520, 520), Vector2(1080, 600), Vector2(820, 380)]
+	for i in spots.size():
+		var spot := Button.new()
+		spot.text = "◎"
+		spot.position = spots[i] - Vector2(24, 24)
+		spot.custom_minimum_size = Vector2(48, 48)
+		spot.add_theme_font_size_override("font_size", 28)
+		var idx := i
+		spot.pressed.connect(func(): _explore_result(city, idx, desc))
+		explore_layer.add_child(spot)
+	var back := _make_chip_button("지도로")
+	back.position = Vector2(1440, 24)
+	back.custom_minimum_size = Vector2(120, 48)
+	back.pressed.connect(_open_exploration)
+	explore_layer.add_child(back)
+
+func _explore_result(city: Dictionary, spot: int, desc: Label) -> void:
+	if explore_last_day == GameState.day:
+		return
+	explore_last_day = GameState.day
+	var id: String = city["id"]
+	var stage: int = int(explore_progress[id])
+	if stage < 3:
+		explore_progress[id] = stage + 1
+	var result := ""
+	match city["reward"]:
+		"food":
+			GameState.food += 3
+			result = "식량 +3을 획득했다."
+		"ing":
+			GameState.ingredients += 3
+			result = "식재료 +3을 획득했다."
+		"med":
+			GameState.med_supplies += 2
+			result = "의료물품 +2를 획득했다."
+		"cure":
+			GameState.cure_progress = minf(100.0, GameState.cure_progress + 2.0)
+			result = "치료제 연구가 진전됐다. (+2%)"
+	if stage >= 3 and spot == 2:
+		result += "\n생존자의 흔적을 발견했다. 내일 검문소에 찾아올지도 모른다."
+	desc.text = "%s 탐사 완료\n%s" % [city["name"], result]
+	_refresh_day()
