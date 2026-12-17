@@ -3525,8 +3525,7 @@ func _on_slot_load(n: int, btn: Button) -> void:
 
 # ===== 탐사 시스템 =====
 var explore_layer: Control = null
-var explore_progress := {"north": 0, "west": 0, "east": 0, "south": 0, "port": 0, "central": 0}
-var explore_last_day := -1
+var explore_choice_open := false
 var explore_pending_endday := false
 const EXPLORE_CITIES := [
 	{"id": "north", "name": "북부도시", "pos": Vector2(650, 190), "scene": "res://assets/exploration/scene-north.png", "desc": "민가 내부. 조사할 곳을 눌러보자.", "reward": "med"},
@@ -3579,14 +3578,14 @@ const EXPLORE_REPEAT := [
 func _explore_unlocked(id: String) -> bool:
 	if id == "central":
 		for c in ["north", "west", "east", "south", "port"]:
-			if int(explore_progress[c]) < 3:
+			if int(GameState.explore_progress[c]) < 3:
 				return false
 		return true
 	var order := ["north", "west", "east", "south", "port"]
 	var idx := order.find(id)
 	if idx <= 0:
 		return true
-	return int(explore_progress[order[idx - 1]]) >= 1
+	return int(GameState.explore_progress[order[idx - 1]]) >= 1
 
 func _open_exploration() -> void:
 	if explore_layer != null:
@@ -3604,7 +3603,7 @@ func _open_exploration() -> void:
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	explore_layer.add_child(bg)
 	var title := Label.new()
-	title.text = "탐사" + ("  ·  오늘 탐사 완료" if explore_last_day == GameState.day else "  ·  오늘 탐사 가능")
+	title.text = "탐사" + ("  ·  오늘 탐사 완료" if GameState.explore_last_day == GameState.day else "  ·  오늘 탐사 가능")
 	title.position = Vector2(48, 28)
 	title.add_theme_font_override("font", font_bold)
 	title.add_theme_font_size_override("font_size", 36)
@@ -3630,9 +3629,9 @@ func _open_exploration() -> void:
 		var btn := _make_chip_button(city["name"] if unlocked else city["name"] + " (잠김)")
 		btn.position = pos - Vector2(70, 20)
 		btn.custom_minimum_size = Vector2(140, 44)
-		btn.disabled = not unlocked or explore_last_day == GameState.day
+		btn.disabled = not unlocked or GameState.explore_last_day == GameState.day
 		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		btn.tooltip_text = city["name"] + (" · 특별 사건 %d/3" % mini(int(explore_progress[id]), 3) if int(explore_progress[id]) < 3 else " · 반복 탐사") if unlocked else "이전 지역을 먼저 탐사하세요"
+		btn.tooltip_text = city["name"] + (" · 특별 사건 %d/3" % mini(int(GameState.explore_progress[id]), 3) if int(GameState.explore_progress[id]) < 3 else " · 반복 탐사") if unlocked else "이전 지역을 먼저 탐사하세요"
 		var c = city
 		btn.pressed.connect(func(): _open_explore_scene(c))
 		explore_layer.add_child(btn)
@@ -3654,6 +3653,7 @@ func _open_explore_scene(city: Dictionary) -> void:
 	_explore_fade(func(): _build_explore_scene(city))
 
 func _build_explore_scene(city: Dictionary) -> void:
+	explore_choice_open = false
 	for child in explore_layer.get_children():
 		child.queue_free()
 	var bg := TextureRect.new()
@@ -3672,7 +3672,7 @@ func _build_explore_scene(city: Dictionary) -> void:
 	explore_layer.add_child(bar)
 	var vb := VBoxContainer.new()
 	bar.add_child(vb)
-	var stage: int = int(explore_progress[city["id"]])
+	var stage: int = int(GameState.explore_progress[city["id"]])
 	var mode := "특별 사건 %d단계" % (stage + 1) if stage < 3 else "반복 탐사"
 	var ev: Dictionary = EXPLORE_EVENTS[city["id"]][stage] if stage < 3 else EXPLORE_REPEAT[randi() % EXPLORE_REPEAT.size()]
 	city["event"] = ev
@@ -3724,8 +3724,9 @@ func _build_explore_scene(city: Dictionary) -> void:
 	explore_layer.add_child(back)
 
 func _explore_result(city: Dictionary, spot: int, desc: Label) -> void:
-	if explore_last_day == GameState.day:
+	if GameState.explore_last_day == GameState.day or explore_choice_open:
 		return
+	explore_choice_open = true
 	var ev: Dictionary = city.get("event", {})
 	if ev.is_empty():
 		return
@@ -3735,22 +3736,22 @@ func _explore_result(city: Dictionary, spot: int, desc: Label) -> void:
 		var cb := _make_chip_button(ev["choices"][i])
 		cb.custom_minimum_size = Vector2(0, 44)
 		var ci := i
-		cb.pressed.connect(func(): _explore_apply(city, ci, desc))
+		cb.pressed.connect(func(): _explore_apply(city, ci, spot, desc))
 		vb.add_child(cb)
 
-func _explore_apply(city: Dictionary, choice: int, desc: Label) -> void:
-	if explore_last_day == GameState.day:
+func _explore_apply(city: Dictionary, choice: int, _spot: int, desc: Label) -> void:
+	if GameState.explore_last_day == GameState.day:
 		return
-	explore_last_day = GameState.day
+	GameState.explore_last_day = GameState.day
 	var ev: Dictionary = city.get("event", {})
 	var vb: VBoxContainer = desc.get_parent()
 	for child in vb.get_children():
 		if child is Button:
 			child.queue_free()
 	var id: String = city["id"]
-	var stage: int = int(explore_progress[id])
+	var stage: int = int(GameState.explore_progress[id])
 	if stage < 3:
-		explore_progress[id] = stage + 1
+		GameState.explore_progress[id] = stage + 1
 	var result := ""
 	match city["reward"]:
 		"food":
@@ -3765,8 +3766,9 @@ func _explore_apply(city: Dictionary, choice: int, desc: Label) -> void:
 		"cure":
 			GameState.cure_progress = minf(100.0, GameState.cure_progress + 2.0)
 			result = "치료제 연구가 진전됐다. (+2%)"
-	if stage >= 3 and spot == 2:
-		result += "\n생존자의 흔적을 발견했다. 내일 검문소에 찾아올지도 모른다."
+	if stage >= 3 and ev.get("title", "") == "생존자의 흔적":
+		GameState.explore_pending_visitor = true
+		result += "\n생존자의 흔적을 발견했다. 내일 검문소에 찾아올 것이다."
 	var ev_result: String = ev["results"][choice] if not ev.is_empty() else ""
 	if ev_result.contains("의료물품 -1"):
 		GameState.med_supplies = maxi(0, GameState.med_supplies - 1)

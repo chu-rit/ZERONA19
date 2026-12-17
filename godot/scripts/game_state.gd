@@ -487,6 +487,10 @@ var visitors_total := 0
 var visitors_done := 0
 var accepted: Array = []
 var cure_progress := 0.0
+# 탐사 진행도 (세이브에 포함)
+var explore_progress := {"north": 0, "west": 0, "east": 0, "south": 0, "port": 0, "central": 0}
+var explore_last_day := -1
+var explore_pending_visitor := false
 var food := 12
 var ingredients := 6
 var med_supplies := 14
@@ -967,6 +971,9 @@ func start_next_day() -> void:
 				_infect_resident(u)
 	visitors_done = 0
 	visitors_total = rng.randi_range(3, 5)
+	if explore_pending_visitor:
+		visitors_total += 1
+		explore_pending_visitor = false
 	start_new_visitor()
 	_capture_snapshot()
 	save_slot(1) # 슬롯1 = 자동 저장, 매일 시작 시 덮어씀
@@ -1020,6 +1027,9 @@ func start_new_game() -> void:
 	contaminated_rooms = []
 	tech_appeared_today = false
 	bunker_upgraded_today = false
+	explore_progress = {"north": 0, "west": 0, "east": 0, "south": 0, "port": 0, "central": 0}
+	explore_last_day = -1
+	explore_pending_visitor = false
 	start_next_day()
 	# 새 게임으로 1일차에 진입함 — 게임 씬이 입장 연출을 한 번만 재생하도록 소비한다
 	fresh_start = true
@@ -1067,6 +1077,9 @@ func _make_save_data() -> Dictionary:
 		"construction_progress": construction_progress, "construction_laborers": construction_laborers,
 		"contaminated_rooms": contaminated_rooms.duplicate(),
 		"tech_appeared_today": tech_appeared_today,
+		"explore_progress": explore_progress.duplicate(),
+		"explore_last_day": explore_last_day,
+		"explore_pending_visitor": explore_pending_visitor,
 		"accepted": res_list, "quarantined": quar_list,
 		"visitor": _resident_to_save(visitor) if not visitor.is_empty() else {},
 		"starved_today": starved_today,
@@ -1141,6 +1154,12 @@ func load_slot(n: int) -> bool:
 	construction_laborers = int(data.construction_laborers)
 	contaminated_rooms = data.get("contaminated_rooms", [])
 	tech_appeared_today = data.get("tech_appeared_today", false)
+	explore_progress = {"north": 0, "west": 0, "east": 0, "south": 0, "port": 0, "central": 0}
+	var saved_explore: Dictionary = data.get("explore_progress", {})
+	for cid in explore_progress:
+		explore_progress[cid] = int(saved_explore.get(cid, 0))
+	explore_last_day = int(data.get("explore_last_day", -1))
+	explore_pending_visitor = bool(data.get("explore_pending_visitor", false))
 	accepted = data.accepted
 	quarantined = data.quarantined
 	# contacts는 uid로 저장되어 있음 — 같은 배열 안의 주민 객체로 다시 연결
