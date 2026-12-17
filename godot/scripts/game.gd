@@ -334,11 +334,6 @@ func _ready() -> void:
 	var hpad := Control.new()
 	hpad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_child(hpad)
-	var explore_button := _make_chip_button("탐사")
-	explore_button.custom_minimum_size = Vector2(92, 52)
-	explore_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	explore_button.pressed.connect(_open_exploration)
-	hb.add_child(explore_button)
 	var help_button := _make_chip_button("HELP")
 	help_button.icon = load("res://assets/icons/header-help.png")
 	help_button.expand_icon = true
@@ -406,7 +401,7 @@ func _ready() -> void:
 	hb.add_child(back_button)
 
 	# 우측 아래: 일정 마치기 — 일거리 전부 처리 시에만 활성화
-	endday_button = _make_button("일정 마치기", font_bold, 16)
+	endday_button = _make_button("일정 마치고 탐사", font_bold, 16)
 	endday_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	endday_button.offset_left = -240
 	endday_button.offset_right = -20
@@ -2115,7 +2110,8 @@ func _on_endday_pressed() -> void:
 	if _day_work_done():
 		if endday_hint != null:
 			endday_hint.visible = false
-		_on_next_visitor(true)
+		explore_pending_endday = true
+		_open_exploration()
 		return
 	# 미완료 — 사유를 버튼 위에 표시 (모바일은 툴팁이 없으므로)
 	if endday_hint == null:
@@ -3531,6 +3527,7 @@ func _on_slot_load(n: int, btn: Button) -> void:
 var explore_layer: Control = null
 var explore_progress := {"north": 0, "west": 0, "east": 0, "south": 0, "port": 0, "central": 0}
 var explore_last_day := -1
+var explore_pending_endday := false
 const EXPLORE_CITIES := [
 	{"id": "north", "name": "북부도시", "pos": Vector2(650, 190), "scene": "res://assets/exploration/scene-north.png", "desc": "민가 내부. 조사할 곳을 눌러보자.", "reward": "med"},
 	{"id": "west", "name": "서부도시", "pos": Vector2(360, 400), "scene": "res://assets/exploration/scene-west.png", "desc": "대피소 내부. 조사할 곳을 눌러보자.", "reward": "food"},
@@ -3579,6 +3576,12 @@ func _open_exploration() -> void:
 	close_btn.custom_minimum_size = Vector2(120, 48)
 	close_btn.pressed.connect(func(): explore_layer.queue_free())
 	explore_layer.add_child(close_btn)
+	if explore_pending_endday:
+		var skip_btn := _make_chip_button("탐사 건너뛰기")
+		skip_btn.position = Vector2(1260, 24)
+		skip_btn.custom_minimum_size = Vector2(170, 48)
+		skip_btn.pressed.connect(_finish_exploration_day)
+		explore_layer.add_child(skip_btn)
 	for city in EXPLORE_CITIES:
 		var id: String = city["id"]
 		var unlocked := _explore_unlocked(id)
@@ -3689,3 +3692,16 @@ func _explore_result(city: Dictionary, spot: int, desc: Label) -> void:
 		result += "\n생존자의 흔적을 발견했다. 내일 검문소에 찾아올지도 모른다."
 	desc.text = "%s 탐사 완료\n%s" % [city["name"], result]
 	_refresh_day()
+	if explore_pending_endday:
+		var done_btn := _make_chip_button("하루 마치기")
+		done_btn.position = Vector2(1280, 24)
+		done_btn.custom_minimum_size = Vector2(150, 48)
+		done_btn.pressed.connect(_finish_exploration_day)
+		explore_layer.add_child(done_btn)
+
+func _finish_exploration_day() -> void:
+	explore_pending_endday = false
+	if explore_layer != null:
+		explore_layer.queue_free()
+		explore_layer = null
+	_on_next_visitor(true)
