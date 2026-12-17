@@ -3559,6 +3559,8 @@ func _open_exploration() -> void:
 	explore_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	explore_layer.z_index = Z_DROPDOWN
 	add_child(explore_layer)
+	explore_layer.modulate.a = 0.0
+	create_tween().tween_property(explore_layer, "modulate:a", 1.0, 0.25)
 	var bg := TextureRect.new()
 	bg.texture = load("res://assets/exploration/map-exploration.png")
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -3587,6 +3589,8 @@ func _open_exploration() -> void:
 		btn.position = pos - Vector2(70, 20)
 		btn.custom_minimum_size = Vector2(140, 44)
 		btn.disabled = not unlocked or explore_last_day == GameState.day
+		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		btn.tooltip_text = city["name"] + (" · 특별 사건 %d/3" % mini(int(explore_progress[id]), 3) if int(explore_progress[id]) < 3 else " · 반복 탐사") if unlocked else "이전 지역을 먼저 탐사하세요"
 		var c = city
 		btn.pressed.connect(func(): _open_explore_scene(c))
 		explore_layer.add_child(btn)
@@ -3624,9 +3628,34 @@ func _open_explore_scene(city: Dictionary) -> void:
 		spot.text = "◎"
 		spot.position = spots[i] - Vector2(24, 24)
 		spot.custom_minimum_size = Vector2(48, 48)
+		spot.pivot_offset = Vector2(24, 24)
 		spot.add_theme_font_size_override("font_size", 28)
+		spot.add_theme_color_override("font_color", Color(0.63, 0.96, 0.92, 0.9))
+		spot.add_theme_color_override("font_hover_color", Color.WHITE)
+		spot.add_theme_color_override("font_pressed_color", Color(0.63, 0.96, 0.92))
+		spot.add_theme_color_override("font_disabled_color", Color(0.5, 0.55, 0.55, 0.5))
+		var empty := StyleBoxEmpty.new()
+		spot.add_theme_stylebox_override("normal", empty)
+		spot.add_theme_stylebox_override("hover", empty)
+		spot.add_theme_stylebox_override("pressed", empty)
+		spot.add_theme_stylebox_override("disabled", empty)
+		spot.add_theme_stylebox_override("focus", empty)
+		spot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		spot.tooltip_text = "조사하기"
+		var pulse := create_tween().set_loops()
+		pulse.tween_property(spot, "scale", Vector2(1.18, 1.18), 0.7).set_trans(Tween.TRANS_SINE)
+		pulse.tween_property(spot, "scale", Vector2.ONE, 0.7).set_trans(Tween.TRANS_SINE)
+		spot.mouse_entered.connect(func():
+			pulse.pause()
+			create_tween().tween_property(spot, "scale", Vector2(1.45, 1.45), 0.12))
+		spot.mouse_exited.connect(func():
+			create_tween().tween_property(spot, "scale", Vector2.ONE, 0.12)
+			pulse.play())
 		var idx := i
-		spot.pressed.connect(func(): _explore_result(city, idx, desc))
+		spot.pressed.connect(func():
+			spot.disabled = true
+			spot.text = "●"
+			_explore_result(city, idx, desc))
 		explore_layer.add_child(spot)
 	var back := _make_chip_button("지도로")
 	back.position = Vector2(1440, 24)
