@@ -288,6 +288,9 @@ func _process(delta: float) -> void:
 		var pulse := 0.72 + 0.28 * sin(Time.get_ticks_msec() / 1000.0 * 3.5)
 		for marker in selector_markers:
 			marker.modulate.a = pulse
+	if "--testprologue" in OS.get_cmdline_args() and not _autostart_done and _shot_elapsed > 1.0:
+		_autostart_done = true
+		_on_difficulty_picked(1)
 	if "--autostart" in OS.get_cmdline_args() and not _autostart_done and _shot_elapsed > 1.0:
 		_autostart_done = true
 		_on_start_pressed()
@@ -1415,7 +1418,7 @@ func _show_prologue_slide() -> void:
 				var cb := _cont_chip_button(slide["choices"][i])
 				cb.custom_minimum_size = Vector2(200, 48)
 				cb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-				var ci := i
+				var ci: int = i
 				cb.pressed.connect(func():
 					body.set_meta("chosen", true)
 					body.text = slide["results"][ci]

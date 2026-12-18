@@ -3788,7 +3788,7 @@ func _explore_result(city: Dictionary, spot: int, desc: Label) -> void:
 	for i in ev["choices"].size():
 		var cb := _make_chip_button(ev["choices"][i])
 		cb.custom_minimum_size = Vector2(0, 44)
-		var ci := i
+		var ci: int = i
 		cb.pressed.connect(func(): _explore_apply(city, ci, spot, desc))
 		vb.add_child(cb)
 
