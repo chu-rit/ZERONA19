@@ -288,9 +288,6 @@ func _process(delta: float) -> void:
 		var pulse := 0.72 + 0.28 * sin(Time.get_ticks_msec() / 1000.0 * 3.5)
 		for marker in selector_markers:
 			marker.modulate.a = pulse
-	if "--testprologue" in OS.get_cmdline_args() and not _autostart_done and _shot_elapsed > 1.0:
-		_autostart_done = true
-		_on_difficulty_picked(1)
 	if "--autostart" in OS.get_cmdline_args() and not _autostart_done and _shot_elapsed > 1.0:
 		_autostart_done = true
 		_on_start_pressed()
@@ -1366,7 +1363,55 @@ func _show_prologue_slide() -> void:
 	bg2.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg2.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg2.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg2.pivot_offset = Vector2(800, 450)
+	bg2.scale = Vector2(1.06, 1.06)
 	prologue_layer.add_child(bg2)
+	create_tween().tween_property(bg2, "scale", Vector2(1.14, 1.14), 14.0).set_trans(Tween.TRANS_SINE)
+	# 레터박스
+	for bar_y in [0.0, 830.0]:
+		var lb := ColorRect.new()
+		lb.color = Color.BLACK
+		lb.position = Vector2(0, bar_y)
+		lb.size = Vector2(1600, 70)
+		lb.z_index = 50
+		prologue_layer.add_child(lb)
+	# 전등 깜빡임
+	var flick := ColorRect.new()
+	flick.color = Color(0, 0, 0, 0)
+	flick.set_anchors_preset(Control.PRESET_FULL_RECT)
+	flick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prologue_layer.add_child(flick)
+	var ftw := create_tween().set_loops()
+	ftw.tween_property(flick, "color:a", 0.12, 0.08)
+	ftw.tween_property(flick, "color:a", 0.0, 0.6)
+	ftw.tween_interval(2.4)
+	# 방문자 초상화
+	if prologue_idx == 1 or prologue_idx == 2:
+		var portrait := TextureRect.new()
+		portrait.texture = load("res://assets/portraits/portrait-male-5-sweat.png")
+		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		portrait.position = Vector2(600, 90)
+		portrait.size = Vector2(400, 520)
+		portrait.modulate.a = 0.0
+		prologue_layer.add_child(portrait)
+		create_tween().tween_property(portrait, "modulate:a", 1.0, 0.8)
+	# 기억의 파편: 흔들림 + 붉은 섬광
+	if prologue_idx == 4:
+		var red := ColorRect.new()
+		red.color = Color(0.7, 0.05, 0.05, 0.0)
+		red.set_anchors_preset(Control.PRESET_FULL_RECT)
+		red.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		prologue_layer.add_child(red)
+		var rtw := create_tween().set_loops()
+		rtw.tween_property(red, "color:a", 0.22, 0.15)
+		rtw.tween_property(red, "color:a", 0.0, 0.5)
+		rtw.tween_interval(1.2)
+		var stw := create_tween().set_loops()
+		stw.tween_property(bg2, "position", Vector2(6, 3), 0.05)
+		stw.tween_property(bg2, "position", Vector2(-6, -3), 0.05)
+		stw.tween_property(bg2, "position", Vector2.ZERO, 0.05)
+		stw.tween_interval(1.6)
 	var bar := PanelContainer.new()
 	bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	bar.offset_left = 20
@@ -1396,6 +1441,8 @@ func _show_prologue_slide() -> void:
 	var line_idx := [0]
 	var body := Label.new()
 	body.text = slide["lines"][0]
+	body.visible_characters = 0
+	create_tween().tween_property(body, "visible_characters", slide["lines"][0].length(), slide["lines"][0].length() * 0.035)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_theme_font_override("font", settings_small_font)
 	body.add_theme_font_size_override("font_size", 26)
@@ -1410,18 +1457,25 @@ func _show_prologue_slide() -> void:
 	btn_row.add_child(next_btn)
 	next_btn.pressed.connect(func():
 		line_idx[0] += 1
-		if line_idx[0] < slide["lines"].size():
+		if body.visible_characters < body.text.length():
+			body.visible_characters = body.text.length()
+			line_idx[0] -= 1
+		elif line_idx[0] < slide["lines"].size():
 			body.text = slide["lines"][line_idx[0]]
+			body.visible_characters = 0
+			create_tween().tween_property(body, "visible_characters", body.text.length(), body.text.length() * 0.035)
 		elif slide.has("choices") and not body.has_meta("chosen"):
 			next_btn.visible = false
 			for i in slide["choices"].size():
 				var cb := _cont_chip_button(slide["choices"][i])
 				cb.custom_minimum_size = Vector2(200, 48)
 				cb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-				var ci: int = i
+				var ci := i
 				cb.pressed.connect(func():
 					body.set_meta("chosen", true)
 					body.text = slide["results"][ci]
+					body.visible_characters = 0
+					create_tween().tween_property(body, "visible_characters", body.text.length(), body.text.length() * 0.035)
 					for c in btn_row.get_children():
 						if c != next_btn:
 							c.queue_free()
