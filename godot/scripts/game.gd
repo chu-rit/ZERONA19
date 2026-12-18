@@ -2283,20 +2283,33 @@ func _outbreak_row(v: Dictionary, note: String) -> HBoxContainer:
 	info.add_theme_font_size_override("font_size", FONT_MD)
 	info.add_theme_color_override("font_color", tag_color)
 	row.add_child(info)
-	var vv = v
+	var uid: int = int(v.get("uid", -1))
 	var iso := _make_chip_button("격리")
-	iso.custom_minimum_size = Vector2(64, 40)
+	iso.custom_minimum_size = Vector2(84, 44)
 	iso.disabled = GameState.quarantined.size() >= GameState.quarantine_capacity()
 	iso.pressed.connect(func():
-		if GameState.isolate_resident(vv):
+		var target: Dictionary = {}
+		for a in GameState.accepted:
+			if int(a.get("uid", -2)) == uid:
+				target = a
+				break
+		if not target.is_empty() and GameState.isolate_resident(target):
 			_refresh_outbreak_popup()
+			_refresh_day()
 	)
 	row.add_child(iso)
 	var exp := _make_chip_button("퇴출", C_RED)
-	exp.custom_minimum_size = Vector2(64, 40)
+	exp.custom_minimum_size = Vector2(84, 44)
 	exp.pressed.connect(func():
-		GameState.expel_resident(vv)
-		_refresh_outbreak_popup()
+		var target: Dictionary = {}
+		for a in GameState.accepted:
+			if int(a.get("uid", -2)) == uid:
+				target = a
+				break
+		if not target.is_empty():
+			GameState.expel_resident(target)
+			_refresh_outbreak_popup()
+			_refresh_day()
 	)
 	row.add_child(exp)
 	return row
@@ -2305,6 +2318,7 @@ func _refresh_outbreak_popup() -> void:
 	if outbreak_popup == null:
 		_build_outbreak_popup()
 	for child in outbreak_list.get_children():
+		outbreak_list.remove_child(child)
 		child.queue_free()
 	for m in GameState.newly_manifested:
 		# 발현자를 먼저 처리해도 접촉자는 남겨야 함 — 섹션을 통째로 건너뛰지 않고 행 단위로 걸러낸다
