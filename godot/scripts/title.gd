@@ -987,7 +987,7 @@ func _on_difficulty_picked(lv: int) -> void:
 		diff_pending = false
 		get_tree().change_scene_to_file("res://scenes/game.tscn")
 	else:
-		_on_start_pressed()
+		_play_prologue()
 
 # === 이어하기 화면 (시안: 단말기 프레임 + 제목 바 + 슬롯 카드 + 칩 버튼) ===
 const COL_CONT_ACCENT := Color(0.24, 0.78, 0.72)
@@ -1316,3 +1316,123 @@ func _exit_tree() -> void:
 		rain_player.stop()
 	if is_instance_valid(door_player):
 		door_player.stop()
+
+
+# ===== 프롤로그: 살아남은 자들의 문 =====
+var prologue_layer: Control = null
+var prologue_idx := 0
+const PROLOGUE_SLIDES := [
+	{"img": "res://assets/base/base-bg-empty.png", "title": "벙커의 일상", "lines": ["시스템 알림: 외부 출입문 접근 감지.", "방문자: 계십니까...? 안에 사람 있습니까?", "방문자: 제발 문 좀 열어주세요!"]},
+	{"img": "res://assets/ui/checkpoint-bg.png", "title": "첫 번째 방문자", "lines": ["정상인: 거기서 멈추세요. 가까이 오지 마십시오.", "방문자: 제발 부탁입니다. 저 혼자입니다. 며칠 동안 제대로 먹지도 못했습니다.", "정상인: 마지막으로 다른 사람과 함께 있었던 건 언제죠?", "방문자: 사흘 전입니다. 함께 이동하던 사람들이 있었는데... 헤어졌습니다.", "정상인: 몸 상태는 어떻습니까? 열이나 기침은요?", "방문자: 아무 이상 없습니다. 정말입니다. (작게 기침한다)", "방문자: 죄송합니다. 밖에서 먼지를 많이 마셔서 그렇습니다."]},
+	{"img": "res://assets/ui/checkpoint-bg.png", "title": "생존자 심사", "lines": ["검사 결과 — 체온 정상 · 혈압 이상 없음 · 산소포화도 정상", "외관: 피로와 탈수 징후, 뚜렷한 감염 징후 없음", "다만 기침과 불분명한 접촉 이력 때문에 완전히 안심할 수는 없다."], "choices": ["정식 수용", "격리 후 관찰", "수용 거부"], "results": ["방문자: 정말... 받아주시는 겁니까? 감사합니다.", "방문자: 격리요? 저는 정말 괜찮다니까요.\n정상인: 확인이 끝날 때까지 기다려 주십시오.", "방문자: ...알겠습니다. 다른 곳을 찾아보겠습니다."]},
+	{"img": "res://assets/base/base-bg-empty.png", "title": "관리자의 책임", "lines": ["정상인: ...오늘도 쉽지 않겠군.", "(전등이 깜빡인다. 낯선 두통이 밀려온다.)"]},
+	{"img": "res://assets/prologue/memory.png", "title": "기억의 파편", "lines": ["여성의 목소리: 정상인 씨!", "정상인: ...방금 그건?", "정상인: 대체... 누구였지?"]},
+]
+
+func _play_prologue() -> void:
+	prologue_idx = 0
+	prologue_layer = Control.new()
+	prologue_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	prologue_layer.z_index = 200
+	add_child(prologue_layer)
+	_show_prologue_slide()
+
+func _prologue_fade(mid: Callable) -> void:
+	var fade := ColorRect.new()
+	fade.color = Color(0, 0, 0, 0)
+	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fade.z_index = 100
+	prologue_layer.add_child(fade)
+	var tw := create_tween()
+	tw.tween_property(fade, "color:a", 1.0, 0.35)
+	tw.tween_callback(mid)
+	tw.tween_property(fade, "color:a", 0.0, 0.4)
+	tw.tween_callback(fade.queue_free)
+
+func _show_prologue_slide() -> void:
+	for child in prologue_layer.get_children():
+		child.queue_free()
+	if prologue_idx >= PROLOGUE_SLIDES.size():
+		prologue_layer.queue_free()
+		prologue_layer = null
+		_on_start_pressed()
+		return
+	var slide: Dictionary = PROLOGUE_SLIDES[prologue_idx]
+	var bg2 := TextureRect.new()
+	bg2.texture = load(slide["img"])
+	bg2.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg2.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg2.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	prologue_layer.add_child(bg2)
+	var bar := PanelContainer.new()
+	bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	bar.offset_left = 20
+	bar.offset_right = -20
+	bar.offset_top = -220
+	bar.offset_bottom = -16
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.03, 0.08, 0.09, 0.92)
+	st.border_color = Color(0.24, 0.78, 0.72)
+	st.set_border_width_all(2)
+	st.set_corner_radius_all(10)
+	st.content_margin_left = 36
+	st.content_margin_right = 36
+	st.content_margin_top = 24
+	st.content_margin_bottom = 24
+	bar.add_theme_stylebox_override("panel", st)
+	prologue_layer.add_child(bar)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	bar.add_child(vb)
+	var title := Label.new()
+	title.text = slide["title"]
+	title.add_theme_font_override("font", menu_font)
+	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_color_override("font_color", Color(0.63, 0.96, 0.92))
+	vb.add_child(title)
+	var line_idx := [0]
+	var body := Label.new()
+	body.text = slide["lines"][0]
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_theme_font_override("font", settings_small_font)
+	body.add_theme_font_size_override("font_size", 26)
+	body.add_theme_color_override("font_color", Color(0.92, 0.97, 0.95))
+	vb.add_child(body)
+	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 12)
+	vb.add_child(btn_row)
+	var next_btn := _cont_chip_button("다음 ▶")
+	next_btn.custom_minimum_size = Vector2(160, 48)
+	next_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn_row.add_child(next_btn)
+	next_btn.pressed.connect(func():
+		line_idx[0] += 1
+		if line_idx[0] < slide["lines"].size():
+			body.text = slide["lines"][line_idx[0]]
+		elif slide.has("choices") and not body.has_meta("chosen"):
+			next_btn.visible = false
+			for i in slide["choices"].size():
+				var cb := _cont_chip_button(slide["choices"][i])
+				cb.custom_minimum_size = Vector2(200, 48)
+				cb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+				var ci := i
+				cb.pressed.connect(func():
+					body.set_meta("chosen", true)
+					body.text = slide["results"][ci]
+					for c in btn_row.get_children():
+						if c != next_btn:
+							c.queue_free()
+					next_btn.visible = true)
+				btn_row.add_child(cb)
+		else:
+			prologue_idx += 1
+			_prologue_fade(_show_prologue_slide))
+	var skip := _cont_chip_button("프롤로그 건너뛰기")
+	skip.position = Vector2(1300, 24)
+	skip.custom_minimum_size = Vector2(240, 48)
+	skip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	skip.pressed.connect(func():
+		prologue_layer.queue_free()
+		prologue_layer = null
+		_on_start_pressed())
+	prologue_layer.add_child(skip)
