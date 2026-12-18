@@ -1077,13 +1077,12 @@ func _generate_event(id: String) -> void:
 					{"label": "%s만 퇴출한다" % b.name, "action": "expel", "uid": b.uid}]}
 		"training":
 			var counts := {"의사": doctor_count(), "간호사": nurse_count(), "기술자": tech_count(), "요리사": cook_count(), "농부": farmer_count()}
-			var want := ""
 			var want_n := 999
 			for j in counts:
-				if int(counts[j]) < want_n:
-					want_n = int(counts[j])
-					want = j
-			var cands: Array = accepted.filter(func(v): return String(v.get("job", "")) != want and not in_training(v) and not v.get("manifested", false))
+				want_n = mini(want_n, int(counts[j]))
+			var scarcest: Array = counts.keys().filter(func(j): return int(counts[j]) == want_n)
+			var want: String = String(pick(scarcest))
+			var cands: Array = accepted.filter(func(v): return String(v.get("job", "")) != want and not in_training(v) and not v.get("manifested", false) and not v.get("hungry", false))
 			if cands.is_empty():
 				next_event_day = day + 1
 				return
@@ -1112,8 +1111,8 @@ func _generate_event(id: String) -> void:
 			pending_event = {"id": id, "title": "사건 — 상한 보급품",
 				"body": "어제 비가 온 뒤 보관 중이던 %s 일부가 상한 것이 발견됐습니다.\n어떻게 하시겠습니까?" % res_name,
 				"choices": [
-					{"label": "의료물품을 써서 골라낸다", "action": "spoil_sort", "res": res},
-					{"label": "전부 버린다", "action": "spoil_dump", "res": res}]}
+					{"label": "의료물품 1 써서 골라낸다 (%s -2)" % res_name, "action": "spoil_sort", "res": res},
+					{"label": "전부 버린다 (%s -5)" % res_name, "action": "spoil_dump", "res": res}]}
 		"sneaked":
 			var v: Dictionary = pick(accepted)
 			if not v.infected and rng.randf() < 0.3:
@@ -1135,12 +1134,13 @@ func _generate_event(id: String) -> void:
 						{"label": "거절한다", "action": "none"}]}
 			else:
 				var jobs: Array = ["의사", "간호사", "기술자", "요리사", "농부", "일반 노동자"]
-				var give_job: String = String(pick(jobs))
+				var out_v: Dictionary = pick(accepted)
+				var give_job: String = String(out_v.get("job", "일반 노동자"))
 				var get_job: String = String(pick(jobs.filter(func(j): return j != give_job)))
 				pending_event = {"id": id, "title": "사건 — %s 관리인" % city,
-					"body": "%s에서 온 관리인이 인력 교환을 요구합니다.\n우리 %s 한 명을 보내면 그쪽 %s 한 명을 보내주겠다고 합니다." % [city, give_job, get_job],
+					"body": "%s에서 온 관리인이 인력 교환을 요구합니다.\n우리 %s(%s)을(를) 보내면 그쪽 %s 한 명을 보내주겠다고 합니다." % [city, out_v.name, give_job, get_job],
 					"choices": [
-						{"label": "교환한다 (%s → %s)" % [give_job, get_job], "action": "trade_person", "give": give_job, "get": get_job},
+						{"label": "교환한다 (%s → %s)" % [out_v.name, get_job], "action": "trade_person", "give": give_job, "get": get_job, "uid": out_v.uid},
 						{"label": "거절한다", "action": "none"}]}
 
 func apply_event_choice(idx: int) -> String:
@@ -1188,13 +1188,19 @@ func apply_event_choice(idx: int) -> String:
 				result = "검문소로 안내했습니다. 오늘 심사 대상에 추가됐습니다."
 		"spoil_sort":
 			var res: String = String(c.get("res", "food"))
-			med_supplies = maxi(0, med_supplies - 1)
-			_add_resource(res, -2)
-			result = "의료물품을 써서 쓸 수 있는 것만 골라냈습니다."
+			var res_name: String = {"food": "식량", "ingredients": "식재료", "med_supplies": "의료물품"}[res]
+			if med_supplies <= 0:
+				_add_resource(res, -5)
+				result = "의료물품이 없어 골라내지 못하고 상한 %s을(를) 전부 버렸습니다. (%s -5)" % [res_name, res_name]
+			else:
+				med_supplies -= 1
+				_add_resource(res, -2)
+				result = "의료물품 1을 써서 쓸 수 있는 것만 골라냈습니다. (%s -2)" % res_name
 		"spoil_dump":
 			var res: String = String(c.get("res", "food"))
+			var res_name: String = {"food": "식량", "ingredients": "식재료", "med_supplies": "의료물품"}[res]
 			_add_resource(res, -5)
-			result = "상한 보급품을 전부 버렸습니다."
+			result = "상한 %s을(를) 전부 버렸습니다. (%s -5)" % [res_name, res_name]
 		"trade_res":
 			if food >= 5:
 				food -= 5
@@ -1205,11 +1211,10 @@ func apply_event_choice(idx: int) -> String:
 		"trade_person":
 			var give_job: String = String(c.get("give", ""))
 			var get_job: String = String(c.get("get", ""))
-			var cands: Array = accepted.filter(func(v): return String(v.get("job", "")) == give_job)
-			if cands.is_empty():
+			var out_v := _resident_by_uid(int(c.get("uid", -1)))
+			if out_v.is_empty():
 				result = "보낼 %s이(가) 없어 교환하지 못했습니다." % give_job
 			else:
-				var out_v: Dictionary = cands[0]
 				expel_resident(out_v)
 				var in_v := create_visitor()
 				in_v.job = get_job

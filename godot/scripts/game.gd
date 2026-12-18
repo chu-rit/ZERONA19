@@ -593,6 +593,10 @@ func _ready() -> void:
 	_load_visitor()
 	_announce_day()
 	_show_opening()
+	# 이어하기/불러오기로 들어온 경우에도 그날 아침 사건 팝업을 다시 띄운다
+	# (안 띄우면 pending_event가 남아 이후 사건이 영영 발생하지 않음)
+	if not first_day_entry:
+		_show_event_popup()
 	_ensure_fade_rect()
 	fade_rect.color = Color(0, 0, 0, 1)
 	if first_day_entry:
