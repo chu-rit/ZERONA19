@@ -1470,7 +1470,7 @@ func _show_prologue_slide() -> void:
 				var cb := _cont_chip_button(slide["choices"][i])
 				cb.custom_minimum_size = Vector2(200, 48)
 				cb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-				var ci := i
+				var ci: int = i
 				cb.pressed.connect(func():
 					body.set_meta("chosen", true)
 					body.text = slide["results"][ci]
