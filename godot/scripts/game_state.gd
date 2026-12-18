@@ -450,7 +450,10 @@ func public_visitor() -> Dictionary:
 	}
 
 func start_new_visitor() -> void:
-	visitor = create_visitor()
+	if not queued_visitors.is_empty():
+		visitor = queued_visitors.pop_front()
+	else:
+		visitor = create_visitor()
 	messages = [{ "role": "system", "content": system_prompt_for(visitor) }]
 	decision_made = false
 	tools_used = []
@@ -500,6 +503,11 @@ var cure_progress := 0.0
 var explore_progress := {"north": 0, "west": 0, "east": 0, "south": 0, "port": 0, "central": 0}
 var explore_last_day := -1
 var explore_pending_visitor := false
+# 랜덤 사건: 3~5일 간격으로 발생, 하루 시작에 팝업으로 선택
+var next_event_day := 4
+var pending_event: Dictionary = {}
+var prev_weather := "clear"
+var queued_visitors: Array = []
 # 정보 공개 순서 — 개발률 30/60/90% 도달 때마다 하나씩, 게임마다 셔플
 var cure_reveal_order: Array = ["transmission", "incubationDays", "testLimit"]
 
@@ -820,6 +828,7 @@ var last_day_report := ""
 func start_next_day() -> void:
 	day += 1
 	day_report = []
+	prev_weather = weather
 	weather = "rain" if (force_rain_next or randf() < 0.35) and not force_clear_next else "clear"
 	force_rain_next = false
 	force_clear_next = false
@@ -990,6 +999,7 @@ func start_next_day() -> void:
 		visitors_total += 1
 		explore_pending_visitor = false
 	start_new_visitor()
+	_maybe_generate_event()
 	_capture_snapshot()
 	save_slot(1) # 슬롯1 = 자동 저장, 매일 시작 시 덮어씀
 	var d_food: int = food - prev_food
@@ -1006,6 +1016,221 @@ func start_next_day() -> void:
 	if d_cure > 0.05:
 		parts.append("치료제 +" + ("%.1f" % d_cure) + "%")
 	last_day_report = " ".join(parts) if not parts.is_empty() else "변동 없음"
+
+# ===== 랜덤 사건 (3~5일 간격) =====
+# 발생·결과는 시스템이 정한다. 수치는 임시값 — 사용자 확정 전 조정 대상.
+const BAD_PERSONALITIES := ["경계심이 많음", "급하고 불안함"]
+
+func _resident_by_uid(uid: int) -> Dictionary:
+	for v in accepted:
+		if int(v.get("uid", -1)) == uid:
+			return v
+	return {}
+
+func _maybe_generate_event() -> void:
+	if not pending_event.is_empty() or day < next_event_day or day <= 1:
+		return
+	var pool: Array = []
+	if tech_count() < bunker_level + 1 and accepted.size() < resident_capacity():
+		pool.append("hole")
+	var bad: Array = accepted.filter(func(v): return String(v.get("personality", "")) in BAD_PERSONALITIES)
+	if bad.size() >= 2:
+		pool.append("fight")
+	if training_free_slot() > 0 and accepted.size() > 0:
+		pool.append("training")
+	if accepted.size() > 0:
+		pool.append("acquaintance")
+		pool.append("sneaked")
+		pool.append("manager")
+	if prev_weather == "rain" and (food > 0 or ingredients > 0 or med_supplies > 0):
+		pool.append("spoiled")
+	if pool.is_empty():
+		next_event_day = day + 1
+		return
+	_generate_event(String(pick(pool)))
+
+func _generate_event(id: String) -> void:
+	match id:
+		"hole":
+			var person := create_visitor()
+			person.infected = rng.randf() < 0.5
+			person.infected_days = 0
+			person.incubation_total = roll_incubation() if person.infected else 0
+			person.symptoms = []
+			accepted.append(person)
+			pending_event = {"id": id, "title": "사건 — 개구멍 침입",
+				"body": "벙커 관리가 허술한 틈에 누군가 개구멍으로 들어왔습니다.\n심사도 받지 않은 %s(%d세, %s 주장)가 숙소에 들어와 있습니다.\n감염 여부는 알 수 없습니다. 어떻게 하시겠습니까?" % [person.name, person.age, person.jobClaim],
+				"choices": [
+					{"label": "그대로 수용한다", "action": "keep", "uid": person.uid},
+					{"label": "격리실로 보낸다", "action": "isolate", "uid": person.uid},
+					{"label": "퇴출한다", "action": "expel", "uid": person.uid}]}
+		"fight":
+			var bad: Array = accepted.filter(func(v): return String(v.get("personality", "")) in BAD_PERSONALITIES)
+			bad.shuffle()
+			var a: Dictionary = bad[0]
+			var b: Dictionary = bad[1]
+			pending_event = {"id": id, "title": "사건 — 주민 싸움",
+				"body": "%s와(과) %s 사이에 큰 싸움이 벌어졌습니다.\n둘 다 같이 일할 수 없다고 말하고 있습니다. 어떻게 하시겠습니까?" % [a.name, b.name],
+				"choices": [
+					{"label": "둘 다 퇴출한다", "action": "expel_both", "uid": a.uid, "uid2": b.uid},
+					{"label": "%s만 퇴출한다" % a.name, "action": "expel", "uid": a.uid},
+					{"label": "%s만 퇴출한다" % b.name, "action": "expel", "uid": b.uid}]}
+		"training":
+			var counts := {"의사": doctor_count(), "간호사": nurse_count(), "기술자": tech_count(), "요리사": cook_count(), "농부": farmer_count()}
+			var want := ""
+			var want_n := 999
+			for j in counts:
+				if int(counts[j]) < want_n:
+					want_n = int(counts[j])
+					want = j
+			var cands: Array = accepted.filter(func(v): return String(v.get("job", "")) != want and not in_training(v) and not v.get("manifested", false))
+			if cands.is_empty():
+				next_event_day = day + 1
+				return
+			var v: Dictionary = pick(cands)
+			pending_event = {"id": id, "title": "사건 — 교육 자원자",
+				"body": "%s(%s)이(가) 찾아와 %s 교육을 받고 싶다고 합니다.\n교육 기간 동안 원래 일은 하지 못합니다. 어떻게 하시겠습니까?" % [v.name, v.job, want],
+				"choices": [
+					{"label": "%s 교육을 시작한다" % want, "action": "train", "uid": v.uid, "job": want},
+					{"label": "거절한다", "action": "none"}]}
+		"acquaintance":
+			var v: Dictionary = pick(accepted)
+			var guest := create_visitor()
+			guest.origin = v.get("origin", "중앙도시")
+			pending_event = {"id": id, "title": "사건 — 출신 도시 지인",
+				"body": "%s이(가) 고향 %s에서 아는 사람이 근처까지 왔다고 말합니다.\n검문소로 안내해 오늘 심사받게 할까요?" % [v.name, guest.origin],
+				"choices": [
+					{"label": "검문소로 안내한다", "action": "queue_visitor", "visitor": guest},
+					{"label": "오지 말라고 전한다", "action": "none"}]}
+		"spoiled":
+			var res_pool: Array = []
+			if food > 0: res_pool.append("food")
+			if ingredients > 0: res_pool.append("ingredients")
+			if med_supplies > 0: res_pool.append("med_supplies")
+			var res: String = String(pick(res_pool))
+			var res_name: String = {"food": "식량", "ingredients": "식재료", "med_supplies": "의료물품"}[res]
+			pending_event = {"id": id, "title": "사건 — 상한 보급품",
+				"body": "어제 비가 온 뒤 보관 중이던 %s 일부가 상한 것이 발견됐습니다.\n어떻게 하시겠습니까?" % res_name,
+				"choices": [
+					{"label": "의료물품을 써서 골라낸다", "action": "spoil_sort", "res": res},
+					{"label": "전부 버린다", "action": "spoil_dump", "res": res}]}
+		"sneaked":
+			var v: Dictionary = pick(accepted)
+			if not v.infected and rng.randf() < 0.3:
+				_infect_resident(v)
+			pending_event = {"id": id, "title": "사건 — 몰래 나갔다 온 주민",
+				"body": "%s이(가) 밤에 몰래 벙커를 나갔다 돌아온 정황이 발견됐습니다.\n밖에서 무엇과 접촉했는지 알 수 없습니다. 어떻게 하시겠습니까?" % v.name,
+				"choices": [
+					{"label": "격리실로 보낸다", "action": "isolate", "uid": v.uid},
+					{"label": "그대로 둔다", "action": "keep", "uid": v.uid},
+					{"label": "퇴출한다", "action": "expel", "uid": v.uid}]}
+		"manager":
+			var cities: Array = CITIES.filter(func(c): return c != "중앙도시")
+			var city: String = String(pick(cities))
+			if rng.randf() < 0.5:
+				pending_event = {"id": id, "title": "사건 — %s 관리인" % city,
+					"body": "%s에서 온 관리인이 자원 교환을 제안합니다.\n식량 5개를 내주면 의료물품 5개를 주겠다고 합니다." % city,
+					"choices": [
+						{"label": "교환한다 (식량 -5, 의료물품 +5)", "action": "trade_res"},
+						{"label": "거절한다", "action": "none"}]}
+			else:
+				var jobs: Array = ["의사", "간호사", "기술자", "요리사", "농부", "일반 노동자"]
+				var give_job: String = String(pick(jobs))
+				var get_job: String = String(pick(jobs.filter(func(j): return j != give_job)))
+				pending_event = {"id": id, "title": "사건 — %s 관리인" % city,
+					"body": "%s에서 온 관리인이 인력 교환을 요구합니다.\n우리 %s 한 명을 보내면 그쪽 %s 한 명을 보내주겠다고 합니다." % [city, give_job, get_job],
+					"choices": [
+						{"label": "교환한다 (%s → %s)" % [give_job, get_job], "action": "trade_person", "give": give_job, "get": get_job},
+						{"label": "거절한다", "action": "none"}]}
+
+func apply_event_choice(idx: int) -> String:
+	if pending_event.is_empty():
+		return ""
+	var choices: Array = pending_event.get("choices", [])
+	if idx < 0 or idx >= choices.size():
+		return ""
+	var c: Dictionary = choices[idx]
+	var action: String = String(c.get("action", "none"))
+	var result := ""
+	match action:
+		"keep":
+			result = "그대로 두기로 했습니다."
+		"isolate":
+			var v := _resident_by_uid(int(c.get("uid", -1)))
+			if not v.is_empty() and isolate_resident(v):
+				result = "%s을(를) 격리실로 보냈습니다." % v.name
+			else:
+				result = "격리실에 빈자리가 없어 격리하지 못했습니다."
+		"expel":
+			var v := _resident_by_uid(int(c.get("uid", -1)))
+			if not v.is_empty():
+				expel_resident(v)
+				result = "%s을(를) 퇴출했습니다." % v.name
+		"expel_both":
+			var names: Array = []
+			for key in ["uid", "uid2"]:
+				var v := _resident_by_uid(int(c.get(key, -1)))
+				if not v.is_empty():
+					names.append(v.name)
+					expel_resident(v)
+			result = "%s을(를) 퇴출했습니다." % ", ".join(names)
+		"train":
+			var v := _resident_by_uid(int(c.get("uid", -1)))
+			if not v.is_empty() and start_training(v, String(c.get("job", ""))):
+				result = "%s의 %s 교육을 시작했습니다." % [v.name, String(c.get("job", ""))]
+			else:
+				result = "교육을 시작하지 못했습니다."
+		"queue_visitor":
+			var guest: Dictionary = c.get("visitor", {})
+			if not guest.is_empty():
+				queued_visitors.append(guest)
+				visitors_total += 1
+				result = "검문소로 안내했습니다. 오늘 심사 대상에 추가됐습니다."
+		"spoil_sort":
+			var res: String = String(c.get("res", "food"))
+			med_supplies = maxi(0, med_supplies - 1)
+			_add_resource(res, -2)
+			result = "의료물품을 써서 쓸 수 있는 것만 골라냈습니다."
+		"spoil_dump":
+			var res: String = String(c.get("res", "food"))
+			_add_resource(res, -5)
+			result = "상한 보급품을 전부 버렸습니다."
+		"trade_res":
+			if food >= 5:
+				food -= 5
+				med_supplies += 5
+				result = "식량 5개를 내주고 의료물품 5개를 받았습니다."
+			else:
+				result = "식량이 부족해 교환하지 못했습니다."
+		"trade_person":
+			var give_job: String = String(c.get("give", ""))
+			var get_job: String = String(c.get("get", ""))
+			var cands: Array = accepted.filter(func(v): return String(v.get("job", "")) == give_job)
+			if cands.is_empty():
+				result = "보낼 %s이(가) 없어 교환하지 못했습니다." % give_job
+			else:
+				var out_v: Dictionary = cands[0]
+				expel_resident(out_v)
+				var in_v := create_visitor()
+				in_v.job = get_job
+				in_v.jobClaim = get_job
+				in_v.infected = false
+				in_v.infected_days = 0
+				in_v.incubation_total = 0
+				in_v.symptoms = []
+				accepted.append(in_v)
+				result = "%s(%s)을(를) 보내고 %s(%s)을(를) 받았습니다." % [out_v.name, give_job, in_v.name, get_job]
+		_:
+			result = "아무 일도 하지 않기로 했습니다."
+	pending_event = {}
+	next_event_day = day + rng.randi_range(3, 5)
+	return result
+
+func _add_resource(res: String, delta: int) -> void:
+	match res:
+		"food": food = maxi(0, food + delta)
+		"ingredients": ingredients = maxi(0, ingredients + delta)
+		"med_supplies": med_supplies = maxi(0, med_supplies + delta)
 
 func complete_visitor() -> bool:
 	visitors_done += 1
@@ -1047,6 +1272,10 @@ func start_new_game() -> void:
 	explore_progress = {"north": 0, "west": 0, "east": 0, "south": 0, "port": 0, "central": 0}
 	explore_last_day = -1
 	explore_pending_visitor = false
+	next_event_day = 4
+	pending_event = {}
+	prev_weather = "clear"
+	queued_visitors = []
 	start_next_day()
 	# 새 게임으로 1일차에 진입함 — 게임 씬이 입장 연출을 한 번만 재생하도록 소비한다
 	fresh_start = true
@@ -1097,6 +1326,7 @@ func _make_save_data() -> Dictionary:
 		"explore_progress": explore_progress.duplicate(),
 		"explore_last_day": explore_last_day,
 		"explore_pending_visitor": explore_pending_visitor,
+		"next_event_day": next_event_day, "pending_event": pending_event.duplicate(true), "prev_weather": prev_weather,
 		"accepted": res_list, "quarantined": quar_list,
 		"visitor": _resident_to_save(visitor) if not visitor.is_empty() else {},
 		"starved_today": starved_today,
@@ -1179,6 +1409,9 @@ func load_slot(n: int) -> bool:
 		explore_progress[cid] = int(saved_explore.get(cid, 0))
 	explore_last_day = int(data.get("explore_last_day", -1))
 	explore_pending_visitor = bool(data.get("explore_pending_visitor", false))
+	next_event_day = int(data.get("next_event_day", day + 3))
+	pending_event = data.get("pending_event", {})
+	prev_weather = data.get("prev_weather", "clear")
 	accepted = data.accepted
 	quarantined = data.quarantined
 	# contacts는 uid로 저장되어 있음 — 같은 배열 안의 주민 객체로 다시 연결

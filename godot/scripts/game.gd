@@ -2344,6 +2344,85 @@ func _show_outbreak_popup() -> void:
 	_refresh_outbreak_popup()
 	outbreak_popup.visible = true
 
+# ===== 랜덤 사건 팝업 =====
+var event_popup: PanelContainer = null
+var event_title_label: Label = null
+var event_body_label: Label = null
+var event_choices_box: VBoxContainer = null
+var event_choice_done := false
+
+func _build_event_popup() -> void:
+	event_popup = PanelContainer.new()
+	event_popup.position = Vector2(330, 70)
+	event_popup.size = Vector2(940, 760)
+	event_popup.visible = false
+	event_popup.z_index = Z_POPUP_TOP
+	event_popup.add_theme_stylebox_override("panel", _pixel_style(Color(0.08, 0.1, 0.1, 0.97), C_BORDER))
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	event_popup.add_child(vb)
+	event_title_label = _title_bar(vb, "사건", Callable(), C_AMBER)
+	var img := TextureRect.new()
+	img.texture = load("res://assets/events/event-bunker.webp")
+	img.custom_minimum_size = Vector2(0, 340)
+	img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	vb.add_child(img)
+	event_body_label = Label.new()
+	event_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	event_body_label.add_theme_font_override("font", font_regular)
+	event_body_label.add_theme_font_size_override("font_size", FONT_LG)
+	event_body_label.add_theme_color_override("font_color", C_TEXT_SOFT)
+	vb.add_child(event_body_label)
+	event_choices_box = VBoxContainer.new()
+	event_choices_box.add_theme_constant_override("separation", 8)
+	vb.add_child(event_choices_box)
+	add_child(event_popup)
+
+func _show_event_popup() -> void:
+	if GameState.pending_event.is_empty():
+		return
+	if event_popup == null:
+		_build_event_popup()
+	event_choice_done = false
+	event_title_label.text = String(GameState.pending_event.get("title", "사건"))
+	event_body_label.text = String(GameState.pending_event.get("body", ""))
+	for child in event_choices_box.get_children():
+		event_choices_box.remove_child(child)
+		child.queue_free()
+	var choices: Array = GameState.pending_event.get("choices", [])
+	for i in range(choices.size()):
+		var ci: int = i
+		var c: Dictionary = choices[i]
+		var btn := _make_chip_button(String(c.get("label", "선택")))
+		btn.custom_minimum_size = Vector2(0, 52)
+		btn.add_theme_font_size_override("font_size", FONT_LG)
+		btn.pressed.connect(func(): _on_event_choice(ci))
+		event_choices_box.add_child(btn)
+	event_popup.visible = true
+	move_child(event_popup, get_child_count() - 1)
+
+func _on_event_choice(idx: int) -> void:
+	if event_choice_done:
+		return
+	event_choice_done = true
+	var result: String = GameState.apply_event_choice(idx)
+	event_body_label.text = result
+	for child in event_choices_box.get_children():
+		event_choices_box.remove_child(child)
+		child.queue_free()
+	var ok := _make_chip_button("확인")
+	ok.custom_minimum_size = Vector2(0, 52)
+	ok.add_theme_font_size_override("font_size", FONT_LG)
+	ok.pressed.connect(func():
+		event_popup.visible = false
+		_refresh_day()
+	)
+	event_choices_box.add_child(ok)
+	_refresh_day()
+	_add_system_log(result, C_AMBER, false)
+
+
 func _portrait_with_symptoms(base_path: String, symptoms: Array) -> String:
 	var suffix := ""
 	if "fever" in symptoms:
@@ -3119,6 +3198,7 @@ func _play_day_transition(first_day: bool = false) -> void:
 		_announce_day()
 		if GameState.newly_manifested.size() > 0:
 			_show_outbreak_popup()
+		_show_event_popup()
 		_show_opening()
 
 	# 6) 검은 화면이 서서히 걷히며 게임 화면으로 전환된다
