@@ -3580,7 +3580,7 @@ func _process(delta: float) -> void:
 			_shot_taken = true
 			var img := get_viewport().get_texture().get_image()
 			img.save_png("C:/Work/ZERONA19/shot-game.png")
-			if "--keepopen" not in OS.get_cmdline_args():
+			if "--quit" in OS.get_cmdline_args():
 				get_tree().quit()
 
 func _on_save_menu() -> void:

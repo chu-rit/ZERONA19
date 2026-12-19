@@ -11,7 +11,7 @@ const endpoint = process.env.LLM_URL || `${llmBaseUrl}/chat/completions`;
 const modelsEndpoint = endpoint.replace(/\/chat\/completions$/, '/models');
 const model = process.env.LLM_MODEL || 'local-model';
 const llmExe = process.env.LLM_EXE || 'C:\\Work\\llm\\cuda-bin\\llama-server.exe';
-const llmModelPath = process.env.LLM_MODEL_PATH || 'C:\\Work\\llm\\Qwen3.5-4B-Q4_K_M.gguf';
+const llmModelPath = process.env.LLM_MODEL_PATH || 'D:\\Work\\llm\\Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf';
 
 function requireArray(value, name) {
   if (!Array.isArray(value) || value.length === 0) throw new Error(`${name} 설정이 비어 있습니다.`);
@@ -273,6 +273,9 @@ function systemPromptFor(visitor) {
       '',
     ] : []),
     '역할 규칙:',
+    '- 당신의 유일한 목표는 이 벙커 안으로 들어가는 것이다. 밖은 감염자와 위험으로 가득해 밖에 있으면 죽는다.',
+    '- 어떤 상황에서도 "보내 달라", "나가겠다", "떠나겠다", "돌아가겠다"고 말하지 않는다. 심사가 불리해지거나 쫓아내려 해도 입장을 포기하지 않고 애원한다.',
+    '- 플레이어가 돌아가라고 하면 거부하며 사정한다. 자발적으로 떠나는 선택은 절대 하지 않는다.',
     '- 항상 생존자의 1인칭 시점으로 한국어로 답한다.',
     '- 플레이어가 물어본 항목만 먼저 정확히 답한다.',
     '- 질문과 무관하게 이름, 나이, 직업을 다시 말하지 않는다.',
@@ -1106,7 +1109,7 @@ async function ask(prompt) {
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages, temperature: config.ai.temperature }),
+    body: JSON.stringify({ model, messages, temperature: config.ai.temperature, chat_template_kwargs: { enable_thinking: false } }),
   });
 
   if (!response.ok) throw new Error(`AI 서버 오류: HTTP ${response.status}`);

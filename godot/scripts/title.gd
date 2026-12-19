@@ -2,11 +2,8 @@ extends Control
 
 const RAIN_FRAMES := 12
 const FRAME_TIME := 0.09
-const DOOR_FRAMES := 8
-const DOOR_STEP_TIME := 0.18
-const DOOR_TO_GAME_DELAY := 2.0
 
-const MENU_ITEMS: Array[String] = ["새 게임", "이어하기", "설정", "종료"]
+const MENU_ITEMS: Array[String] = ["새 게임", "이어하기", "갤러리", "설정", "종료"]
 const MENU_TOP: float = 612.0
 const MENU_WIDTH: float = 276.0
 const MENU_ROW_HEIGHT: float = 62.0
@@ -47,18 +44,15 @@ var cont_panel: PanelContainer
 var cont_backdrop: ColorRect
 var cont_list: VBoxContainer
 var diff_pending := false
+var intro_tween: Tween
 
 var rain_frames: Array[Texture2D] = []
-var door_frames: Array[Texture2D] = []
 var frame_index := 0
 var frame_timer := 0.0
-var playing_door := false
-var door_index := 0
-var door_timer := 0.0
 var glitch_timer := -1.0
 
 var rain_player: AudioStreamPlayer
-var door_player: AudioStreamPlayer
+var glitch_shader_shared: Shader
 var thunder_players: Array[AudioStreamPlayer] = []
 var thunder_streams: Array[AudioStream] = []
 var last_thunder := -1
@@ -78,8 +72,6 @@ func _ready() -> void:
 	# 섬광 프레임: 13=약함, 14=강함
 	rain_frames.append(load("res://assets/title/title-frame-13.webp"))
 	rain_frames.append(load("res://assets/title/title-frame-14.webp"))
-	for i in range(1, DOOR_FRAMES + 1):
-		door_frames.append(load("res://assets/title/door-frame-%d.webp" % i))
 
 	bg = TextureRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -214,6 +206,7 @@ void fragment() {
 	COLOR = c;
 }
 """
+	glitch_shader_shared = glitch_shader
 	var glitch_mat := ShaderMaterial.new()
 	glitch_mat.shader = glitch_shader
 	glitch_rect.material = glitch_mat
@@ -228,10 +221,6 @@ void fragment() {
 		rain_player.stream.loop = true
 	rain_player.play()
 
-	door_player = AudioStreamPlayer.new()
-	door_player.stream = load("res://assets/audio/door-open.mp3")
-	door_player.volume_db = _door_db()
-	add_child(door_player)
 	if not OS.has_feature("web"):
 		_apply_fullscreen()
 
@@ -248,7 +237,8 @@ void fragment() {
 	fade.color = Color(0, 0, 0, 1)
 	logo.visible = false
 	menu_root.visible = false
-	var intro := create_tween()
+	intro_tween = create_tween()
+	var intro := intro_tween
 	intro.tween_property(fade, "color:a", 0.0, 2.5).from(1.0)
 	intro.tween_callback(func(): logo.visible = true; logo.modulate.a = 0.0)
 	intro.tween_property(logo, "modulate:a", 1.0, 1.2)
@@ -260,8 +250,42 @@ var _shot_elapsed := 0.0
 var _shot_taken := false
 var _settings_tested := false
 
+var _prologue_test_started := false
+var _p_test_jump := 0
+var _p_adv_last := 0.0
+
 func _screenshot_check(delta: float) -> void:
-	if "--shot" not in OS.get_cmdline_args() or "--autostart" in OS.get_cmdline_args():
+	# 프롤로그 테스트: 바로 프롤로그 진입 + 선택적 비트 점프/자동 진행
+	if "--testprologue" in OS.get_cmdline_args():
+		if prologue_layer == null and not _prologue_test_started:
+			_prologue_test_started = true
+			for arg in OS.get_cmdline_args():
+				if arg.begins_with("--pbeat="):
+					_p_test_jump = int(arg.split("=")[1])
+			_play_prologue()
+			if _p_test_jump > 0:
+				p_idx = _p_test_jump
+				# 점프한 위치 이전의 배경/초상화 비트를 소급 적용 — 안 하면 배경이 투명한 채로 시작함
+				for i in range(_p_test_jump - 1, -1, -1):
+					if p_beats[i].has("img"):
+						p_bg.texture = load(p_beats[i]["img"])
+						break
+				for i in range(_p_test_jump - 1, -1, -1):
+					if p_beats[i].has("portrait"):
+						p_portrait.modulate.a = 1.0
+						break
+					if p_beats[i].has("portrait_off"):
+						break
+		elif prologue_layer != null and "--padv" in OS.get_cmdline_args() and _shot_elapsed - _p_adv_last > 1.1:
+			_p_adv_last = _shot_elapsed
+			if p_choice_open:
+				if p_choice_row.get_child_count() > 0:
+					(p_choice_row.get_child(0) as Button).pressed.emit()
+			elif p_typing:
+				_p_complete_line()
+			else:
+				_p_input()
+	if "--shot" not in OS.get_cmdline_args():
 		return
 	if "--testsettings" in OS.get_cmdline_args() and _shot_elapsed > 5.5 and not _settings_tested:
 		_settings_tested = true
@@ -272,11 +296,15 @@ func _screenshot_check(delta: float) -> void:
 	if "--testcont" in OS.get_cmdline_args() and _shot_elapsed > 5.5 and not _settings_tested:
 		_settings_tested = true
 		_open_continue()
+	if "--testgallery" in OS.get_cmdline_args() and _shot_elapsed > 5.5 and not _settings_tested:
+		_settings_tested = true
+		_open_gallery()
 	if _shot_elapsed > 6.5 and not _shot_taken:
 		_shot_taken = true
 		var img := get_viewport().get_texture().get_image()
 		img.save_png("C:/Work/ZERONA19/shot-title.png")
-		if "--keepopen" not in OS.get_cmdline_args():
+		# 캡처 후에도 창은 유지 — 자동화 종료가 필요하면 --quit 사용
+		if "--quit" in OS.get_cmdline_args():
 			get_tree().quit()
 
 var _autostart_done := false
@@ -290,23 +318,11 @@ func _process(delta: float) -> void:
 			marker.modulate.a = pulse
 	if "--autostart" in OS.get_cmdline_args() and not _autostart_done and _shot_elapsed > 1.0:
 		_autostart_done = true
+		diff_pending = true
 		_on_start_pressed()
 	# 테스트용 자동 난이도 선택 — autostart 후 난이도 패널에서 멈추지 않게
 	if "--autostart" in OS.get_cmdline_args() and diff_panel != null and diff_panel.visible:
 		_on_difficulty_picked(1)
-	if playing_door:
-		door_timer += delta
-		var step := int(door_timer / DOOR_STEP_TIME) + 1
-		if step != door_index and step <= DOOR_FRAMES:
-			door_index = step
-			bg.texture = door_frames[step - 1]
-		if door_timer > DOOR_TO_GAME_DELAY:
-			if diff_pending:
-				if diff_panel == null or not diff_panel.visible:
-					_open_difficulty()
-			else:
-				get_tree().change_scene_to_file("res://scenes/game.tscn")
-		return
 
 	frame_timer += delta
 	if frame_timer >= FRAME_TIME:
@@ -323,14 +339,12 @@ func _process(delta: float) -> void:
 			glitch_timer = -1.0
 			glitch_rect.visible = false
 			(glitch_rect.material as ShaderMaterial).set_shader_parameter("progress", 0.0)
-			playing_door = true
-			door_timer = 0.0
-			door_index = 0
 			logo.visible = false
+			if diff_pending:
+				_open_difficulty()
+			else:
+				get_tree().change_scene_to_file("res://scenes/game.tscn")
 			menu_root.visible = false
-			if is_instance_valid(door_player):
-				door_player.volume_db = _door_db()
-				door_player.play()
 		return
 
 	# 폭풍 스케줄
@@ -405,9 +419,6 @@ func _play_thunder(delay: float, distant: bool) -> void:
 
 func _bgm_db() -> float:
 	return linear_to_db(GameState.bgm_volume * 0.35) if GameState.bgm_volume > 0.0 else -80.0
-
-func _door_db() -> float:
-	return linear_to_db(0.95 * GameState.sfx_volume) if GameState.sfx_volume > 0.0 else -80.0
 
 const LEVEL_STEPS := 10
 
@@ -770,7 +781,7 @@ func _marker_x(side: int) -> float:
 	return MENU_WIDTH - CHEV_MARGIN - CHEV_WIDTH
 
 func _menu_input_allowed() -> bool:
-	return menu_root != null and menu_root.visible and not playing_door and glitch_timer < 0.0 and (settings_panel == null or not settings_panel.visible) and (diff_panel == null or not diff_panel.visible)
+	return menu_root != null and menu_root.visible and glitch_timer < 0.0 and (settings_panel == null or not settings_panel.visible) and (diff_panel == null or not diff_panel.visible) and (gallery_panel == null or not gallery_panel.visible)
 
 func _refresh_menu() -> void:
 	for i in range(menu_buttons.size()):
@@ -819,7 +830,7 @@ func _on_row_hover(index: int) -> void:
 		_set_selected(index)
 
 func _on_row_pressed(index: int) -> void:
-	if playing_door or glitch_timer >= 0.0:
+	if glitch_timer >= 0.0:
 		return
 	_set_selected(index)
 	_activate(index)
@@ -831,6 +842,88 @@ const DIFF_DESC := {
 	4: ["극한의 스크리닝", "기한 80일\n검사 위음성 존재\n감염률 40~65% · 전파율 60%\n시작 자원 부족"],
 	5: ["생존을 장담할 수 없음", "기한 100일\n검사 위음성 존재\n감염률 45~70% · 전파율 70%\n격리 확장 비쌈 · 최소한의 자원"],
 }
+
+# ===== 갤러리: 이벤트 다시보기 =====
+const GALLERY_ENTRIES := [
+	{"id": "prologue", "title": "튜토리얼 — 살아남은 자들의 문", "desc": "게임의 시작. 벙커에 찾아온 첫 번째 방문자."},
+]
+var gallery_panel: Panel = null
+var gallery_backdrop: ColorRect = null
+
+func _open_gallery() -> void:
+	if gallery_panel == null:
+		gallery_backdrop = ColorRect.new()
+		gallery_backdrop.color = Color(0.012, 0.02, 0.016, 0.96)
+		gallery_backdrop.position = Vector2.ZERO
+		gallery_backdrop.size = Vector2(1600, 900)
+		gallery_backdrop.z_index = 44
+		gallery_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+		add_child(gallery_backdrop)
+
+		gallery_panel = Panel.new()
+		gallery_panel.position = Vector2.ZERO
+		gallery_panel.size = Vector2(1600, 900)
+		gallery_panel.z_index = 45
+		gallery_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		gallery_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+
+		var head := Label.new()
+		head.text = "갤러리"
+		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		head.position = Vector2(0, 42)
+		head.size = Vector2(1600, 44)
+		head.add_theme_font_override("font", menu_font)
+		head.add_theme_font_size_override("font_size", 34)
+		head.add_theme_color_override("font_color", COL_SET_CREAM)
+		head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		gallery_panel.add_child(head)
+		var sub := Label.new()
+		sub.text = "본 적 있는 이벤트를 다시 볼 수 있습니다   ·   ESC: 돌아가기"
+		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sub.position = Vector2(0, 94)
+		sub.size = Vector2(1600, 24)
+		sub.add_theme_font_override("font", settings_small_font)
+		sub.add_theme_font_size_override("font_size", 15)
+		sub.add_theme_color_override("font_color", COL_SET_NOTE)
+		sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		gallery_panel.add_child(sub)
+
+		var y := 170.0
+		for entry in GALLERY_ENTRIES:
+			var row := _build_gallery_row(entry)
+			row.position = Vector2(500, y)
+			gallery_panel.add_child(row)
+			y += 96.0
+		add_child(gallery_panel)
+	gallery_backdrop.visible = true
+	gallery_panel.visible = true
+
+func _build_gallery_row(entry: Dictionary) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.size = Vector2(600, 80)
+	b.add_theme_stylebox_override("normal", _settings_button_style(Color(0.055, 0.082, 0.068, 0.92), COL_SET_BOX_EDGE))
+	b.add_theme_stylebox_override("hover", _settings_button_style(Color(0.13, 0.19, 0.15, 0.95), COL_SET_CREAM))
+	b.add_theme_stylebox_override("pressed", _settings_button_style(Color(0.13, 0.19, 0.15, 0.95), COL_SET_CREAM))
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.text = "  " + entry["title"] + "
+  " + entry["desc"]
+	b.add_theme_font_override("font", settings_small_font)
+	b.add_theme_font_size_override("font_size", 17)
+	b.add_theme_color_override("font_color", COL_SET_CREAM)
+	b.pressed.connect(_on_gallery_entry.bind(entry["id"]))
+	return b
+
+func _on_gallery_entry(id: String) -> void:
+	_close_gallery()
+	match id:
+		"prologue":
+			_play_prologue(true)
+
+func _close_gallery() -> void:
+	if gallery_panel != null:
+		gallery_panel.visible = false
+		gallery_backdrop.visible = false
 
 func _open_difficulty() -> void:
 	if diff_panel == null:
@@ -983,11 +1076,8 @@ func _on_difficulty_picked(lv: int) -> void:
 	GameState.difficulty = lv
 	GameState.start_new_game()
 	_close_difficulty()
-	if diff_pending:
-		diff_pending = false
-		get_tree().change_scene_to_file("res://scenes/game.tscn")
-	else:
-		_play_prologue()
+	diff_pending = false
+	_play_prologue()
 
 # === 이어하기 화면 (시안: 단말기 프레임 + 제목 바 + 슬롯 카드 + 칩 버튼) ===
 const COL_CONT_ACCENT := Color(0.24, 0.78, 0.72)
@@ -1251,8 +1341,10 @@ func _activate(index: int) -> void:
 		1:
 			_open_continue()
 		2:
-			_open_settings()
+			_open_gallery()
 		3:
+			_open_settings()
+		4:
 			if OS.has_feature("web"):
 				_show_status("웹 빌드에서는 종료할 수 없습니다")
 			else:
@@ -1274,6 +1366,16 @@ func _is_accept(event: InputEvent) -> bool:
 	return event.is_action_pressed("ui_accept") or _key_pressed(event, [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE])
 
 func _unhandled_input(event: InputEvent) -> void:
+	if prologue_layer != null:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+			_p_input()
+			get_viewport().set_input_as_handled()
+		return
+	if gallery_panel != null and gallery_panel.visible:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+			_close_gallery()
+			get_viewport().set_input_as_handled()
+		return
 	if cont_panel != null and cont_panel.visible:
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 			_close_continue()
@@ -1305,7 +1407,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _on_start_pressed() -> void:
-	if playing_door or glitch_timer >= 0.0:
+	if glitch_timer >= 0.0:
 		return
 	glitch_timer = 0.0
 	glitch_rect.visible = true
@@ -1314,110 +1416,177 @@ func _on_start_pressed() -> void:
 func _exit_tree() -> void:
 	if is_instance_valid(rain_player):
 		rain_player.stop()
-	if is_instance_valid(door_player):
-		door_player.stop()
 
 
 # ===== 프롤로그: 살아남은 자들의 문 =====
-var prologue_layer: Control = null
-var prologue_idx := 0
-const PROLOGUE_SLIDES := [
-	{"img": "res://assets/base/base-bg-empty.png", "title": "벙커의 일상", "lines": ["시스템 알림: 외부 출입문 접근 감지.", "방문자: 계십니까...? 안에 사람 있습니까?", "방문자: 제발 문 좀 열어주세요!"]},
-	{"img": "res://assets/ui/checkpoint-bg.png", "title": "첫 번째 방문자", "lines": ["정상인: 거기서 멈추세요. 가까이 오지 마십시오.", "방문자: 제발 부탁입니다. 저 혼자입니다. 며칠 동안 제대로 먹지도 못했습니다.", "정상인: 마지막으로 다른 사람과 함께 있었던 건 언제죠?", "방문자: 사흘 전입니다. 함께 이동하던 사람들이 있었는데... 헤어졌습니다.", "정상인: 몸 상태는 어떻습니까? 열이나 기침은요?", "방문자: 아무 이상 없습니다. 정말입니다. (작게 기침한다)", "방문자: 죄송합니다. 밖에서 먼지를 많이 마셔서 그렇습니다."]},
-	{"img": "res://assets/ui/checkpoint-bg.png", "title": "생존자 심사", "lines": ["검사 결과 — 체온 정상 · 혈압 이상 없음 · 산소포화도 정상", "외관: 피로와 탈수 징후, 뚜렷한 감염 징후 없음", "다만 기침과 불분명한 접촉 이력 때문에 완전히 안심할 수는 없다."], "choices": ["정식 수용", "격리 후 관찰", "수용 거부"], "results": ["방문자: 정말... 받아주시는 겁니까? 감사합니다.", "방문자: 격리요? 저는 정말 괜찮다니까요.\n정상인: 확인이 끝날 때까지 기다려 주십시오.", "방문자: ...알겠습니다. 다른 곳을 찾아보겠습니다."]},
-	{"img": "res://assets/base/base-bg-empty.png", "title": "관리자의 책임", "lines": ["정상인: ...오늘도 쉽지 않겠군.", "(전등이 깜빡인다. 낯선 두통이 밀려온다.)"]},
-	{"img": "res://assets/prologue/memory.png", "title": "기억의 파편", "lines": ["여성의 목소리: 정상인 씨!", "정상인: ...방금 그건?", "정상인: 대체... 누구였지?"]},
+# 비트 단위 연출: sp 화자 / tx 대사 / img 배경 전환 / sfx 효과음 / fx 화면 연출
+const P_COLORS := {
+	"정상인": Color(0.63, 0.96, 0.92),
+	"방문자": Color(0.98, 0.8, 0.52),
+	"시스템": Color(0.95, 0.5, 0.42),
+	"여성의 목소리": Color(0.95, 0.72, 0.9),
+}
+const P_NARRATION := Color(0.62, 0.68, 0.66)
+
+const PROLOGUE := [
+	# SCENE 1 — 벙커의 일상
+	{"img": "res://assets/prologue/control-room.png", "sp": "", "tx": "(낮은 발전기 소리가 울리는 벙커 관리실. 모니터 불빛만이 어둠을 밝힌다.)"},
+	{"sp": "시스템", "tx": "외부 출입문 접근 감지.", "sfx": "alert-beep", "fx": "flash_red"},
+	{"sp": "", "tx": "(감시 화면. 비에 흠뻑 젖은 사람 하나가 벙커 입구 앞에 서 있다.)"},
+	{"sp": "방문자", "tx": "계십니까...? 안에 사람 있습니까?", "sfx": "knock-metal"},
+	{"sp": "", "tx": "(......잠시 정적.)"},
+	{"sp": "방문자", "tx": "제발 문 좀 열어주세요!", "sfx": "knock-metal"},
+	# SCENE 2 — 첫 번째 방문자
+	{"img": "res://assets/ui/checkpoint-bg.png", "portrait": true, "sp": "정상인", "tx": "거기서 멈추세요. 가까이 오지 마십시오."},
+	{"sp": "방문자", "tx": "제발 부탁입니다. 저 혼자입니다. 며칠 동안 제대로 먹지도 못했습니다."},
+	{"sp": "정상인", "tx": "혼자라고요? 다른 사람은 없습니까?"},
+	{"sp": "방문자", "tx": "...없습니다. 저 혼자입니다."},
+	{"sp": "정상인", "tx": "마지막으로 다른 사람과 함께 있었던 건 언제죠?"},
+	{"sp": "방문자", "tx": "사흘 전입니다. 함께 이동하던 사람들이 있었는데... 헤어졌습니다."},
+	{"sp": "정상인", "tx": "몸 상태는 어떻습니까? 열이나 기침은요?"},
+	{"sp": "방문자", "tx": "아무 이상 없습니다. 정말입니다."},
+	{"sp": "", "tx": "(방문자가 작게 기침한다.)", "sfx": "cough"},
+	{"sp": "방문자", "tx": "죄송합니다. 밖에서 먼지를 많이 마셔서 그렇습니다."},
+	# SCENE 3 — 생존자 심사
+	{"sp": "", "tx": "(건강 상태 검사가 끝났다. 결과가 모니터에 표시된다.)"},
+	{"sp": "시스템", "tx": "체온 정상. 혈압 이상 없음. 산소포화도 정상."},
+	{"sp": "시스템", "tx": "외관: 피로와 탈수 징후. 뚜렷한 감염 징후는 없음."},
+	{"sp": "", "tx": "(진술과 결과는 대체로 일치한다. 하지만 기침과 불분명한 접촉 이력이 걸린다.)"},
+	{"choices": ["정식 수용", "격리 후 관찰", "수용 거부"], "branches": [
+		[
+			{"sp": "방문자", "tx": "정말... 받아주시는 겁니까? 감사합니다."},
+			{"sp": "", "tx": "(무거운 출입문이 열리고, 방문자가 비틀거리며 안으로 들어온다.)", "sfx": "door-open"},
+		],
+		[
+			{"sp": "방문자", "tx": "격리요? 저는 정말 괜찮다니까요."},
+			{"sp": "정상인", "tx": "확인이 끝날 때까지 기다려 주십시오. 당신과 다른 사람들 모두를 위한 절차입니다."},
+			{"sp": "", "tx": "(방문자는 잠시 불만스러운 표정을 짓지만 안내에 따른다.)"},
+		],
+		[
+			{"sp": "방문자", "tx": "...알겠습니다. 다른 곳을 찾아보겠습니다."},
+			{"sp": "", "tx": "(방문자는 고개를 숙이고 천천히 멀어진다. 출입문이 다시 잠긴다.)", "sfx": "door-open"},
+		],
+	]},
+	# SCENE 4 — 관리자의 책임
+	{"img": "res://assets/prologue/control-room.png", "portrait_off": true, "sp": "", "tx": "(면담이 끝났다. 정상인은 기록을 정리하고 잠시 의자에 기대어 눈을 감는다.)"},
+	{"sp": "정상인", "tx": "...오늘도 쉽지 않겠군."},
+	{"sp": "", "tx": "(관리실의 전등이 깜빡인다.)", "fx": "flicker_hard"},
+	{"sp": "", "tx": "(순간, 낯선 두통이 밀려온다.)", "fx": "shake_soft"},
+	# SCENE 5 — 기억의 파편
+	{"img": "res://assets/prologue/memory.png", "sp": "", "tx": "(금속문이 닫히는 소리. 기계 경보음. 붉은색 비상등.)", "sfx": "metal-slam", "fx": "glitch"},
+	{"sp": "", "tx": "(희미하게 보이는 하얀 실험복. 유리 너머로 누군가가 움직인다.)", "sfx": "alarm-klaxon", "fx": "flash_red"},
+	{"sp": "여성의 목소리", "tx": "정상인 씨!", "fx": "flash_white"},
+	{"img": "res://assets/prologue/control-room.png", "sp": "", "tx": "(......정상인은 눈을 뜬다. 현재의 관리실이다.)"},
+	{"sp": "정상인", "tx": "...방금 그건?"},
+	{"sp": "정상인", "tx": "대체... 누구였지?"},
+	{"end": true},
 ]
 
-func _play_prologue() -> void:
-	prologue_idx = 0
+var prologue_layer: Control = null
+var p_beats: Array = []
+var p_idx := 0
+var p_typing := false
+var p_choice_open := false
+var p_type_tween: Tween = null
+var p_bg: TextureRect = null
+var p_portrait: TextureRect = null
+var p_flash: ColorRect = null
+var p_dark: ColorRect = null
+var p_name_label: Label = null
+var p_body: Label = null
+var p_hint: Label = null
+var p_choice_row: HBoxContainer = null
+var p_sfx_players: Array[AudioStreamPlayer] = []
+var p_type_player: AudioStreamPlayer = null
+var p_hum_player: AudioStreamPlayer = null
+var p_ended := false
+var p_replay := false
+
+func _p_vol(mult: float) -> float:
+	return linear_to_db(mult * GameState.sfx_volume) if GameState.sfx_volume > 0.0 else -80.0
+
+func _play_prologue(replay := false) -> void:
+	p_replay = replay
+	if intro_tween != null and intro_tween.is_valid():
+		intro_tween.kill()
+	logo.visible = false
+	menu_root.visible = false
+	p_beats = PROLOGUE.duplicate(true)
+	p_idx = 0
+	p_ended = false
 	prologue_layer = Control.new()
 	prologue_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	prologue_layer.z_index = 200
+	prologue_layer.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(prologue_layer)
-	_show_prologue_slide()
+	prologue_layer.gui_input.connect(func(event):
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_p_input())
 
-func _prologue_fade(mid: Callable) -> void:
-	var fade := ColorRect.new()
-	fade.color = Color(0, 0, 0, 0)
-	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	fade.z_index = 100
-	prologue_layer.add_child(fade)
-	var tw := create_tween()
-	tw.tween_property(fade, "color:a", 1.0, 0.35)
-	tw.tween_callback(mid)
-	tw.tween_property(fade, "color:a", 0.0, 0.4)
-	tw.tween_callback(fade.queue_free)
+	# 배경 — 페이드인 동안 뒤의 타이틀 화면이 비치지 않게 불투명 검정 바탕
+	var backing := ColorRect.new()
+	backing.color = Color.BLACK
+	backing.set_anchors_preset(Control.PRESET_FULL_RECT)
+	backing.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prologue_layer.add_child(backing)
 
-func _show_prologue_slide() -> void:
-	for child in prologue_layer.get_children():
-		child.queue_free()
-	if prologue_idx >= PROLOGUE_SLIDES.size():
-		prologue_layer.queue_free()
-		prologue_layer = null
-		_on_start_pressed()
-		return
-	var slide: Dictionary = PROLOGUE_SLIDES[prologue_idx]
-	var bg2 := TextureRect.new()
-	bg2.texture = load(slide["img"])
-	bg2.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg2.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bg2.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	bg2.pivot_offset = Vector2(800, 450)
-	bg2.scale = Vector2(1.06, 1.06)
-	prologue_layer.add_child(bg2)
-	create_tween().tween_property(bg2, "scale", Vector2(1.14, 1.14), 14.0).set_trans(Tween.TRANS_SINE)
+	p_bg = TextureRect.new()
+	p_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	p_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	p_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	p_bg.pivot_offset = Vector2(800, 450)
+	p_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prologue_layer.add_child(p_bg)
+
 	# 레터박스
 	for bar_y in [0.0, 830.0]:
 		var lb := ColorRect.new()
 		lb.color = Color.BLACK
 		lb.position = Vector2(0, bar_y)
 		lb.size = Vector2(1600, 70)
-		lb.z_index = 50
+		lb.z_index = 40
+		lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		prologue_layer.add_child(lb)
-	# 전등 깜빡임
-	var flick := ColorRect.new()
-	flick.color = Color(0, 0, 0, 0)
-	flick.set_anchors_preset(Control.PRESET_FULL_RECT)
-	flick.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	prologue_layer.add_child(flick)
+
+	# 전등 깜빡임용 어둠 레이어
+	p_dark = ColorRect.new()
+	p_dark.color = Color(0, 0, 0, 0)
+	p_dark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	p_dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p_dark.z_index = 45
+	prologue_layer.add_child(p_dark)
 	var ftw := create_tween().set_loops()
-	ftw.tween_property(flick, "color:a", 0.12, 0.08)
-	ftw.tween_property(flick, "color:a", 0.0, 0.6)
-	ftw.tween_interval(2.4)
+	ftw.tween_property(p_dark, "color:a", 0.10, 0.08)
+	ftw.tween_property(p_dark, "color:a", 0.0, 0.6)
+	ftw.tween_interval(3.1)
+
+	# 플래시 레이어 (적색/백색 섬광 공용)
+	p_flash = ColorRect.new()
+	p_flash.color = Color(1, 1, 1, 0)
+	p_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	p_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p_flash.z_index = 46
+	prologue_layer.add_child(p_flash)
+
 	# 방문자 초상화
-	if prologue_idx == 1 or prologue_idx == 2:
-		var portrait := TextureRect.new()
-		portrait.texture = load("res://assets/portraits/portrait-male-5-sweat.png")
-		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		portrait.position = Vector2(600, 90)
-		portrait.size = Vector2(400, 520)
-		portrait.modulate.a = 0.0
-		prologue_layer.add_child(portrait)
-		create_tween().tween_property(portrait, "modulate:a", 1.0, 0.8)
-	# 기억의 파편: 흔들림 + 붉은 섬광
-	if prologue_idx == 4:
-		var red := ColorRect.new()
-		red.color = Color(0.7, 0.05, 0.05, 0.0)
-		red.set_anchors_preset(Control.PRESET_FULL_RECT)
-		red.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		prologue_layer.add_child(red)
-		var rtw := create_tween().set_loops()
-		rtw.tween_property(red, "color:a", 0.22, 0.15)
-		rtw.tween_property(red, "color:a", 0.0, 0.5)
-		rtw.tween_interval(1.2)
-		var stw := create_tween().set_loops()
-		stw.tween_property(bg2, "position", Vector2(6, 3), 0.05)
-		stw.tween_property(bg2, "position", Vector2(-6, -3), 0.05)
-		stw.tween_property(bg2, "position", Vector2.ZERO, 0.05)
-		stw.tween_interval(1.6)
+	p_portrait = TextureRect.new()
+	p_portrait.texture = load("res://assets/portraits/portrait-male-5-sweat.png")
+	p_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	p_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	p_portrait.position = Vector2(600, 90)
+	p_portrait.size = Vector2(400, 520)
+	p_portrait.modulate.a = 0.0
+	p_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prologue_layer.add_child(p_portrait)
+
+	# 대화창
 	var bar := PanelContainer.new()
 	bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	bar.offset_left = 20
 	bar.offset_right = -20
-	bar.offset_top = -220
+	bar.offset_top = -230
 	bar.offset_bottom = -16
+	bar.z_index = 60
 	var st := StyleBoxFlat.new()
 	st.bg_color = Color(0.03, 0.08, 0.09, 0.92)
 	st.border_color = Color(0.24, 0.78, 0.72)
@@ -1425,71 +1594,321 @@ func _show_prologue_slide() -> void:
 	st.set_corner_radius_all(10)
 	st.content_margin_left = 36
 	st.content_margin_right = 36
-	st.content_margin_top = 24
-	st.content_margin_bottom = 24
+	st.content_margin_top = 20
+	st.content_margin_bottom = 20
 	bar.add_theme_stylebox_override("panel", st)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	prologue_layer.add_child(bar)
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
+	vb.add_theme_constant_override("separation", 8)
 	bar.add_child(vb)
-	var title := Label.new()
-	title.text = slide["title"]
-	title.add_theme_font_override("font", menu_font)
-	title.add_theme_font_size_override("font_size", 30)
-	title.add_theme_color_override("font_color", Color(0.63, 0.96, 0.92))
-	vb.add_child(title)
-	var line_idx := [0]
-	var body := Label.new()
-	body.text = slide["lines"][0]
-	body.visible_characters = 0
-	create_tween().tween_property(body, "visible_characters", slide["lines"][0].length(), slide["lines"][0].length() * 0.035)
-	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.add_theme_font_override("font", settings_small_font)
-	body.add_theme_font_size_override("font_size", 26)
-	body.add_theme_color_override("font_color", Color(0.92, 0.97, 0.95))
-	vb.add_child(body)
-	var btn_row := HBoxContainer.new()
-	btn_row.add_theme_constant_override("separation", 12)
-	vb.add_child(btn_row)
-	var next_btn := _cont_chip_button("다음 ▶")
-	next_btn.custom_minimum_size = Vector2(160, 48)
-	next_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	btn_row.add_child(next_btn)
-	next_btn.pressed.connect(func():
-		line_idx[0] += 1
-		if body.visible_characters < body.text.length():
-			body.visible_characters = body.text.length()
-			line_idx[0] -= 1
-		elif line_idx[0] < slide["lines"].size():
-			body.text = slide["lines"][line_idx[0]]
-			body.visible_characters = 0
-			create_tween().tween_property(body, "visible_characters", body.text.length(), body.text.length() * 0.035)
-		elif slide.has("choices") and not body.has_meta("chosen"):
-			next_btn.visible = false
-			for i in slide["choices"].size():
-				var cb := _cont_chip_button(slide["choices"][i])
-				cb.custom_minimum_size = Vector2(200, 48)
-				cb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-				var ci: int = i
-				cb.pressed.connect(func():
-					body.set_meta("chosen", true)
-					body.text = slide["results"][ci]
-					body.visible_characters = 0
-					create_tween().tween_property(body, "visible_characters", body.text.length(), body.text.length() * 0.035)
-					for c in btn_row.get_children():
-						if c != next_btn:
-							c.queue_free()
-					next_btn.visible = true)
-				btn_row.add_child(cb)
-		else:
-			prologue_idx += 1
-			_prologue_fade(_show_prologue_slide))
-	var skip := _cont_chip_button("프롤로그 건너뛰기")
-	skip.position = Vector2(1300, 24)
-	skip.custom_minimum_size = Vector2(240, 48)
+	p_name_label = Label.new()
+	p_name_label.add_theme_font_override("font", menu_font)
+	p_name_label.add_theme_font_size_override("font_size", 24)
+	vb.add_child(p_name_label)
+	p_body = Label.new()
+	p_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	p_body.add_theme_font_override("font", settings_small_font)
+	p_body.add_theme_font_size_override("font_size", 27)
+	p_body.add_theme_color_override("font_color", Color(0.92, 0.97, 0.95))
+	vb.add_child(p_body)
+	var bottom_row := HBoxContainer.new()
+	bottom_row.alignment = BoxContainer.ALIGNMENT_END
+	vb.add_child(bottom_row)
+	p_choice_row = HBoxContainer.new()
+	p_choice_row.add_theme_constant_override("separation", 14)
+	bottom_row.add_child(p_choice_row)
+	p_hint = Label.new()
+	p_hint.text = "▼"
+	p_hint.add_theme_font_override("font", menu_font)
+	p_hint.add_theme_font_size_override("font_size", 22)
+	p_hint.add_theme_color_override("font_color", Color(0.63, 0.96, 0.92, 0.8))
+	bottom_row.add_child(p_hint)
+
+	# 건너뛰기
+	var skip := _cont_chip_button("건너뛰기")
+	skip.position = Vector2(1400, 20)
+	skip.custom_minimum_size = Vector2(160, 44)
+	skip.z_index = 70
 	skip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	skip.pressed.connect(func():
-		prologue_layer.queue_free()
-		prologue_layer = null
-		_on_start_pressed())
+	skip.pressed.connect(_p_finish)
 	prologue_layer.add_child(skip)
+
+	# 오디오
+	for i in range(3):
+		var sp := AudioStreamPlayer.new()
+		prologue_layer.add_child(sp)
+		p_sfx_players.append(sp)
+	p_type_player = AudioStreamPlayer.new()
+	p_type_player.stream = load("res://assets/audio/type-key.mp3")
+	p_type_player.volume_db = _p_vol(0.18)
+	prologue_layer.add_child(p_type_player)
+	p_hum_player = AudioStreamPlayer.new()
+	prologue_layer.add_child(p_hum_player)
+	if ResourceLoader.exists("res://assets/audio/generator-hum.mp3"):
+		p_hum_player.stream = load("res://assets/audio/generator-hum.mp3")
+		if p_hum_player.stream is AudioStreamMP3:
+			p_hum_player.stream.loop = true
+		p_hum_player.volume_db = _p_vol(0.4)
+		p_hum_player.play()
+
+	# 빗소리는 서서히 멀어진다
+	if is_instance_valid(rain_player) and rain_player.playing:
+		var rtw := create_tween()
+		rtw.tween_property(rain_player, "volume_db", _bgm_db() - 14.0, 3.0)
+
+	# 암전에서 시작
+	var intro_fade := ColorRect.new()
+	intro_fade.color = Color.BLACK
+	intro_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	intro_fade.z_index = 90
+	intro_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prologue_layer.add_child(intro_fade)
+	var itw := create_tween()
+	itw.tween_interval(0.4)
+	itw.tween_property(intro_fade, "color:a", 0.0, 2.0)
+	itw.tween_callback(intro_fade.queue_free)
+	itw.tween_callback(_p_show_beat)
+
+func _p_input() -> void:
+	if prologue_layer == null or p_ended:
+		return
+	if p_choice_open:
+		return
+	if p_typing:
+		_p_complete_line()
+	else:
+		p_idx += 1
+		_p_show_beat()
+
+func _p_complete_line() -> void:
+	if p_type_tween != null and p_type_tween.is_valid():
+		p_type_tween.kill()
+	p_typing = false
+	p_body.visible_characters = -1
+	p_hint.visible = true
+
+func _p_show_beat() -> void:
+	if prologue_layer == null or p_ended:
+		return
+	if p_idx >= p_beats.size():
+		_p_end_sequence()
+		return
+	var beat = p_beats[p_idx]
+	if beat.has("end"):
+		_p_end_sequence()
+		return
+	# 배경 전환
+	if beat.has("img"):
+		_p_change_bg(beat["img"])
+	# 초상화
+	if beat.has("portrait"):
+		create_tween().tween_property(p_portrait, "modulate:a", 1.0, 0.8)
+	if beat.has("portrait_off"):
+		create_tween().tween_property(p_portrait, "modulate:a", 0.0, 0.5)
+	# 효과음
+	if beat.has("sfx"):
+		_p_sfx(beat["sfx"])
+	# 화면 연출
+	if beat.has("fx"):
+		_p_fx(beat["fx"])
+	# 선택지 비트
+	if beat.has("choices"):
+		_p_show_choices(beat)
+		return
+	# 대사 출력
+	var sp: String = beat.get("sp", "")
+	p_name_label.visible = sp != ""
+	p_name_label.text = sp
+	if P_COLORS.has(sp):
+		p_name_label.add_theme_color_override("font_color", P_COLORS[sp])
+	p_body.text = beat.get("tx", "")
+	if sp == "":
+		p_body.add_theme_color_override("font_color", P_NARRATION)
+	else:
+		p_body.add_theme_color_override("font_color", Color(0.92, 0.97, 0.95))
+	p_body.visible_characters = 0
+	p_hint.visible = false
+	p_typing = true
+	var dur: float = maxf(0.5, p_body.text.length() * 0.042)
+	p_type_tween = create_tween()
+	p_type_tween.tween_property(p_body, "visible_characters", p_body.text.length(), dur)
+	p_type_tween.tween_callback(func():
+		p_typing = false
+		p_hint.visible = true)
+	_p_type_ticks(dur)
+
+func _p_type_ticks(dur: float) -> void:
+	# 타이핑 중 타자음 — 간격을 두고 낮은 볼륨으로
+	var ticks := int(dur / 0.09)
+	for i in range(ticks):
+		var d: float = 0.09 * i
+		get_tree().create_timer(d).timeout.connect(func():
+			if p_typing and is_instance_valid(p_type_player):
+				p_type_player.pitch_scale = randf_range(0.9, 1.15)
+				p_type_player.play())
+
+func _p_show_choices(beat) -> void:
+	p_choice_open = true
+	p_typing = false
+	p_hint.visible = false
+	p_name_label.visible = false
+	p_body.text = "이 사람을 어떻게 하시겠습니까?"
+	p_body.add_theme_color_override("font_color", Color(0.92, 0.97, 0.95))
+	var choices = beat["choices"]
+	var branches = beat["branches"]
+	for i in choices.size():
+		var cb := _cont_chip_button(choices[i])
+		cb.custom_minimum_size = Vector2(200, 52)
+		cb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		var ci: int = i
+		cb.pressed.connect(func():
+			for c in p_choice_row.get_children():
+				c.queue_free()
+			p_choice_open = false
+			for j in range(branches[ci].size() - 1, -1, -1):
+				p_beats.insert(p_idx + 1, branches[ci][j])
+			p_idx += 1
+			_p_show_beat())
+		p_choice_row.add_child(cb)
+
+func _p_sfx(sname: String) -> void:
+	var file := "res://assets/audio/" + sname + ".mp3"
+	if not ResourceLoader.exists(file):
+		return
+	var player: AudioStreamPlayer = p_sfx_players.filter(func(p): return not p.playing).pop_front()
+	if player == null:
+		player = p_sfx_players[0]
+	player.stream = load(file)
+	player.volume_db = _p_vol(0.85)
+	player.play()
+
+func _p_fx(fx: String) -> void:
+	match fx:
+		"flash_red":
+			p_flash.color = Color(0.75, 0.05, 0.05, 0)
+			var tw := create_tween()
+			tw.tween_property(p_flash, "color:a", 0.35, 0.1)
+			tw.tween_property(p_flash, "color:a", 0.0, 0.7)
+		"flash_white":
+			p_flash.color = Color(1, 1, 1, 0)
+			var tw := create_tween()
+			tw.tween_property(p_flash, "color:a", 0.85, 0.08)
+			tw.tween_property(p_flash, "color:a", 0.0, 0.8)
+		"shake_soft":
+			_p_shake(4.0)
+		"shake_hard":
+			_p_shake(12.0)
+		"glitch":
+			_p_glitch()
+		"flicker_hard":
+			var tw := create_tween()
+			for i in range(4):
+				tw.tween_property(p_dark, "color:a", 0.75, 0.05)
+				tw.tween_property(p_dark, "color:a", 0.0, 0.08)
+
+# 두통 연출용 글리치 — 타이틀 전환과 같은 셰이더, 검게 끝나는 구간(0.85~) 전에 되돌림
+func _p_glitch() -> void:
+	var rect := ColorRect.new()
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.z_index = 92
+	rect.color = Color(1, 1, 1, 1)
+	var mat := ShaderMaterial.new()
+	mat.shader = glitch_shader_shared
+	mat.set_shader_parameter("seed", rng.randf() * 100.0)
+	mat.set_shader_parameter("progress", 0.0)
+	rect.material = mat
+	prologue_layer.add_child(rect)
+	_p_shake(10.0)
+	var tw := create_tween()
+	tw.tween_method(func(v): mat.set_shader_parameter("progress", v), 0.0, 0.7, 0.32)
+	tw.tween_method(func(v): mat.set_shader_parameter("progress", v), 0.7, 0.0, 0.5)
+	tw.tween_callback(rect.queue_free)
+
+func _p_shake(strength: float) -> void:
+	var origin := prologue_layer.position
+	var tw := create_tween()
+	for i in range(8):
+		var off := Vector2(randf_range(-strength, strength), randf_range(-strength, strength))
+		tw.tween_property(prologue_layer, "position", origin + off, 0.04)
+	tw.tween_property(prologue_layer, "position", origin, 0.06)
+
+func _p_change_bg(file: String) -> void:
+	var tex: Texture2D = load(file)
+	if tex == null:
+		return
+	var old := TextureRect.new()
+	old.texture = p_bg.texture
+	old.set_anchors_preset(Control.PRESET_FULL_RECT)
+	old.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	old.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	old.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prologue_layer.add_child(old)
+	prologue_layer.move_child(old, p_bg.get_index() + 1)
+	p_bg.texture = tex
+	p_bg.modulate.a = 0.0
+	var tw := create_tween()
+	tw.tween_property(p_bg, "modulate:a", 1.0, 0.9)
+	tw.tween_callback(old.queue_free)
+	# 느린 확대 — 정지 화면에 미세한 움직임
+	p_bg.scale = Vector2(1.04, 1.04)
+	create_tween().tween_property(p_bg, "scale", Vector2(1.1, 1.1), 16.0).set_trans(Tween.TRANS_SINE)
+
+func _p_end_sequence() -> void:
+	if p_ended:
+		return
+	p_ended = true
+	if is_instance_valid(p_hum_player):
+		var htw := create_tween()
+		htw.tween_property(p_hum_player, "volume_db", -60.0, 2.5)
+		htw.tween_callback(p_hum_player.stop)
+	# 전체 암전 후 로고 + 테마
+	var black := ColorRect.new()
+	black.color = Color(0, 0, 0, 0)
+	black.set_anchors_preset(Control.PRESET_FULL_RECT)
+	black.z_index = 95
+	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prologue_layer.add_child(black)
+	var tw := create_tween()
+	tw.tween_property(black, "color:a", 1.0, 1.6)
+	tw.tween_callback(func():
+		var logo2 := TextureRect.new()
+		logo2.texture = load("res://assets/title/title-logo.png")
+		logo2.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		logo2.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		logo2.size = Vector2(700, 280)
+		logo2.position = Vector2(450, 300)
+		logo2.modulate.a = 0.0
+		logo2.z_index = 96
+		logo2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		prologue_layer.add_child(logo2)
+		var ltw := create_tween()
+		ltw.tween_property(logo2, "modulate:a", 1.0, 1.2)
+		if ResourceLoader.exists("res://assets/audio/game-bgm.mp3"):
+			var music := AudioStreamPlayer.new()
+			music.stream = load("res://assets/audio/game-bgm.mp3")
+			music.volume_db = _p_vol(0.6)
+			prologue_layer.add_child(music)
+			music.play()
+		ltw.tween_interval(3.5)
+		ltw.tween_callback(_p_finish))
+
+func _p_finish() -> void:
+	if prologue_layer == null:
+		return
+	for player in p_sfx_players:
+		player.stop()
+	p_sfx_players.clear()
+	prologue_layer.queue_free()
+	prologue_layer = null
+	if p_replay:
+		p_replay = false
+		logo.visible = true
+		logo.modulate.a = 1.0
+		menu_root.visible = true
+		menu_root.modulate.a = 1.0
+		if is_instance_valid(rain_player):
+			rain_player.volume_db = _bgm_db()
+	else:
+		get_tree().change_scene_to_file("res://scenes/game.tscn")

@@ -1,2 +1,0 @@
-load ok=true food 11->11 day 1->1 residents 5->5
-visitor name=박도현 contacts=0
