@@ -377,8 +377,7 @@ func _ready() -> void:
 	llm_button.custom_minimum_size = Vector2(92, 52)
 	llm_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	llm_button.pressed.connect(_on_llm_toggle)
-	if not OS.has_feature("web"):
-		hb.add_child(llm_button)
+	hb.add_child(llm_button)
 	var save_button := _make_chip_button("세이브")
 	save_button.icon = load("res://assets/icons/header-save.png")
 	save_button.expand_icon = true
@@ -3279,13 +3278,30 @@ func _on_next_visitor(day_over: bool = false) -> void:
 	t2.tween_property(fade_rect, "color:a", 0.0, 0.35)
 
 func _check_llm_status() -> void:
-	llm_probe.request("http://127.0.0.1:8085/v1/models")
+	if OS.has_feature("web"):
+		llm_probe.request("http://127.0.0.1:3000/api/llm-status")
+	else:
+		llm_probe.request("http://127.0.0.1:8085/v1/models")
 
 func _on_llm_probe_done(result: int, code: int, headers: PackedStringArray, body: PackedByteArray) -> void:
-	llm_running = code == 200
+	if OS.has_feature("web") and code == 200:
+		var parsed = JSON.parse_string(body.get_string_from_utf8())
+		llm_running = parsed is Dictionary and bool(parsed.get("running", false))
+	else:
+		llm_running = code == 200
 	llm_button.text = "서버 끄기" if llm_running else "서버 켜기"
 
 func _on_llm_toggle() -> void:
+	if OS.has_feature("web"):
+		var action := "stop" if llm_running else "start"
+		llm_button.text = "종료 중..." if llm_running else "시작 중..."
+		var req := HTTPRequest.new()
+		add_child(req)
+		req.request_completed.connect(func(_r, _c, _h, _b):
+			req.queue_free()
+			_check_llm_status())
+		req.request("http://127.0.0.1:3000/api/llm-" + action, PackedStringArray(), HTTPClient.METHOD_POST)
+		return
 	if llm_running:
 		_stop_llm()
 	else:

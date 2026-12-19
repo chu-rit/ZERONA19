@@ -1216,6 +1216,17 @@ const server = http.createServer(async (request, response) => {
       return;
     }
 
+    if (request.url.startsWith('/api/llm-')) {
+      const cors = {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Private-Network': 'true',
+        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+        'Access-Control-Allow-Headers': '*',
+      };
+      if (request.method === 'OPTIONS') { response.writeHead(200, cors); response.end(); return; }
+      for (const [k, v] of Object.entries(cors)) response.setHeader(k, v);
+    }
+
     if (request.method === 'GET' && request.url === '/api/llm-status') {
       sendJson(response, 200, { running: await isLlmRunning() });
       return;
